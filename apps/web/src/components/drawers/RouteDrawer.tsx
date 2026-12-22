@@ -50,6 +50,7 @@ function formatCategoryLabel(raw: string): string {
 export function RouteDrawer() {
   const {
     datasets,
+    datasetsError,
     selectedPin,
     blockedEdgeIds,
     toggleBlockedEdge,
@@ -152,8 +153,21 @@ export function RouteDrawer() {
         Click any road segment on the 3D map to toggle a simulated landslide or flood blockage. Click open terrain to move your origin pin.
       </div>
 
-      {/* Missing origin prompt */}
-      {!selectedPin ? (
+      {/* Missing origin / dataset state */}
+      {!datasets && datasetsError ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-[rgba(255,61,61,0.48)] bg-[rgba(255,61,61,0.12)] p-3 text-[11.5px] leading-relaxed text-[#ffb3b3]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff6b6b]" />
+          <div>
+            <div className="font-mono-hud text-[10px] font-semibold tracking-[0.15em] text-[#ff6b6b]">
+              ROAD NETWORK LOAD ERROR
+            </div>
+            <p className="mt-1 text-[11px] text-[#f5f0e0]/88">{datasetsError}</p>
+          </div>
+        </div>
+      ) : !selectedPin ? (
         <div className="rounded-lg border border-[rgba(212,175,55,0.22)] bg-[rgba(4,4,10,0.5)] p-4 text-center">
           <MapPin className="mx-auto h-6 w-6 text-[#d4af37]/85" strokeWidth={1.65} />
           <div className="font-mono-hud mt-2 text-[10.5px] font-semibold tracking-[0.15em] text-[#f5f0e0]">

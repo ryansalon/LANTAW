@@ -78,11 +78,28 @@ describe('formatVolcanoBadge', () => {
     }
   });
 
-  it('sanitizes unsafe sourceUrl back to official PHIVOLCS URL', () => {
-    const badge = formatVolcanoBadge(
+  it('sanitizes unsafe sourceUrl back to official PHIVOLCS URL and forces it when unavailable', () => {
+    const unsafeBadge = formatVolcanoBadge(
       makeVolcanoEnvelope('live', 1, 'javascript:alert(1)'),
     );
-    expect(badge.href).toBe(AGENCY_LINKS.PHIVOLCS);
+    expect(unsafeBadge.href).toBe(AGENCY_LINKS.PHIVOLCS);
+
+    const unavailableBadge = formatVolcanoBadge(
+      makeVolcanoEnvelope('unavailable', 0, 'https://example.com/untrusted'),
+    );
+    expect(unavailableBadge.tone).toBe('unavailable');
+    expect(unavailableBadge.href).toBe(AGENCY_LINKS.PHIVOLCS);
+  });
+
+  it('rejects malformed out-of-range volcano alertLevel values as STATUS UNAVAILABLE', () => {
+    for (const invalidLevel of [-1, 6, 1.5, Number.NaN]) {
+      const badge = formatVolcanoBadge(
+        makeVolcanoEnvelope('live', invalidLevel, 'https://example.com/other'),
+      );
+      expect(badge.text).toBe('STATUS UNAVAILABLE');
+      expect(badge.tone).toBe('unavailable');
+      expect(badge.href).toBe(AGENCY_LINKS.PHIVOLCS);
+    }
   });
 
   it('returns ALERT LEVEL 0 nominal for live level 0 and marks stale envelopes', () => {
@@ -112,7 +129,7 @@ describe('formatVolcanoBadge', () => {
 });
 
 describe('buildQuietIslandStatus', () => {
-  it('returns ALL CLEAR with formatted lastSyncedAt when quakes and thermal are live and empty', () => {
+  it('returns ALL CLEAR with tone=clear only when quakes, thermal, and volcano are all reporting with zero events', () => {
     const telemetry: TwinTelemetryState = {
       ...EMPTY_TELEMETRY,
       quakes: {
@@ -138,15 +155,128 @@ describe('buildQuietIslandStatus', () => {
 
     const status = buildQuietIslandStatus(telemetry);
     expect(status.isAllClear).toBe(true);
+    expect(status.tone).toBe('clear');
     expect(status.headline).toContain('ALL CLEAR');
     expect(status.lastSyncedAt).toBeTruthy();
     expect(status.lastSyncedAt).toContain('16:20');
     expect(status.lastSyncedAt).toContain('PHT');
   });
 
+  it('returns amber partial coverage instead of ALL CLEAR when one or more hazard feeds are unavailable', () => {
+    const quakesOnlyStatus = buildQuietIslandStatus({
+      ...EMPTY_TELEMETRY,
+      quakes: {
+        feed: 'quakes',
+        status: 'live',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'DOST-PHIVOLCS + USGS',
+        sourceUrl: AGENCY_LINKS.PHIVOLCS,
+        warning: null,
+        data: [],
+      },
+      thermal: {
+        feed: 'thermal',
+        status: 'unavailable',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'NASA FIRMS',
+        sourceUrl: AGENCY_LINKS.NASA_FIRMS,
+        warning: 'NASA_FIRMS_KEY unset',
+        data: [],
+      },
+      volcano: makeVolcanoEnvelope('unavailable', null),
+    });
+
+    expect(quakesOnlyStatus.isAllClear).toBe(false);
+    expect(quakesOnlyStatus.tone).toBe('partial');
+    expect(quakesOnlyStatus.headline).toBe('NO ALERTS IN REPORTING FEEDS · PARTIAL COVERAGE');
+    expect(quakesOnlyStatus.detail.toLowerCase()).toContain('thermal');
+    expect(quakesOnlyStatus.detail.toLowerCase()).toContain('volcano');
+
+    const missingVolcanoStatus = buildQuietIslandStatus({
+      ...EMPTY_TELEMETRY,
+      quakes: {
+        feed: 'quakes',
+        status: 'live',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'DOST-PHIVOLCS + USGS',
+        sourceUrl: AGENCY_LINKS.PHIVOLCS,
+        warning: null,
+        data: [],
+      },
+      thermal: {
+        feed: 'thermal',
+        status: 'live',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'NASA FIRMS',
+        sourceUrl: AGENCY_LINKS.NASA_FIRMS,
+        warning: null,
+        data: [],
+      },
+      volcano: makeVolcanoEnvelope('unavailable', null),
+    });
+
+    expect(missingVolcanoStatus.isAllClear).toBe(false);
+    expect(missingVolcanoStatus.tone).toBe('partial');
+    expect(missingVolcanoStatus.detail.toLowerCase()).toContain('volcano');
+  });
+
+  it('ignores data arrays on unavailable quakes and thermal envelopes', () => {
+    const telemetry: TwinTelemetryState = {
+      ...EMPTY_TELEMETRY,
+      quakes: {
+        feed: 'quakes',
+        status: 'unavailable',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'DOST-PHIVOLCS + USGS',
+        sourceUrl: AGENCY_LINKS.PHIVOLCS,
+        warning: 'Down',
+        data: [
+          {
+            id: 'bogus-q',
+            time: '2026-12-22T08:10:00.000Z',
+            magnitude: 5.2,
+            depthKm: 10,
+            lat: 9.2,
+            lng: 124.7,
+            place: 'Should be ignored',
+            distanceKm: 5,
+            source: 'USGS',
+          },
+        ],
+      },
+      thermal: {
+        feed: 'thermal',
+        status: 'unavailable',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'NASA FIRMS',
+        sourceUrl: AGENCY_LINKS.NASA_FIRMS,
+        warning: 'Down',
+        data: [
+          {
+            id: 'bogus-t',
+            lat: 9.2,
+            lng: 124.7,
+            brightness: 340,
+            confidence: 'h',
+            acqDateTime: '2026-12-22T08:10:00.000Z',
+            satellite: 'N',
+            frp: 25,
+          },
+        ],
+      },
+    };
+
+    const status = buildQuietIslandStatus(telemetry);
+    expect(status.isAllClear).toBe(false);
+    expect(status.tone).toBe('unavailable');
+    expect(status.headline).toBe('LIVE FEEDS UNAVAILABLE');
+    expect(buildAlertFeedItems(telemetry)).toEqual([]);
+  });
+
   it('returns isAllClear false when quakes are present or feeds are unavailable', () => {
     const offlineStatus = buildQuietIslandStatus(EMPTY_TELEMETRY);
     expect(offlineStatus.isAllClear).toBe(false);
+    expect(offlineStatus.tone).toBe('unavailable');
     expect(offlineStatus.lastSyncedAt).toBeNull();
 
     const activeQuakeStatus = buildQuietIslandStatus({
@@ -174,6 +304,7 @@ describe('buildQuietIslandStatus', () => {
       },
     });
     expect(activeQuakeStatus.isAllClear).toBe(false);
+    expect(activeQuakeStatus.tone).toBe('alert');
   });
 });
 
@@ -583,5 +714,31 @@ describe('isValidEnvelope', () => {
         'volcano',
       ),
     ).toBe(false);
+    for (const invalidLevel of [-1, 6, 1.5, Number.NaN]) {
+      expect(
+        isValidEnvelope(
+          {
+            feed: 'volcano',
+            status: 'live',
+            fetchedAt: '2026-12-22T00:00:00Z',
+            data: { volcano: 'Mt. Hibok-Hibok', alertLevel: invalidLevel },
+          },
+          'volcano',
+        ),
+      ).toBe(false);
+    }
+    for (const validLevel of [0, 1, 2, 3, 4, 5]) {
+      expect(
+        isValidEnvelope(
+          {
+            feed: 'volcano',
+            status: 'live',
+            fetchedAt: '2026-12-22T00:00:00Z',
+            data: { volcano: 'Mt. Hibok-Hibok', alertLevel: validLevel },
+          },
+          'volcano',
+        ),
+      ).toBe(true);
+    }
   });
 });

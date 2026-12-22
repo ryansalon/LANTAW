@@ -100,8 +100,17 @@ function DrawerShell({
   const meta = DOCK_TOOLS.find((tool) => tool.id === drawerId) ?? DOCK_TOOLS[0];
   const isAlertsDrawer = drawerId === 'alerts';
   const title = DRAWER_TITLES[drawerId] ?? meta.label;
+  const quakesAvailable =
+    telemetry.quakes !== null && telemetry.quakes.status !== 'unavailable';
+  const thermalAvailable =
+    telemetry.thermal !== null && telemetry.thermal.status !== 'unavailable';
   const activeSignalCount =
-    (telemetry.quakes?.data.length ?? 0) + (telemetry.thermal?.data.length ?? 0);
+    quakesAvailable || thermalAvailable
+      ? String(
+          (quakesAvailable ? telemetry.quakes!.data.length : 0) +
+            (thermalAvailable ? telemetry.thermal!.data.length : 0),
+        )
+      : '—';
 
   return (
     <aside

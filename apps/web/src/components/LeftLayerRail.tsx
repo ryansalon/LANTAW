@@ -77,7 +77,7 @@ const LAYER_CATEGORIES: readonly LayerCategoryDef[] = [
       {
         id: 'quakes',
         label: 'Recent Earthquakes',
-        description: 'USGS 300 km radius events',
+        description: 'DOST-PHIVOLCS & USGS (300 km radius)',
         swatch: '#f0d060',
       },
       {
@@ -191,6 +191,7 @@ const LAYER_CATEGORIES: readonly LayerCategoryDef[] = [
 export function LeftLayerRail() {
   const {
     datasets,
+    datasetsError,
     activeLayers,
     toggleLayer,
     setLayerGroup,
@@ -352,14 +353,14 @@ export function LeftLayerRail() {
                           className={`font-mono-hud mt-1 inline-block rounded border px-1 py-px text-[7.5px] font-semibold tracking-[0.12em] ${
                             hazardStatus === 'available'
                               ? 'border-[rgba(0,230,118,0.34)] bg-[rgba(0,230,118,0.08)] text-[#00e676]'
-                              : hazardStatus === 'unavailable'
+                              : hazardStatus === 'unavailable' || Boolean(datasetsError)
                                 ? 'border-[rgba(255,149,0,0.38)] bg-[rgba(255,149,0,0.1)] text-[#ffb347]'
                                 : 'border-[rgba(245,240,224,0.14)] bg-[rgba(245,240,224,0.04)] text-[#9b978e]'
                           }`}
                         >
                           {hazardStatus === 'available'
                             ? 'AVAILABLE'
-                            : hazardStatus === 'unavailable'
+                            : hazardStatus === 'unavailable' || Boolean(datasetsError)
                               ? 'UNAVAILABLE'
                               : 'SYNCING'}
                         </span>

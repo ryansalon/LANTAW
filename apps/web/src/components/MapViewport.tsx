@@ -247,7 +247,10 @@ function ensureWindArrowImage(map: MapLibreMap): void {
 }
 
 function buildQuakesGeoJson(telemetry: TelemetryState): FeatureCollection<Point> {
-  const items = telemetry.quakes?.data ?? [];
+  const items =
+    telemetry.quakes && telemetry.quakes.status !== 'unavailable'
+      ? telemetry.quakes.data
+      : [];
   return {
     type: 'FeatureCollection',
     features: items.map((q) => ({
@@ -2044,10 +2047,9 @@ export function MapViewport() {
   // Swap to local PMTiles terrain if manifest provides one.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !datasets) return;
+    if (!map || !mapReady || !datasets) return;
     const resolved = resolveTerrainTileUrl(datasets.manifest);
     if (resolved === terrainUrlRef.current) return;
-    terrainUrlRef.current = resolved;
 
     try {
       const source = map.getSource(TERRAIN_SOURCE_ID) as
@@ -2055,6 +2057,7 @@ export function MapViewport() {
         | undefined;
       if (source && typeof source.setTiles === 'function') {
         source.setTiles([resolved]);
+        terrainUrlRef.current = resolved;
       } else if (!source) {
         const spec: RasterDEMSourceSpecification = {
           type: 'raster-dem',
@@ -2064,11 +2067,12 @@ export function MapViewport() {
           maxzoom: 12,
         };
         map.addSource(TERRAIN_SOURCE_ID, spec);
+        terrainUrlRef.current = resolved;
       }
     } catch {
       // Keep default terrain configuration if runtime source swap is unavailable.
     }
-  }, [datasets]);
+  }, [mapReady, datasets]);
 
   // Instant basemap switching without wiping overlay layers.
   useEffect(() => {

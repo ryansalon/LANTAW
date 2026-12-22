@@ -175,7 +175,10 @@ function isValidFeedData(feed: TelemetryFeedName, data: unknown): boolean {
   if (feed === 'volcano') {
     if (!isRecord(data) || !('alertLevel' in data)) return false;
     const level = data.alertLevel;
-    return level === null || (typeof level === 'number' && Number.isFinite(level));
+    return (
+      level === null ||
+      (typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= 5)
+    );
   }
   return false;
 }

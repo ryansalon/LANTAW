@@ -164,7 +164,22 @@ export async function fetchThermal(
       data: hotspots,
     };
   } catch (err) {
-    const reason = err instanceof Error ? err.message : 'fetch failed';
+    // Allow only known safe literals; map all other errors to a generic string so NASA_FIRMS_KEY can never leak.
+    let reason = 'Upstream network request failed';
+    if (err instanceof Error) {
+      const sanitized = err.message
+        .split(apiKey)
+        .join('[REDACTED]')
+        .split(encodeURIComponent(apiKey))
+        .join('[REDACTED]');
+      if (
+        /^HTTP \d{3}$/.test(sanitized) ||
+        sanitized === 'empty FIRMS response' ||
+        sanitized === 'invalid FIRMS CSV header'
+      ) {
+        reason = sanitized;
+      }
+    }
     return {
       feed: 'thermal',
       status: 'unavailable',

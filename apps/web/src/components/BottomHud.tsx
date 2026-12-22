@@ -73,10 +73,13 @@ export function BottomHud() {
   const tickerItems = useMemo(() => buildTickerItems(telemetry), [telemetry]);
   const connectivity = deriveFeedConnectivity(telemetry, datasetsError, datasetsLoading);
   const pillStyle = CONNECTIVITY_PILL_CLASS[connectivity.tone];
-  const datasetTag =
-    datasets?.manifest.datasetMode === 'official_extract'
-      ? 'OFFICIAL EXTRACT'
-      : 'DEV FIXTURE DATA';
+  const datasetTag = datasetsError
+    ? 'DATASET LOAD ERROR'
+    : !datasets
+      ? 'LOADING DATASETS'
+      : datasets.manifest.datasetMode === 'official_extract'
+        ? 'OFFICIAL EXTRACT'
+        : 'DEV FIXTURE DATA';
 
   const handleTickerClick = (item: TickerItem) => {
     if (item.action === 'fly_quake' && item.quake) {

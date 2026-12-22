@@ -642,4 +642,70 @@ describe('osint-proxy worker', () => {
     expect(volcanoKv.putCount).toBe(1);
     expect(downFetcher).toHaveBeenCalledTimes(3);
   });
+
+  it('never leaks NASA_FIRMS_KEY when upstream fetch throws an error containing the secret URL', async () => {
+    const rawKey = 'super-secret/firms+key=999';
+    const encodedKey = encodeURIComponent(rawKey);
+    const env = makeEnv({ NASA_FIRMS_KEY: rawKey });
+    const failingFetcher = vi.fn<typeof fetch>(async () => {
+      throw new Error(
+        `Network failure fetching https://firms.modaps.eosdis.nasa.gov/api/area/csv/${encodedKey}/VIIRS_SNPP_NRT/124.55,9.02,124.9,9.35/1 (raw=${rawKey})`,
+      );
+    });
+
+    const res = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/thermal'),
+      env,
+      failingFetcher,
+    );
+    expect(res.status).toBe(200);
+    const text = await res.text();
+    expect(text).not.toContain(rawKey);
+    expect(text).not.toContain(encodedKey);
+
+    const body = JSON.parse(text) as TelemetryEnvelope<ThermalHotspot[]>;
+    expect(body.status).toBe('unavailable');
+    expect(body.warning).toContain('Upstream network request failed');
+    expect(body.data).toEqual([]);
+  });
+
+  it('reports stale status on /api/v1/health when cached non-unavailable entries exceed TTL', async () => {
+    const tenMinutesAgo = Date.now() - 600_000;
+    const kv = makeSeededQuakesKv(tenMinutesAgo, 180);
+    kv.store.set(
+      'feed:volcano',
+      JSON.stringify({
+        envelope: {
+          feed: 'volcano',
+          status: 'unavailable',
+          fetchedAt: new Date(tenMinutesAgo).toISOString(),
+          source: 'DOST-PHIVOLCS',
+          sourceUrl: 'https://www.phivolcs.dost.gov.ph/',
+          warning: 'Down',
+          data: {
+            volcano: 'Mt. Hibok-Hibok',
+            alertLevel: null,
+            label: 'Status unavailable',
+            summary: 'Down',
+            updatedAt: null,
+          },
+        },
+        storedAtMs: tenMinutesAgo,
+        ttlSeconds: 0,
+      }),
+    );
+    const env = makeEnv({ TELEMETRY_CACHE: kv });
+
+    const res = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/health'),
+      env,
+    );
+    expect(res.status).toBe(200);
+    const health = (await res.json()) as {
+      feeds: Record<string, { status: string; fetchedAt: string | null }>;
+    };
+    expect(health.feeds.quakes.status).toBe('stale');
+    expect(health.feeds.quakes.fetchedAt).toBe(new Date(tenMinutesAgo).toISOString());
+    expect(health.feeds.volcano.status).toBe('unavailable');
+  });
 });

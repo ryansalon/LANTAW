@@ -249,6 +249,7 @@ function OfficialSourceCredits({ disclaimer }: { disclaimer: string }) {
 export function RiskInspectorDrawer() {
   const {
     datasets,
+    datasetsError,
     selectedPin,
     selectedBoundaryId,
     activeLayers,
@@ -319,6 +320,31 @@ export function RiskInspectorDrawer() {
       zoom: 14.8,
     });
   };
+
+  if (!datasets && datasetsError) {
+    return (
+      <div className="space-y-3">
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-[rgba(255,61,61,0.48)] bg-[rgba(255,61,61,0.12)] p-3 text-[11.5px] leading-relaxed text-[#ffb3b3]"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff6b6b]" />
+          <div>
+            <div className="font-mono-hud text-[10px] font-semibold tracking-[0.16em] text-[#ff6b6b]">
+              DATASET LOAD ERROR
+            </div>
+            <p className="mt-1 text-[11px] text-[#f5f0e0]/88">{datasetsError}</p>
+            {selectedPin && (
+              <div className="font-mono-hud mt-1.5 text-[11px] text-[#e8e6e0]">
+                {selectedPin.lat.toFixed(4)}° N, {selectedPin.lng.toFixed(4)}° E
+              </div>
+            )}
+          </div>
+        </div>
+        <OfficialSourceCredits disclaimer={DEFAULT_DISCLAIMER} />
+      </div>
+    );
+  }
 
   if (!datasets && (selectedPin || selectedBoundaryId)) {
     return (

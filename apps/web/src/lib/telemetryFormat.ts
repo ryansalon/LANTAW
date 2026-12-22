@@ -29,6 +29,7 @@ export interface VolcanoBadge {
 
 export interface QuietIslandStatus {
   isAllClear: boolean;
+  tone: 'clear' | 'partial' | 'alert' | 'unavailable';
   headline: string;
   detail: string;
   lastSyncedAt: string | null;
@@ -124,29 +125,33 @@ function statusBadgeLabel(
   return 'UNAVAILABLE';
 }
 
+function isValidAlertLevel(level: unknown): level is number {
+  return typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= 5;
+}
+
 export function formatVolcanoBadge(
   env: TelemetryEnvelope<VolcanoStatus> | null,
 ): VolcanoBadge {
-  const href = sanitizeExternalUrl(env?.sourceUrl) ?? AGENCY_LINKS.PHIVOLCS;
   const isStale = env?.status === 'stale';
 
   if (
     !env ||
     env.status === 'unavailable' ||
     env.data.alertLevel === null ||
-    !Number.isFinite(env.data.alertLevel)
+    !isValidAlertLevel(env.data.alertLevel)
   ) {
     return {
       text: 'STATUS UNAVAILABLE',
       tone: 'unavailable',
-      href,
+      href: AGENCY_LINKS.PHIVOLCS,
       isStale,
     };
   }
 
+  const href = sanitizeExternalUrl(env.sourceUrl) ?? AGENCY_LINKS.PHIVOLCS;
   const level = env.data.alertLevel;
   const tone: VolcanoBadgeTone =
-    level <= 0 ? 'nominal' : level === 1 ? 'advisory' : 'alert';
+    level === 0 ? 'nominal' : level === 1 ? 'advisory' : 'alert';
   const suffix =
     env.status === 'stale'
       ? ' · STALE'
@@ -181,55 +186,21 @@ export function buildQuietIslandStatus(
   telemetry: TwinTelemetryState,
 ): QuietIslandStatus {
   const lastSyncedAt = formatPhtTimestamp(getLatestSyncedIso(telemetry));
-  const quakesCount = telemetry.quakes?.data.length ?? 0;
-  const thermalCount = telemetry.thermal?.data.length ?? 0;
   const quakesReporting =
     telemetry.quakes !== null && telemetry.quakes.status !== 'unavailable';
   const thermalReporting =
     telemetry.thermal !== null && telemetry.thermal.status !== 'unavailable';
-  const hasVolcanoAlert =
+  const volcanoReporting =
     telemetry.volcano !== null &&
     telemetry.volcano.status !== 'unavailable' &&
-    telemetry.volcano.data.alertLevel !== null &&
-    telemetry.volcano.data.alertLevel >= 1;
+    isValidAlertLevel(telemetry.volcano.data.alertLevel);
 
-  if (
-    quakesCount === 0 &&
-    thermalCount === 0 &&
-    !hasVolcanoAlert &&
-    (quakesReporting || thermalReporting)
-  ) {
-    const caveats: string[] = [];
-    if (telemetry.quakes?.status === 'fallback') {
-      caveats.push('seismic via USGS fallback');
-    } else if (telemetry.quakes?.status === 'stale') {
-      caveats.push('seismic cache stale');
-    } else if (!quakesReporting) {
-      caveats.push('seismic feed unavailable');
-    }
-    if (telemetry.thermal?.status === 'stale') {
-      caveats.push('thermal cache stale');
-    } else if (!thermalReporting) {
-      caveats.push('NASA FIRMS thermal unavailable');
-    }
-    if (!telemetry.volcano || telemetry.volcano.status === 'unavailable' || telemetry.volcano.data.alertLevel === null) {
-      caveats.push('verify Mt. Hibok-Hibok on PHIVOLCS');
-    } else if (telemetry.volcano.status === 'stale') {
-      caveats.push('volcano bulletin stale');
-    }
-
-    const detail =
-      caveats.length > 0
-        ? `No active earthquakes within ${SEISMIC_RADIUS_KM} km or thermal alerts reported (${caveats.join('; ')}).`
-        : `No earthquakes within ${SEISMIC_RADIUS_KM} km and no active thermal hotspots detected across Camiguin.`;
-
-    return {
-      isAllClear: true,
-      headline: lastSyncedAt ? `ALL CLEAR · CHECKED ${lastSyncedAt}` : 'ALL CLEAR',
-      detail,
-      lastSyncedAt,
-    };
-  }
+  const quakesCount = quakesReporting ? telemetry.quakes!.data.length : 0;
+  const thermalCount = thermalReporting ? telemetry.thermal!.data.length : 0;
+  const volcanoAlertLevel = volcanoReporting
+    ? telemetry.volcano!.data.alertLevel
+    : null;
+  const hasVolcanoAlert = volcanoAlertLevel !== null && volcanoAlertLevel >= 1;
 
   if (quakesCount > 0 || thermalCount > 0 || hasVolcanoAlert) {
     const parts: string[] = [];
@@ -239,22 +210,68 @@ export function buildQuietIslandStatus(
     if (thermalCount > 0) {
       parts.push(`${thermalCount} thermal hotspot${thermalCount === 1 ? '' : 's'}`);
     }
-    if (hasVolcanoAlert && telemetry.volcano?.data.alertLevel !== null) {
-      parts.push(`Hibok-Hibok Alert Level ${telemetry.volcano?.data.alertLevel}`);
+    if (hasVolcanoAlert && volcanoAlertLevel !== null) {
+      parts.push(`Hibok-Hibok Alert Level ${volcanoAlertLevel}`);
     }
     return {
       isAllClear: false,
+      tone: 'alert',
       headline: 'ACTIVE TELEMETRY SIGNALS',
       detail: `${parts.join(' · ')}. Verify guidance with Camiguin PDRRMO and DOST-PHIVOLCS.`,
       lastSyncedAt,
     };
   }
 
+  const caveats: string[] = [];
+  if (telemetry.quakes?.status === 'fallback') {
+    caveats.push('seismic via USGS fallback');
+  } else if (telemetry.quakes?.status === 'stale') {
+    caveats.push('seismic cache stale');
+  }
+  if (telemetry.thermal?.status === 'stale') {
+    caveats.push('thermal cache stale');
+  }
+  if (telemetry.volcano?.status === 'stale') {
+    caveats.push('volcano bulletin stale');
+  }
+
+  if (quakesReporting && thermalReporting && volcanoReporting && volcanoAlertLevel === 0) {
+    const detail =
+      caveats.length > 0
+        ? `No active earthquakes within ${SEISMIC_RADIUS_KM} km, thermal hotspots, or volcano unrest reported (${caveats.join('; ')}).`
+        : `No earthquakes within ${SEISMIC_RADIUS_KM} km and no active thermal hotspots detected across Camiguin.`;
+
+    return {
+      isAllClear: true,
+      tone: 'clear',
+      headline: lastSyncedAt ? `ALL CLEAR · CHECKED ${lastSyncedAt}` : 'ALL CLEAR',
+      detail,
+      lastSyncedAt,
+    };
+  }
+
+  if (quakesReporting || thermalReporting || volcanoReporting) {
+    const missingFeeds: string[] = [];
+    if (!quakesReporting) missingFeeds.push('seismic (quakes)');
+    if (!thermalReporting) missingFeeds.push('NASA FIRMS thermal');
+    if (!volcanoReporting) missingFeeds.push('Mt. Hibok-Hibok volcano');
+    const caveatSuffix = caveats.length > 0 ? ` (${caveats.join('; ')})` : '';
+
+    return {
+      isAllClear: false,
+      tone: 'partial',
+      headline: 'NO ALERTS IN REPORTING FEEDS · PARTIAL COVERAGE',
+      detail: `No active events in reporting feeds. Unavailable: ${missingFeeds.join(', ')}${caveatSuffix}. Verify official advisories with DOST-PHIVOLCS.`,
+      lastSyncedAt,
+    };
+  }
+
   return {
     isAllClear: false,
+    tone: 'unavailable',
     headline: 'LIVE FEEDS UNAVAILABLE',
     detail:
-      'Seismic and thermal telemetry are currently unavailable. Verify official advisories directly with DOST-PHIVOLCS.',
+      'Seismic, thermal, and volcano telemetry are currently unavailable. Verify official advisories directly with DOST-PHIVOLCS.',
     lastSyncedAt,
   };
 }
@@ -361,7 +378,7 @@ export function buildTickerItems(telemetry: TwinTelemetryState): TickerItem[] {
 export function buildAlertFeedItems(telemetry: TwinTelemetryState): AlertFeedItem[] {
   const items: AlertFeedItem[] = [];
 
-  if (telemetry.quakes) {
+  if (telemetry.quakes && telemetry.quakes.status !== 'unavailable') {
     const badge = statusBadgeLabel(telemetry.quakes.status);
     for (const quake of telemetry.quakes.data) {
       const rawUrl = quake.url !== undefined ? quake.url : telemetry.quakes.sourceUrl;
@@ -383,7 +400,7 @@ export function buildAlertFeedItems(telemetry: TwinTelemetryState): AlertFeedIte
     }
   }
 
-  if (telemetry.thermal) {
+  if (telemetry.thermal && telemetry.thermal.status !== 'unavailable') {
     const badge = statusBadgeLabel(telemetry.thermal.status);
     const sanitizedSourceUrl = sanitizeExternalUrl(telemetry.thermal.sourceUrl);
     for (const hotspot of telemetry.thermal.data) {
@@ -520,7 +537,8 @@ export function describeEmptyTabStatus(
   return {
     tone: 'unavailable',
     heading: 'FEED UNAVAILABLE',
-    message: 'Awaiting live telemetry bulletins.',
+    message:
+      quiet.tone === 'partial' ? quiet.detail : 'Awaiting live telemetry bulletins.',
   };
 }
 

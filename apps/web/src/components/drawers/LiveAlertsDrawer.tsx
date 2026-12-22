@@ -243,20 +243,35 @@ export function LiveAlertsDrawer() {
         </div>
       )}
 
-      {/* Quiet-island baseline card (ALL tab only so unavailable filtered tabs never appear clear) */}
-      {activeTab === 'all' && quietStatus.isAllClear && (
-        <div className="rounded-lg border border-[rgba(0,230,118,0.32)] bg-[rgba(0,230,118,0.07)] p-3">
-          <div className="flex items-center gap-2 text-[#00e676]">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span className="font-mono-hud text-[10px] font-semibold tracking-[0.12em]">
-              {quietStatus.headline}
-            </span>
+      {/* Quiet-island baseline card (ALL tab only; partial coverage stays amber, never green) */}
+      {activeTab === 'all' &&
+        (quietStatus.tone === 'clear' || quietStatus.tone === 'partial') && (
+          <div
+            className={`rounded-lg border p-3 ${
+              quietStatus.tone === 'clear'
+                ? 'border-[rgba(0,230,118,0.32)] bg-[rgba(0,230,118,0.07)]'
+                : 'border-[rgba(255,149,0,0.38)] bg-[rgba(255,149,0,0.08)]'
+            }`}
+          >
+            <div
+              className={`flex items-center gap-2 ${
+                quietStatus.tone === 'clear' ? 'text-[#00e676]' : 'text-[#ffb347]'
+              }`}
+            >
+              {quietStatus.tone === 'clear' ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              ) : (
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+              )}
+              <span className="font-mono-hud text-[10px] font-semibold tracking-[0.12em]">
+                {quietStatus.headline}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#e8e6e0]/86">
+              {quietStatus.detail}
+            </p>
           </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-[#e8e6e0]/86">
-            {quietStatus.detail}
-          </p>
-        </div>
-      )}
+        )}
 
       {/* Category tabs + refresh button */}
       <div className="flex items-center justify-between gap-2">

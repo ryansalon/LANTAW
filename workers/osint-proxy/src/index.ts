@@ -149,7 +149,13 @@ async function handleHealth(
     FEED_NAMES.map(async (feed) => {
       const cached = await readCache<unknown>(env, feed, nowMs);
       feeds[feed] = cached
-        ? { status: cached.envelope.status, fetchedAt: cached.envelope.fetchedAt }
+        ? {
+            status:
+              cached.envelope.status !== 'unavailable' && !isFresh(cached, nowMs)
+                ? 'stale'
+                : cached.envelope.status,
+            fetchedAt: cached.envelope.fetchedAt,
+          }
         : { status: 'unavailable', fetchedAt: null };
     }),
   );
