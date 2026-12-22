@@ -1,0 +1,803 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "muni-mambajao",
+        "name": "Mambajao",
+        "level": "municipality",
+        "municipality": "Mambajao",
+        "psgc_code": "1001804000",
+        "center": [
+          124.7219,
+          9.23
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.712,
+              9.168
+            ],
+            [
+              124.785,
+              9.196
+            ],
+            [
+              124.776,
+              9.218
+            ],
+            [
+              124.754,
+              9.251
+            ],
+            [
+              124.725,
+              9.255
+            ],
+            [
+              124.707,
+              9.258
+            ],
+            [
+              124.674,
+              9.25
+            ],
+            [
+              124.648,
+              9.236
+            ],
+            [
+              124.638,
+              9.216
+            ],
+            [
+              124.712,
+              9.168
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "muni-mahinog",
+        "name": "Mahinog",
+        "level": "municipality",
+        "municipality": "Mahinog",
+        "psgc_code": "1001803000",
+        "center": [
+          124.768,
+          9.16
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.712,
+              9.168
+            ],
+            [
+              124.792,
+              9.124
+            ],
+            [
+              124.794,
+              9.1385
+            ],
+            [
+              124.789,
+              9.152
+            ],
+            [
+              124.789,
+              9.179
+            ],
+            [
+              124.785,
+              9.196
+            ],
+            [
+              124.712,
+              9.168
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "muni-guinsiliban",
+        "name": "Guinsiliban",
+        "level": "municipality",
+        "municipality": "Guinsiliban",
+        "psgc_code": "1001802000",
+        "center": [
+          124.765,
+          9.112
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.712,
+              9.168
+            ],
+            [
+              124.742,
+              9.093
+            ],
+            [
+              124.778,
+              9.0915
+            ],
+            [
+              124.79,
+              9.094
+            ],
+            [
+              124.791,
+              9.0975
+            ],
+            [
+              124.792,
+              9.124
+            ],
+            [
+              124.712,
+              9.168
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "muni-sagay",
+        "name": "Sagay",
+        "level": "municipality",
+        "municipality": "Sagay",
+        "psgc_code": "1001805000",
+        "center": [
+          124.714,
+          9.124
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.712,
+              9.168
+            ],
+            [
+              124.672,
+              9.107
+            ],
+            [
+              124.716,
+              9.099
+            ],
+            [
+              124.742,
+              9.093
+            ],
+            [
+              124.712,
+              9.168
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "muni-catarman",
+        "name": "Catarman",
+        "level": "municipality",
+        "municipality": "Catarman",
+        "psgc_code": "1001801000",
+        "center": [
+          124.662,
+          9.162
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.712,
+              9.168
+            ],
+            [
+              124.638,
+              9.216
+            ],
+            [
+              124.629,
+              9.1945
+            ],
+            [
+              124.629,
+              9.18
+            ],
+            [
+              124.632,
+              9.158
+            ],
+            [
+              124.639,
+              9.131
+            ],
+            [
+              124.652,
+              9.115
+            ],
+            [
+              124.672,
+              9.107
+            ],
+            [
+              124.712,
+              9.168
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-mambajao-poblacion",
+        "name": "Poblacion (Mambajao)",
+        "level": "barangay",
+        "municipality": "Mambajao",
+        "psgc_code": "1001804010",
+        "center": [
+          124.7219,
+          9.247
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.709,
+              9.235
+            ],
+            [
+              124.736,
+              9.235
+            ],
+            [
+              124.736,
+              9.253
+            ],
+            [
+              124.709,
+              9.255
+            ],
+            [
+              124.709,
+              9.235
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-mambajao-agoho",
+        "name": "Agoho",
+        "level": "barangay",
+        "municipality": "Mambajao",
+        "psgc_code": "1001804001",
+        "center": [
+          124.682,
+          9.243
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.668,
+              9.231
+            ],
+            [
+              124.708,
+              9.231
+            ],
+            [
+              124.708,
+              9.256
+            ],
+            [
+              124.675,
+              9.249
+            ],
+            [
+              124.668,
+              9.244
+            ],
+            [
+              124.668,
+              9.231
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-mambajao-yumbing",
+        "name": "Yumbing",
+        "level": "barangay",
+        "municipality": "Mambajao",
+        "psgc_code": "1001804015",
+        "center": [
+          124.657,
+          9.232
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.644,
+              9.218
+            ],
+            [
+              124.667,
+              9.218
+            ],
+            [
+              124.667,
+              9.243
+            ],
+            [
+              124.649,
+              9.235
+            ],
+            [
+              124.644,
+              9.218
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-mambajao-balbagon",
+        "name": "Balbagon",
+        "level": "barangay",
+        "municipality": "Mambajao",
+        "psgc_code": "1001804003",
+        "center": [
+          124.748,
+          9.241
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.737,
+              9.228
+            ],
+            [
+              124.761,
+              9.228
+            ],
+            [
+              124.753,
+              9.249
+            ],
+            [
+              124.737,
+              9.252
+            ],
+            [
+              124.737,
+              9.228
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-mambajao-tupsan",
+        "name": "Tupsan",
+        "level": "barangay",
+        "municipality": "Mambajao",
+        "psgc_code": "1001804014",
+        "center": [
+          124.766,
+          9.212
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.754,
+              9.2
+            ],
+            [
+              124.78,
+              9.198
+            ],
+            [
+              124.774,
+              9.218
+            ],
+            [
+              124.756,
+              9.224
+            ],
+            [
+              124.754,
+              9.2
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-mahinog-hubangon",
+        "name": "Hubangon",
+        "level": "barangay",
+        "municipality": "Mahinog",
+        "psgc_code": "1001803004",
+        "center": [
+          124.775,
+          9.177
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.76,
+              9.166
+            ],
+            [
+              124.787,
+              9.166
+            ],
+            [
+              124.787,
+              9.186
+            ],
+            [
+              124.76,
+              9.184
+            ],
+            [
+              124.76,
+              9.166
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-mahinog-poblacion",
+        "name": "Poblacion (Mahinog)",
+        "level": "barangay",
+        "municipality": "Mahinog",
+        "psgc_code": "1001803008",
+        "center": [
+          124.778,
+          9.155
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.762,
+              9.147
+            ],
+            [
+              124.787,
+              9.147
+            ],
+            [
+              124.787,
+              9.164
+            ],
+            [
+              124.762,
+              9.164
+            ],
+            [
+              124.762,
+              9.147
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-mahinog-benoni",
+        "name": "Benoni",
+        "level": "barangay",
+        "municipality": "Mahinog",
+        "psgc_code": "1001803001",
+        "center": [
+          124.783,
+          9.138
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.77,
+              9.137
+            ],
+            [
+              124.791,
+              9.13
+            ],
+            [
+              124.792,
+              9.1385
+            ],
+            [
+              124.788,
+              9.145
+            ],
+            [
+              124.77,
+              9.145
+            ],
+            [
+              124.77,
+              9.137
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-guinsiliban-poblacion",
+        "name": "Poblacion (Guinsiliban)",
+        "level": "barangay",
+        "municipality": "Guinsiliban",
+        "psgc_code": "1001802006",
+        "center": [
+          124.774,
+          9.104
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.76,
+              9.096
+            ],
+            [
+              124.788,
+              9.096
+            ],
+            [
+              124.789,
+              9.115
+            ],
+            [
+              124.76,
+              9.115
+            ],
+            [
+              124.76,
+              9.096
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-sagay-poblacion",
+        "name": "Poblacion (Sagay)",
+        "level": "barangay",
+        "municipality": "Sagay",
+        "psgc_code": "1001805008",
+        "center": [
+          124.716,
+          9.11
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.7,
+              9.103
+            ],
+            [
+              124.732,
+              9.102
+            ],
+            [
+              124.73,
+              9.12
+            ],
+            [
+              124.7,
+              9.12
+            ],
+            [
+              124.7,
+              9.103
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-catarman-tangaro",
+        "name": "Tangaro",
+        "level": "barangay",
+        "municipality": "Catarman",
+        "psgc_code": "1001801014",
+        "center": [
+          124.661,
+          9.122
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.651,
+              9.117
+            ],
+            [
+              124.671,
+              9.115
+            ],
+            [
+              124.672,
+              9.128
+            ],
+            [
+              124.652,
+              9.129
+            ],
+            [
+              124.651,
+              9.117
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-catarman-poblacion",
+        "name": "Poblacion (Catarman)",
+        "level": "barangay",
+        "municipality": "Catarman",
+        "psgc_code": "1001801011",
+        "center": [
+          124.648,
+          9.134
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.642,
+              9.13
+            ],
+            [
+              124.66,
+              9.129
+            ],
+            [
+              124.66,
+              9.146
+            ],
+            [
+              124.636,
+              9.146
+            ],
+            [
+              124.642,
+              9.13
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "brgy-catarman-bonbon",
+        "name": "Bonbon",
+        "level": "barangay",
+        "municipality": "Catarman",
+        "psgc_code": "1001801003",
+        "center": [
+          124.64,
+          9.184
+        ]
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.631,
+              9.17
+            ],
+            [
+              124.654,
+              9.17
+            ],
+            [
+              124.652,
+              9.198
+            ],
+            [
+              124.632,
+              9.196
+            ],
+            [
+              124.631,
+              9.17
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

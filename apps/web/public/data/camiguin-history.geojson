@@ -1,0 +1,97 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hist-1951-hibok",
+        "era": "1951",
+        "title": "1951 Mt. Hibok-Hibok Eruption Impact Zone",
+        "year": 1951,
+        "summary": "Approximate area affected by the December 1951 Pelean pyroclastic surges and lava dome collapses on the northeast flank of Mt. Hibok-Hibok toward Mambajao, Agoho, and Yumbing.",
+        "impact_notes": "Over 500 residents lost their lives during the 1951 eruptive phase, which led directly to the founding of the Commission on Volcanology (predecessor to DOST-PHIVOLCS).",
+        "source": "Illustrative historical reconstruction based on public PHIVOLCS narratives",
+        "verification_status": "illustrative"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.666,
+              9.198
+            ],
+            [
+              124.696,
+              9.198
+            ],
+            [
+              124.716,
+              9.222
+            ],
+            [
+              124.722,
+              9.247
+            ],
+            [
+              124.688,
+              9.248
+            ],
+            [
+              124.659,
+              9.231
+            ],
+            [
+              124.666,
+              9.198
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "hist-1871-vulcan",
+        "era": "1871",
+        "title": "1871 Old Vulcan & Sunken Cemetery Subsidence Zone",
+        "year": 1871,
+        "summary": "Approximate coastal zone in Bonbon/Catarman impacted by the 1871–1875 birth of Mt. Vulcan (Old Vulcan), including coastal subsidence that submerged the former Catarman town cemetery.",
+        "impact_notes": "Residents relocated southward to present-day Poblacion Catarman while volcanic dome growth reshaped the western shoreline.",
+        "source": "Illustrative historical reconstruction based on public PHIVOLCS narratives",
+        "verification_status": "illustrative"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.629,
+              9.176
+            ],
+            [
+              124.658,
+              9.176
+            ],
+            [
+              124.664,
+              9.205
+            ],
+            [
+              124.639,
+              9.212
+            ],
+            [
+              124.629,
+              9.195
+            ],
+            [
+              124.629,
+              9.176
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-cgh",
+        "name": "Camiguin General Hospital",
+        "category": "hospital",
+        "municipality": "Mambajao",
+        "barangay": "Poblacion (Mambajao)",
+        "verification_status": "osm_unverified",
+        "notes": "Primary provincial hospital (OSM reference — verify capacity with PDRRMO)."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7195,
+          9.2485
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-cdh",
+        "name": "Catarman District Hospital",
+        "category": "hospital",
+        "municipality": "Catarman",
+        "barangay": "Poblacion (Catarman)",
+        "verification_status": "osm_unverified",
+        "notes": "District hospital serving west & south Camiguin."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.6468,
+          9.1328
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-mambajao-cs",
+        "name": "Mambajao Central School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Poblacion (Mambajao)",
+        "verification_status": "osm_unverified",
+        "notes": "School campus; confirm official evacuation designation with MDRRMO Mambajao."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7232,
+          9.2498
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-mahinog-cs",
+        "name": "Mahinog Central School",
+        "category": "school",
+        "municipality": "Mahinog",
+        "barangay": "Poblacion (Mahinog)",
+        "verification_status": "osm_unverified",
+        "notes": "School campus; confirm official evacuation designation with MDRRMO Mahinog."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7805,
+          9.1525
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-guinsiliban-bh",
+        "name": "Guinsiliban Barangay Hall",
+        "category": "barangay_hall",
+        "municipality": "Guinsiliban",
+        "barangay": "Poblacion (Guinsiliban)",
+        "verification_status": "osm_unverified",
+        "notes": "Barangay hall assembly reference point."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7735,
+          9.0998
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-sagay-cs",
+        "name": "Sagay Central School",
+        "category": "school",
+        "municipality": "Sagay",
+        "barangay": "Poblacion (Sagay)",
+        "verification_status": "osm_unverified",
+        "notes": "School campus; confirm official evacuation designation with MDRRMO Sagay."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7165,
+          9.1072
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-catarman-bh",
+        "name": "Catarman Barangay Hall",
+        "category": "barangay_hall",
+        "municipality": "Catarman",
+        "barangay": "Poblacion (Catarman)",
+        "verification_status": "osm_unverified",
+        "notes": "Barangay hall assembly reference point."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.6455,
+          9.1305
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-benoni-port",
+        "name": "Benoni Port",
+        "category": "port",
+        "municipality": "Mahinog",
+        "barangay": "Benoni",
+        "verification_status": "osm_unverified",
+        "notes": "Primary ferry gateway connecting Camiguin to Balingoan, Misamis Oriental."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7895,
+          9.1385
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-balbagon-port",
+        "name": "Balbagon Port",
+        "category": "port",
+        "municipality": "Mambajao",
+        "barangay": "Balbagon",
+        "verification_status": "osm_unverified",
+        "notes": "Northern ferry port in Mambajao."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7495,
+          9.247
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-guinsiliban-port",
+        "name": "Guinsiliban Port",
+        "category": "port",
+        "municipality": "Guinsiliban",
+        "barangay": "Poblacion (Guinsiliban)",
+        "verification_status": "osm_unverified",
+        "notes": "Southeastern ferry port."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7865,
+          9.0975
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-camiguin-airport",
+        "name": "Camiguin Airport (RPMH)",
+        "category": "airport",
+        "municipality": "Mambajao",
+        "barangay": "Agoho",
+        "verification_status": "osm_unverified",
+        "notes": "Domestic airport serving Mambajao and northern Camiguin."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.707,
+          9.2535
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "poi-sunken-cemetery",
+        "name": "Sunken Cemetery",
+        "category": "landmark",
+        "municipality": "Catarman",
+        "barangay": "Bonbon",
+        "verification_status": "osm_unverified",
+        "notes": "Coastal subsidence landmark from the 1871 Mt. Vulcan eruption."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.6335,
+          9.1938
+        ]
+      }
+    }
+  ]
+}

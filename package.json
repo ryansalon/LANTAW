@@ -1,0 +1,20 @@
+{
+  "name": "lantaw",
+  "private": true,
+  "version": "0.1.0",
+  "description": "LANTAW — Camiguin Island 3D Hazard & Situational Awareness Digital Twin",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "workers/*"
+  ],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}
