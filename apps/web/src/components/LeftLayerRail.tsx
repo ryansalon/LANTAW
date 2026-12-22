@@ -46,7 +46,7 @@ const LAYER_CATEGORIES: readonly LayerCategoryDef[] = [
         id: 'flood',
         label: 'Flood Susceptibility',
         description: '5 / 25 / 100-year runoff zones',
-        swatch: '#00b4ff',
+        swatch: '#00b8d4',
       },
       {
         id: 'landslide',
@@ -58,7 +58,7 @@ const LAYER_CATEGORIES: readonly LayerCategoryDef[] = [
         id: 'storm_surge',
         label: 'Storm Surge',
         description: 'Coastal advisory levels 1–4',
-        swatch: '#7c6dff',
+        swatch: '#e040fb',
       },
       {
         id: 'volcanic',
@@ -190,6 +190,7 @@ const LAYER_CATEGORIES: readonly LayerCategoryDef[] = [
 
 export function LeftLayerRail() {
   const {
+    datasets,
     activeLayers,
     toggleLayer,
     setLayerGroup,
@@ -308,6 +309,13 @@ export function LeftLayerRail() {
           <div className="lantaw-scroll mt-2.5 flex max-h-[300px] flex-col gap-1.5 overflow-y-auto pr-0.5">
             {currentCategory.layers.map((layer) => {
               const enabled = activeLayers.has(layer.id);
+              const hazardStatus =
+                currentCategory.id === 'hazards'
+                  ? datasets?.manifest.categories[
+                      layer.id as 'flood' | 'landslide' | 'storm_surge' | 'volcanic'
+                    ]?.status
+                  : undefined;
+
               return (
                 <button
                   key={layer.id}
@@ -331,12 +339,31 @@ export function LeftLayerRail() {
                       aria-hidden="true"
                     />
                     <div className="min-w-0">
-                      <div className="truncate text-[12px] font-medium text-[#f5f0e0]">
-                        {layer.label}
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-[12px] font-medium text-[#f5f0e0]">
+                          {layer.label}
+                        </span>
                       </div>
                       <div className="truncate text-[10px] text-[#9b978e]">
                         {layer.description}
                       </div>
+                      {currentCategory.id === 'hazards' && (
+                        <span
+                          className={`font-mono-hud mt-1 inline-block rounded border px-1 py-px text-[7.5px] font-semibold tracking-[0.12em] ${
+                            hazardStatus === 'available'
+                              ? 'border-[rgba(0,230,118,0.34)] bg-[rgba(0,230,118,0.08)] text-[#00e676]'
+                              : hazardStatus === 'unavailable'
+                                ? 'border-[rgba(255,149,0,0.38)] bg-[rgba(255,149,0,0.1)] text-[#ffb347]'
+                                : 'border-[rgba(245,240,224,0.14)] bg-[rgba(245,240,224,0.04)] text-[#9b978e]'
+                          }`}
+                        >
+                          {hazardStatus === 'available'
+                            ? 'AVAILABLE'
+                            : hazardStatus === 'unavailable'
+                              ? 'UNAVAILABLE'
+                              : 'SYNCING'}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <span

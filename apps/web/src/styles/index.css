@@ -232,6 +232,97 @@ body,
   animation: lantaw-pulse-dot 2.2s ease-in-out infinite;
 }
 
+/* Imperial Gold targeting reticle for selected map pin */
+@keyframes lantaw-reticle-pulse {
+  0% {
+    transform: translate(-50%, -50%) scale(0.55);
+    opacity: 0.9;
+  }
+  70% {
+    transform: translate(-50%, -50%) scale(1.75);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.75);
+    opacity: 0;
+  }
+}
+
+.lantaw-pin-reticle {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  pointer-events: none;
+}
+
+.lantaw-pin-pulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1.5px solid #d4af37;
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.55);
+  transform: translate(-50%, -50%);
+  animation: lantaw-reticle-pulse 2.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
+}
+
+.lantaw-pin-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1.5px solid #d4af37;
+  background: rgba(212, 175, 55, 0.14);
+  box-shadow:
+    0 0 14px rgba(212, 175, 55, 0.5),
+    inset 0 0 8px rgba(240, 208, 96, 0.25);
+  transform: translate(-50%, -50%);
+}
+
+.lantaw-pin-ring::before,
+.lantaw-pin-ring::after {
+  content: '';
+  position: absolute;
+  background: rgba(240, 208, 96, 0.85);
+}
+
+.lantaw-pin-ring::before {
+  left: 50%;
+  top: -5px;
+  bottom: -5px;
+  width: 1px;
+  transform: translateX(-50%);
+  mask-image: linear-gradient(to bottom, #000 0 6px, transparent 6px calc(100% - 6px), #000 calc(100% - 6px) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0 6px, transparent 6px calc(100% - 6px), #000 calc(100% - 6px) 100%);
+}
+
+.lantaw-pin-ring::after {
+  top: 50%;
+  left: -5px;
+  right: -5px;
+  height: 1px;
+  transform: translateY(-50%);
+  mask-image: linear-gradient(to right, #000 0 6px, transparent 6px calc(100% - 6px), #000 calc(100% - 6px) 100%);
+  -webkit-mask-image: linear-gradient(to right, #000 0 6px, transparent 6px calc(100% - 6px), #000 calc(100% - 6px) 100%);
+}
+
+.lantaw-pin-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #f0d060;
+  border: 1px solid #04040a;
+  box-shadow: 0 0 10px rgba(240, 208, 96, 0.95);
+  transform: translate(-50%, -50%);
+}
+
 /* Subtle tactical vignette framing the full-bleed 3D canvas */
 .lantaw-vignette {
   background:
@@ -241,7 +332,8 @@ body,
 
 @media (prefers-reduced-motion: reduce) {
   .lantaw-marquee-track,
-  .lantaw-live-dot {
+  .lantaw-live-dot,
+  .lantaw-pin-pulse {
     animation: none;
   }
 }

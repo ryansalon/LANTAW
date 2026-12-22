@@ -13,6 +13,7 @@ import {
 import { useEffect } from 'react';
 import type { DrawerId } from '../lib/urlState';
 import { useTwinStore } from '../state/useTwinStore';
+import { RiskInspectorDrawer } from './drawers/RiskInspectorDrawer';
 
 interface DockToolDef {
   id: DrawerId;
@@ -70,19 +71,22 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
 ];
 
 function DrawerShell({ drawerId, onClose }: { drawerId: DrawerId; onClose: () => void }) {
-  const { selectedPin, datasets, surgeMeters, historicalEra } = useTwinStore();
+  const { datasets, surgeMeters, historicalEra } = useTwinStore();
   const meta = DOCK_TOOLS.find((tool) => tool.id === drawerId) ?? DOCK_TOOLS[0];
+  const isRiskInspector = drawerId === 'pin';
 
   return (
     <aside
       aria-label={`${meta.label} drawer`}
-      className="lantaw-glass-elevated fixed right-[66px] top-1/2 z-30 flex max-h-[calc(100vh-196px)] w-[336px] -translate-y-1/2 flex-col overflow-hidden rounded-xl"
+      className={`lantaw-glass-elevated fixed right-[66px] top-1/2 z-30 flex max-h-[calc(100vh-196px)] -translate-y-1/2 flex-col overflow-hidden rounded-xl ${
+        isRiskInspector ? 'w-[356px]' : 'w-[336px]'
+      }`}
     >
       <div className="flex items-center justify-between border-b border-[rgba(212,175,55,0.22)] px-4 py-3">
         <div className="flex items-center gap-2">
           <meta.icon className="h-4 w-4 text-[#d4af37]" strokeWidth={1.8} />
           <h2 className="font-mono-hud text-[11px] font-semibold tracking-[0.2em] text-[#f5f0e0]">
-            {meta.label}
+            {isRiskInspector ? 'RISK INSPECTOR' : meta.label}
           </h2>
           {meta.shortcut && (
             <span className="font-mono-hud rounded border border-[rgba(212,175,55,0.24)] px-1.5 py-0.5 text-[8.5px] text-[#9b978e]">
@@ -101,67 +105,59 @@ function DrawerShell({ drawerId, onClose }: { drawerId: DrawerId; onClose: () =>
       </div>
 
       <div className="lantaw-scroll flex-1 space-y-3 overflow-y-auto p-4 text-[12.5px] leading-relaxed text-[#e8e6e0]">
-        <p className="text-[#e8e6e0]/90">{meta.summary}</p>
+        {isRiskInspector ? (
+          <RiskInspectorDrawer />
+        ) : (
+          <>
+            <p className="text-[#e8e6e0]/90">{meta.summary}</p>
 
-        {drawerId === 'pin' && selectedPin && (
-          <div className="rounded-lg border border-[rgba(0,229,255,0.25)] bg-[rgba(0,229,255,0.05)] p-3">
-            <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#00e5ff]">
-              SELECTED COORDINATE
+            {drawerId === 'surge' && (
+              <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
+                <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
+                  CURRENT SURGE SCENARIO
+                </div>
+                <div className="font-mono-hud mt-1 text-[13px] text-[#f5f0e0]">
+                  +{surgeMeters.toFixed(1)} m above baseline
+                </div>
+              </div>
+            )}
+
+            {drawerId === 'history' && (
+              <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
+                <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
+                  ACTIVE ERA
+                </div>
+                <div className="font-mono-hud mt-1 text-[12px] uppercase text-[#f5f0e0]">
+                  {historicalEra}
+                </div>
+              </div>
+            )}
+
+            {drawerId === 'info' && datasets && (
+              <div className="space-y-2 rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
+                <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
+                  DATASET PROVENANCE ({datasets.manifest.datasetMode.toUpperCase()})
+                </div>
+                <ul className="space-y-1 text-[11px] text-[#e8e6e0]/85">
+                  {Object.entries(datasets.manifest.categories).map(([key, cat]) => (
+                    <li key={key} className="flex items-center justify-between gap-2">
+                      <span className="font-mono-hud text-[10px] uppercase text-[#9b978e]">
+                        {key.replace('_', ' ')}
+                      </span>
+                      <span className="font-mono-hud text-[10px] text-[#f5f0e0]">
+                        {cat.status === 'available' ? cat.agencies.join(' · ') : 'UNAVAILABLE'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.42)] p-3 text-[11px] leading-relaxed text-[#9b978e]">
+              {DEFAULT_DISCLAIMER}
             </div>
-            <div className="font-mono-hud mt-1.5 text-[12px] text-[#f5f0e0]">
-              {selectedPin.lat.toFixed(4)}° N, {selectedPin.lng.toFixed(4)}° E
-            </div>
-            <div className="font-mono-hud mt-1 text-[10px] text-[#9b978e]">
-              ELEV {selectedPin.elevationM !== null ? `${selectedPin.elevationM} m` : '—'}
-            </div>
-          </div>
+          </>
         )}
-
-        {drawerId === 'surge' && (
-          <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
-            <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
-              CURRENT SURGE SCENARIO
-            </div>
-            <div className="font-mono-hud mt-1 text-[13px] text-[#f5f0e0]">
-              +{surgeMeters.toFixed(1)} m above baseline
-            </div>
-          </div>
-        )}
-
-        {drawerId === 'history' && (
-          <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
-            <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
-              ACTIVE ERA
-            </div>
-            <div className="font-mono-hud mt-1 text-[12px] uppercase text-[#f5f0e0]">
-              {historicalEra}
-            </div>
-          </div>
-        )}
-
-        {drawerId === 'info' && datasets && (
-          <div className="space-y-2 rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
-            <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
-              DATASET PROVENANCE ({datasets.manifest.datasetMode.toUpperCase()})
-            </div>
-            <ul className="space-y-1 text-[11px] text-[#e8e6e0]/85">
-              {Object.entries(datasets.manifest.categories).map(([key, cat]) => (
-                <li key={key} className="flex items-center justify-between gap-2">
-                  <span className="font-mono-hud text-[10px] uppercase text-[#9b978e]">
-                    {key.replace('_', ' ')}
-                  </span>
-                  <span className="font-mono-hud text-[10px] text-[#f5f0e0]">
-                    {cat.status === 'available' ? cat.agencies.join(' · ') : 'UNAVAILABLE'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.42)] p-3 text-[11px] leading-relaxed text-[#9b978e]">
-          {DEFAULT_DISCLAIMER}
-        </div>
       </div>
     </aside>
   );
@@ -223,7 +219,7 @@ export function RightToolDock() {
         </div>
       </nav>
 
-      {activeDrawer && (
+      {activeDrawer && activeDrawer !== 'search' && (
         <DrawerShell drawerId={activeDrawer} onClose={() => setActiveDrawer(null)} />
       )}
     </>

@@ -162,6 +162,9 @@ export interface BasemapStyleOptions {
  * Single multi-source base style allowing instant flicker-free switching between
  * NIGHT, SAT, and CIVIC without dropping overlay layers attached by later tasks.
  */
+export const DEFAULT_GLYPHS_URL =
+  'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf';
+
 export function buildTwinBaseStyle(
   initialBasemap: BasemapMode = 'night',
   options: BasemapStyleOptions = {},
@@ -173,6 +176,7 @@ export function buildTwinBaseStyle(
   return {
     version: 8,
     name: 'LANTAW Obsidian Base',
+    glyphs: DEFAULT_GLYPHS_URL,
     sky: BASEMAP_SKY[initialBasemap],
     sources: {
       'basemap-night': BASEMAP_SOURCES.night,

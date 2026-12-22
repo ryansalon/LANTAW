@@ -1,12 +1,20 @@
-import { CAMIGUIN_CENTER, findBarangayAtPoint } from '@lantaw/core';
+import {
+  CAMIGUIN_CENTER,
+  findBarangayAtPoint,
+  HIBOK_HIBOK_CRATER,
+  type HazardCategory,
+} from '@lantaw/core';
+import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
 import maplibregl, {
   AttributionControl,
   Map as MapLibreMap,
   Marker,
   ScaleControl,
+  type GeoJSONSource,
   type RasterDEMSourceSpecification,
 } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
+import type { LoadedCamiguinDatasets } from '../lib/dataLoader';
 import {
   applyBasemapMode,
   BASEMAP_BACKGROUND_ID,
@@ -16,6 +24,7 @@ import {
   resolveTerrainTileUrl,
   TERRAIN_SOURCE_ID,
 } from '../lib/mapStyles';
+import type { LayerId } from '../lib/urlState';
 import { useTwinStore, type MapController } from '../state/useTwinStore';
 
 const ISLAND_HOME_ZOOM = 11.4;
@@ -28,6 +37,52 @@ const REGION_MAX_BOUNDS: [[number, number], [number, number]] = [
   [125.7, 10.1],
 ];
 
+const SRC_HAZARDS = 'camiguin-hazards';
+const SRC_BOUNDARIES = 'camiguin-boundaries';
+const SRC_ROADS = 'camiguin-roads-base';
+const SRC_HIBOK = 'hibok-zone';
+const SRC_HIBOK_LABELS = 'hibok-zone-labels';
+const SRC_POIS = 'camiguin-pois';
+
+const HAZARD_STYLES: ReadonlyArray<{
+  category: HazardCategory;
+  fill: string;
+  outline: string;
+}> = [
+  { category: 'volcanic', fill: '#ff3d3d', outline: '#d50000' },
+  { category: 'landslide', fill: '#ff9500', outline: '#e65100' },
+  { category: 'flood', fill: '#00b8d4', outline: '#0288d1' },
+  { category: 'storm_surge', fill: '#e040fb', outline: '#aa00ff' },
+];
+
+const FACILITY_CATEGORIES = ['hospital', 'evacuation_center', 'school', 'barangay_hall'];
+const LIFELINE_CATEGORIES = ['port', 'airport', 'landmark'];
+
+const LAYER_IDS = {
+  boundariesMuni: 'camiguin-boundaries-muni',
+  boundariesBrgy: 'camiguin-boundaries-brgy',
+  boundarySelectedFill: 'camiguin-boundary-selected-fill',
+  boundarySelectedGlow: 'camiguin-boundary-selected-glow',
+  boundarySelectedLine: 'camiguin-boundary-selected-line',
+  hibokFill: 'hibok-zone-fill',
+  hibokLine: 'hibok-zone-line',
+  hibokLabel: 'hibok-zone-label',
+  roadsCasing: 'camiguin-roads-casing',
+  roadsLine: 'camiguin-roads-line',
+  poisFacilitiesCircle: 'camiguin-pois-facilities-circle',
+  poisFacilitiesLabel: 'camiguin-pois-facilities-label',
+  poisLifelinesCircle: 'camiguin-pois-lifelines-circle',
+  poisLifelinesLabel: 'camiguin-pois-lifelines-label',
+} as const;
+
+function hazardFillLayerId(category: HazardCategory): string {
+  return `camiguin-hazard-fill-${category}`;
+}
+
+function hazardLineLayerId(category: HazardCategory): string {
+  return `camiguin-hazard-line-${category}`;
+}
+
 function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,25 +90,416 @@ function prefersReducedMotion(): boolean {
 
 function createPinMarkerElement(): HTMLElement {
   const el = document.createElement('div');
-  el.style.width = '24px';
-  el.style.height = '24px';
-  el.style.position = 'relative';
-  el.style.pointerEvents = 'none';
+  el.className = 'lantaw-pin-reticle';
+  el.setAttribute('aria-hidden', 'true');
   el.innerHTML = `
-    <span style="
-      position:absolute; inset:0; border-radius:999px;
-      border:1.5px solid #d4af37;
-      background:rgba(212,175,55,0.14);
-      box-shadow:0 0 14px rgba(212,175,55,0.45);
-    "></span>
-    <span style="
-      position:absolute; left:50%; top:50%;
-      width:6px; height:6px; transform:translate(-50%,-50%);
-      border-radius:999px; background:#00e5ff;
-      box-shadow:0 0 8px rgba(0,229,255,0.9);
-    "></span>
+    <span class="lantaw-pin-pulse"></span>
+    <span class="lantaw-pin-ring"></span>
+    <span class="lantaw-pin-dot"></span>
   `;
   return el;
+}
+
+function createCircleRing(
+  centerLng: number,
+  centerLat: number,
+  radiusKm: number,
+  steps = 72,
+): [number, number][] {
+  const earthRadiusKm = 6371;
+  const latRad = (centerLat * Math.PI) / 180;
+  const coords: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    const dLat = ((radiusKm * Math.sin(angle)) / earthRadiusKm) * (180 / Math.PI);
+    const dLng =
+      ((radiusKm * Math.cos(angle)) / (earthRadiusKm * Math.cos(latRad))) * (180 / Math.PI);
+    coords.push([centerLng + dLng, centerLat + dLat]);
+  }
+  return coords;
+}
+
+function buildHibokZonesGeoJson(): {
+  polygons: FeatureCollection<Polygon, { radiusKm: number; label: string }>;
+  labels: FeatureCollection<Point, { label: string }>;
+} {
+  const { lng, lat } = HIBOK_HIBOK_CRATER;
+  const ring4 = createCircleRing(lng, lat, 4);
+  const ring6 = createCircleRing(lng, lat, 6);
+
+  const polygons: FeatureCollection<Polygon, { radiusKm: number; label: string }> = {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { radiusKm: 6, label: '6 KM REF' },
+        geometry: { type: 'Polygon', coordinates: [ring6] },
+      },
+      {
+        type: 'Feature',
+        properties: { radiusKm: 4, label: '4 KM PDZ REF' },
+        geometry: { type: 'Polygon', coordinates: [ring4] },
+      },
+    ],
+  };
+
+  const labelPoint = (radiusKm: number, label: string): Feature<Point, { label: string }> => {
+    const dLat = (radiusKm / 6371) * (180 / Math.PI);
+    return {
+      type: 'Feature',
+      properties: { label },
+      geometry: { type: 'Point', coordinates: [lng, lat - dLat] },
+    };
+  };
+
+  const labels: FeatureCollection<Point, { label: string }> = {
+    type: 'FeatureCollection',
+    features: [
+      labelPoint(4, '4 KM PDZ REF'),
+      labelPoint(6, '6 KM REF'),
+    ],
+  };
+
+  return { polygons, labels };
+}
+
+function upsertGeoJsonSource(
+  map: MapLibreMap,
+  sourceId: string,
+  data: FeatureCollection,
+): void {
+  const existing = map.getSource(sourceId) as GeoJSONSource | undefined;
+  if (existing) {
+    existing.setData(data);
+    return;
+  }
+  map.addSource(sourceId, { type: 'geojson', data });
+}
+
+function mountCamiguinOverlayLayers(
+  map: MapLibreMap,
+  datasets: LoadedCamiguinDatasets,
+  activeLayers: Set<LayerId>,
+  hazardOpacity: number,
+  selectedBoundaryId: string | null,
+): void {
+  const hibok = buildHibokZonesGeoJson();
+
+  upsertGeoJsonSource(map, SRC_HAZARDS, datasets.hazards);
+  upsertGeoJsonSource(map, SRC_BOUNDARIES, datasets.boundaries);
+  upsertGeoJsonSource(map, SRC_HIBOK, hibok.polygons);
+  upsertGeoJsonSource(map, SRC_HIBOK_LABELS, hibok.labels);
+  upsertGeoJsonSource(map, SRC_ROADS, datasets.roads);
+  upsertGeoJsonSource(map, SRC_POIS, datasets.pois);
+
+  // 1. Official hazard draped polygons + subtle outlines
+  for (const style of HAZARD_STYLES) {
+    const visible = activeLayers.has(style.category) ? 'visible' : 'none';
+    const fillId = hazardFillLayerId(style.category);
+    if (!map.getLayer(fillId)) {
+      map.addLayer({
+        id: fillId,
+        type: 'fill',
+        source: SRC_HAZARDS,
+        filter: ['==', ['get', 'hazard_category'], style.category],
+        layout: { visibility: visible },
+        paint: {
+          'fill-color': style.fill,
+          'fill-opacity': [
+            'interpolate',
+            ['linear'],
+            ['get', 'severity_level'],
+            1,
+            0.22 * hazardOpacity,
+            4,
+            0.54 * hazardOpacity,
+          ],
+        },
+      });
+    }
+
+    const lineId = hazardLineLayerId(style.category);
+    if (!map.getLayer(lineId)) {
+      map.addLayer({
+        id: lineId,
+        type: 'line',
+        source: SRC_HAZARDS,
+        filter: ['==', ['get', 'hazard_category'], style.category],
+        layout: { visibility: visible },
+        paint: {
+          'line-color': style.outline,
+          'line-width': 1,
+          'line-opacity': Math.min(1, hazardOpacity * 0.92),
+        },
+      });
+    }
+  }
+
+  // 2. Administrative boundaries + selected boundary Imperial Gold highlight
+  const boundariesVisible = activeLayers.has('boundaries') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.boundariesBrgy)) {
+    map.addLayer({
+      id: LAYER_IDS.boundariesBrgy,
+      type: 'line',
+      source: SRC_BOUNDARIES,
+      filter: ['==', ['get', 'level'], 'barangay'],
+      layout: { visibility: boundariesVisible },
+      paint: {
+        'line-color': '#f0d060',
+        'line-width': 0.85,
+        'line-opacity': 0.42,
+        'line-dasharray': [3, 3],
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.boundariesMuni)) {
+    map.addLayer({
+      id: LAYER_IDS.boundariesMuni,
+      type: 'line',
+      source: SRC_BOUNDARIES,
+      filter: ['==', ['get', 'level'], 'municipality'],
+      layout: { visibility: boundariesVisible },
+      paint: {
+        'line-color': '#d4af37',
+        'line-width': 1.35,
+        'line-opacity': 0.65,
+        'line-dasharray': [5, 3],
+      },
+    });
+  }
+
+  const selectedFilter = ['==', ['get', 'id'], selectedBoundaryId ?? ''] as maplibregl.FilterSpecification;
+  if (!map.getLayer(LAYER_IDS.boundarySelectedFill)) {
+    map.addLayer({
+      id: LAYER_IDS.boundarySelectedFill,
+      type: 'fill',
+      source: SRC_BOUNDARIES,
+      filter: selectedFilter,
+      paint: {
+        'fill-color': '#d4af37',
+        'fill-opacity': 0.14,
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.boundarySelectedGlow)) {
+    map.addLayer({
+      id: LAYER_IDS.boundarySelectedGlow,
+      type: 'line',
+      source: SRC_BOUNDARIES,
+      filter: selectedFilter,
+      paint: {
+        'line-color': '#d4af37',
+        'line-width': 6,
+        'line-opacity': 0.3,
+        'line-blur': 2,
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.boundarySelectedLine)) {
+    map.addLayer({
+      id: LAYER_IDS.boundarySelectedLine,
+      type: 'line',
+      source: SRC_BOUNDARIES,
+      filter: selectedFilter,
+      paint: {
+        'line-color': '#f0d060',
+        'line-width': 2.2,
+        'line-opacity': 0.96,
+      },
+    });
+  }
+
+  // 3. Mt. Hibok-Hibok concentric reference rings (4 km PDZ / 6 km)
+  const hibokVisible = activeLayers.has('hibok_zone') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.hibokFill)) {
+    map.addLayer({
+      id: LAYER_IDS.hibokFill,
+      type: 'fill',
+      source: SRC_HIBOK,
+      filter: ['==', ['get', 'radiusKm'], 4],
+      layout: { visibility: hibokVisible },
+      paint: {
+        'fill-color': '#ff3d3d',
+        'fill-opacity': 0.055,
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.hibokLine)) {
+    map.addLayer({
+      id: LAYER_IDS.hibokLine,
+      type: 'line',
+      source: SRC_HIBOK,
+      layout: { visibility: hibokVisible },
+      paint: {
+        'line-color': [
+          'case',
+          ['==', ['get', 'radiusKm'], 4],
+          '#ff5252',
+          '#d4af37',
+        ],
+        'line-width': [
+          'case',
+          ['==', ['get', 'radiusKm'], 4],
+          1.4,
+          1.0,
+        ],
+        'line-opacity': 0.78,
+        'line-dasharray': [4, 3],
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.hibokLabel)) {
+    map.addLayer({
+      id: LAYER_IDS.hibokLabel,
+      type: 'symbol',
+      source: SRC_HIBOK_LABELS,
+      layout: {
+        visibility: hibokVisible,
+        'text-field': ['get', 'label'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': 9.5,
+        'text-letter-spacing': 0.14,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': '#f0d060',
+        'text-halo-color': '#04040a',
+        'text-halo-width': 1.4,
+        'text-opacity': 0.85,
+      },
+    });
+  }
+
+  // 4. Circumferential highway & inland spurs
+  const roadsVisible = activeLayers.has('roads') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.roadsCasing)) {
+    map.addLayer({
+      id: LAYER_IDS.roadsCasing,
+      type: 'line',
+      source: SRC_ROADS,
+      layout: { visibility: roadsVisible, 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#04040a',
+        'line-width': ['case', ['get', 'is_circumferential'], 4.2, 2.8],
+        'line-opacity': 0.65,
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.roadsLine)) {
+    map.addLayer({
+      id: LAYER_IDS.roadsLine,
+      type: 'line',
+      source: SRC_ROADS,
+      layout: { visibility: roadsVisible, 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': ['case', ['get', 'is_circumferential'], '#e8e6e0', '#9b978e'],
+        'line-width': ['case', ['get', 'is_circumferential'], 1.65, 1.1],
+        'line-opacity': 0.82,
+      },
+    });
+  }
+
+  // 5. OSM facilities & lifelines markers + labels
+  const facilitiesVisible = activeLayers.has('facilities') ? 'visible' : 'none';
+  const facilitiesFilter = ['in', ['get', 'category'], ['literal', FACILITY_CATEGORIES]] as maplibregl.FilterSpecification;
+  if (!map.getLayer(LAYER_IDS.poisFacilitiesCircle)) {
+    map.addLayer({
+      id: LAYER_IDS.poisFacilitiesCircle,
+      type: 'circle',
+      source: SRC_POIS,
+      filter: facilitiesFilter,
+      layout: { visibility: facilitiesVisible },
+      paint: {
+        'circle-radius': ['case', ['==', ['get', 'category'], 'hospital'], 6.2, 4.8],
+        'circle-color': [
+          'case',
+          ['==', ['get', 'category'], 'hospital'],
+          '#00e5ff',
+          '#00e676',
+        ],
+        'circle-stroke-color': '#04040a',
+        'circle-stroke-width': 1.5,
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.poisFacilitiesLabel)) {
+    map.addLayer({
+      id: LAYER_IDS.poisFacilitiesLabel,
+      type: 'symbol',
+      source: SRC_POIS,
+      filter: facilitiesFilter,
+      minzoom: 12,
+      layout: {
+        visibility: facilitiesVisible,
+        'text-field': ['get', 'name'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': 9.5,
+        'text-offset': [0, 1.2],
+        'text-anchor': 'top',
+        'text-max-width': 10,
+      },
+      paint: {
+        'text-color': '#e8e6e0',
+        'text-halo-color': '#04040a',
+        'text-halo-width': 1.5,
+      },
+    });
+  }
+
+  const lifelinesVisible = activeLayers.has('lifelines') ? 'visible' : 'none';
+  const lifelinesFilter = ['in', ['get', 'category'], ['literal', LIFELINE_CATEGORIES]] as maplibregl.FilterSpecification;
+  if (!map.getLayer(LAYER_IDS.poisLifelinesCircle)) {
+    map.addLayer({
+      id: LAYER_IDS.poisLifelinesCircle,
+      type: 'circle',
+      source: SRC_POIS,
+      filter: lifelinesFilter,
+      layout: { visibility: lifelinesVisible },
+      paint: {
+        'circle-radius': 5.8,
+        'circle-color': '#d4af37',
+        'circle-stroke-color': '#04040a',
+        'circle-stroke-width': 1.6,
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.poisLifelinesLabel)) {
+    map.addLayer({
+      id: LAYER_IDS.poisLifelinesLabel,
+      type: 'symbol',
+      source: SRC_POIS,
+      filter: lifelinesFilter,
+      minzoom: 11.2,
+      layout: {
+        visibility: lifelinesVisible,
+        'text-field': ['get', 'name'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': 9.5,
+        'text-offset': [0, 1.25],
+        'text-anchor': 'top',
+        'text-max-width': 10,
+      },
+      paint: {
+        'text-color': '#f0d060',
+        'text-halo-color': '#04040a',
+        'text-halo-width': 1.5,
+      },
+    });
+  }
+}
+
+function setLayerVisibility(map: MapLibreMap, layerId: string, visible: boolean): void {
+  if (map.getLayer(layerId)) {
+    map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
+  }
 }
 
 export function MapViewport() {
@@ -61,15 +507,19 @@ export function MapViewport() {
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
 
   const {
     datasets,
     basemap,
     viewMode,
     activeLayers,
+    hazardOpacity,
     terrainExaggeration,
     selectedPin,
     setSelectedPin,
+    selectedBoundaryId,
+    setSelectedBoundaryId,
     setActiveDrawer,
     setCursorInfo,
     registerMapController,
@@ -78,6 +528,9 @@ export function MapViewport() {
   const boundariesRef = useRef(datasets?.boundaries ?? null);
   const viewModeRef = useRef(viewMode);
   const basemapRef = useRef(basemap);
+  const activeLayersRef = useRef(activeLayers);
+  const hazardOpacityRef = useRef(hazardOpacity);
+  const selectedBoundaryIdRef = useRef(selectedBoundaryId);
   const terrainEnabledRef = useRef(activeLayers.has('terrain_3d'));
   const exaggerationRef = useRef(terrainExaggeration);
   const initialPinRef = useRef(selectedPin);
@@ -96,8 +549,17 @@ export function MapViewport() {
   }, [basemap]);
 
   useEffect(() => {
+    activeLayersRef.current = activeLayers;
     terrainEnabledRef.current = activeLayers.has('terrain_3d');
   }, [activeLayers]);
+
+  useEffect(() => {
+    hazardOpacityRef.current = hazardOpacity;
+  }, [hazardOpacity]);
+
+  useEffect(() => {
+    selectedBoundaryIdRef.current = selectedBoundaryId;
+  }, [selectedBoundaryId]);
 
   useEffect(() => {
     exaggerationRef.current = terrainExaggeration;
@@ -195,12 +657,14 @@ export function MapViewport() {
 
     registerMapController(controller);
 
-    // Swallow remote tile / DEM fetch failures gracefully so vector overlays remain usable offline.
+    // Swallow remote tile / DEM / glyph fetch failures gracefully so vector overlays remain usable offline.
     map.on('error', () => {
       // Intentionally quiet to avoid spamming console when offline or DEM tiles are unreachable.
     });
 
     map.on('load', () => {
+      setMapReady(true);
+
       const reduced = prefersReducedMotion();
       const targetPin = initialPinRef.current;
       const is3d = viewModeRef.current === '3d';
@@ -245,6 +709,11 @@ export function MapViewport() {
       });
     };
 
+    const getInteractivePoiLayers = () =>
+      [LAYER_IDS.poisFacilitiesCircle, LAYER_IDS.poisLifelinesCircle].filter((id) =>
+        Boolean(map.getLayer(id)),
+      );
+
     const flushCursor = () => {
       rafId = null;
       if (!pendingPoint) return;
@@ -255,6 +724,12 @@ export function MapViewport() {
     };
 
     map.on('mousemove', (event) => {
+      const poiLayers = getInteractivePoiLayers();
+      if (poiLayers.length > 0) {
+        const hits = map.queryRenderedFeatures(event.point, { layers: poiLayers });
+        map.getCanvas().style.cursor = hits.length > 0 ? 'pointer' : '';
+      }
+
       const point = { lat: event.lngLat.lat, lng: event.lngLat.lng };
       pendingPoint = point;
       lastHoveredPoint = point;
@@ -269,9 +744,24 @@ export function MapViewport() {
     });
 
     map.on('click', (event) => {
+      const poiLayers = getInteractivePoiLayers();
+      if (poiLayers.length > 0) {
+        const poiHits = map.queryRenderedFeatures(event.point, { layers: poiLayers });
+        const poiGeom = poiHits[0]?.geometry;
+        if (poiGeom && poiGeom.type === 'Point') {
+          const [lng, lat] = poiGeom.coordinates;
+          const elevationM = queryElevationSafe(lat, lng);
+          setSelectedBoundaryId(null);
+          setSelectedPin({ lat, lng, elevationM });
+          setActiveDrawer('pin');
+          return;
+        }
+      }
+
       const lat = event.lngLat.lat;
       const lng = event.lngLat.lng;
       const elevationM = queryElevationSafe(lat, lng);
+      setSelectedBoundaryId(null);
       setSelectedPin({ lat, lng, elevationM });
       setActiveDrawer('pin');
     });
@@ -283,10 +773,95 @@ export function MapViewport() {
       markerRef.current?.remove();
       markerRef.current = null;
       registerMapController(null);
+      setMapReady(false);
       map.remove();
       mapRef.current = null;
     };
-  }, [registerMapController, setActiveDrawer, setCursorInfo, setSelectedPin]);
+  }, [
+    registerMapController,
+    setActiveDrawer,
+    setCursorInfo,
+    setSelectedBoundaryId,
+    setSelectedPin,
+  ]);
+
+  // Mount Camiguin vector overlay sources and layers once map and datasets are ready.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !datasets) return;
+    mountCamiguinOverlayLayers(
+      map,
+      datasets,
+      activeLayersRef.current,
+      hazardOpacityRef.current,
+      selectedBoundaryIdRef.current,
+    );
+  }, [mapReady, datasets]);
+
+  // Synchronize hazard, boundary, road, Hibok-Hibok ring, and POI layer visibility + opacity.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+
+    for (const style of HAZARD_STYLES) {
+      const visible = activeLayers.has(style.category);
+      const fillId = hazardFillLayerId(style.category);
+      const lineId = hazardLineLayerId(style.category);
+      setLayerVisibility(map, fillId, visible);
+      setLayerVisibility(map, lineId, visible);
+      if (map.getLayer(fillId)) {
+        map.setPaintProperty(fillId, 'fill-opacity', [
+          'interpolate',
+          ['linear'],
+          ['get', 'severity_level'],
+          1,
+          0.22 * hazardOpacity,
+          4,
+          0.54 * hazardOpacity,
+        ]);
+      }
+      if (map.getLayer(lineId)) {
+        map.setPaintProperty(lineId, 'line-opacity', Math.min(1, hazardOpacity * 0.92));
+      }
+    }
+
+    const boundariesVisible = activeLayers.has('boundaries');
+    setLayerVisibility(map, LAYER_IDS.boundariesBrgy, boundariesVisible);
+    setLayerVisibility(map, LAYER_IDS.boundariesMuni, boundariesVisible);
+
+    const hibokVisible = activeLayers.has('hibok_zone');
+    setLayerVisibility(map, LAYER_IDS.hibokFill, hibokVisible);
+    setLayerVisibility(map, LAYER_IDS.hibokLine, hibokVisible);
+    setLayerVisibility(map, LAYER_IDS.hibokLabel, hibokVisible);
+
+    const roadsVisible = activeLayers.has('roads');
+    setLayerVisibility(map, LAYER_IDS.roadsCasing, roadsVisible);
+    setLayerVisibility(map, LAYER_IDS.roadsLine, roadsVisible);
+
+    const facilitiesVisible = activeLayers.has('facilities');
+    setLayerVisibility(map, LAYER_IDS.poisFacilitiesCircle, facilitiesVisible);
+    setLayerVisibility(map, LAYER_IDS.poisFacilitiesLabel, facilitiesVisible);
+
+    const lifelinesVisible = activeLayers.has('lifelines');
+    setLayerVisibility(map, LAYER_IDS.poisLifelinesCircle, lifelinesVisible);
+    setLayerVisibility(map, LAYER_IDS.poisLifelinesLabel, lifelinesVisible);
+  }, [mapReady, datasets, activeLayers, hazardOpacity]);
+
+  // Keep selected barangay/municipality gold boundary highlight synchronized.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const filter = ['==', ['get', 'id'], selectedBoundaryId ?? ''] as maplibregl.FilterSpecification;
+    for (const id of [
+      LAYER_IDS.boundarySelectedFill,
+      LAYER_IDS.boundarySelectedGlow,
+      LAYER_IDS.boundarySelectedLine,
+    ]) {
+      if (map.getLayer(id)) {
+        map.setFilter(id, filter);
+      }
+    }
+  }, [mapReady, datasets, selectedBoundaryId]);
 
   // Swap to local PMTiles terrain if manifest provides one.
   useEffect(() => {
@@ -371,7 +946,7 @@ export function MapViewport() {
     });
   }, [viewMode]);
 
-  // Keep selected pin crosshair marker synced on the map.
+  // Keep glowing Imperial Gold targeting reticle synced on the selected pin.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;

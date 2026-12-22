@@ -1,0 +1,600 @@
+import {
+  AGENCY_LINKS,
+  DEFAULT_DISCLAIMER,
+  evaluateAreaRisk,
+  evaluatePointRisk,
+  type FacilityDistance,
+  type HazardCategory,
+  type HazardCategoryAssessment,
+  type HazardSeverityLevel,
+} from '@lantaw/core';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Compass,
+  ExternalLink,
+  Flame,
+  Hospital,
+  Link2,
+  MapPin,
+  Mountain,
+  Route,
+  Search,
+  ShieldAlert,
+  Waves,
+  type LucideIcon,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { serializeUrlState } from '../../lib/urlState';
+import { useTwinStore } from '../../state/useTwinStore';
+
+const CATEGORY_META: Record<HazardCategory, { label: string; icon: LucideIcon; accent: string }> = {
+  volcanic: { label: 'Volcanic Hazard', icon: Flame, accent: '#ff3d3d' },
+  landslide: { label: 'Landslide Susceptibility', icon: Mountain, accent: '#ff9500' },
+  flood: { label: 'Flood Hazard', icon: Waves, accent: '#00b8d4' },
+  storm_surge: { label: 'Storm Surge', icon: ShieldAlert, accent: '#e040fb' },
+};
+
+const SEVERITY_BADGE: Record<HazardSeverityLevel, string> = {
+  1: 'border-[rgba(240,208,96,0.4)] bg-[rgba(240,208,96,0.12)] text-[#f0d060]',
+  2: 'border-[rgba(255,149,0,0.44)] bg-[rgba(255,149,0,0.14)] text-[#ffb347]',
+  3: 'border-[rgba(255,107,53,0.5)] bg-[rgba(255,107,53,0.16)] text-[#ff8a5b]',
+  4: 'border-[rgba(255,61,61,0.58)] bg-[rgba(255,61,61,0.18)] text-[#ff6b6b]',
+};
+
+function formatSubType(raw: string): string {
+  return raw.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function overallBannerClass(headline: string, hasPresent: boolean, hasUnavailable: boolean): string {
+  if (headline.includes('Very High') || headline.includes('High ')) {
+    return 'border-[rgba(255,61,61,0.42)] bg-[rgba(255,61,61,0.1)] text-[#f5f0e0]';
+  }
+  if (hasPresent) {
+    return 'border-[rgba(255,149,0,0.42)] bg-[rgba(255,149,0,0.1)] text-[#f5f0e0]';
+  }
+  if (hasUnavailable) {
+    return 'border-[rgba(255,149,0,0.34)] bg-[rgba(255,149,0,0.08)] text-[#f5f0e0]';
+  }
+  return 'border-[rgba(0,230,118,0.35)] bg-[rgba(0,230,118,0.08)] text-[#f5f0e0]';
+}
+
+function HazardCard({ assessment }: { assessment: HazardCategoryAssessment }) {
+  const meta = CATEGORY_META[assessment.category];
+  const Icon = meta.icon;
+
+  if (assessment.status === 'unavailable') {
+    return (
+      <div className="rounded-lg border border-[rgba(255,149,0,0.28)] bg-[rgba(255,149,0,0.06)] p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Icon className="h-3.5 w-3.5 shrink-0 text-[#ff9500]" strokeWidth={1.85} />
+            <span className="text-[12px] font-medium text-[#f5f0e0]">{meta.label}</span>
+          </div>
+          <span className="font-mono-hud inline-flex shrink-0 items-center gap-1 rounded border border-[rgba(255,149,0,0.38)] bg-[rgba(255,149,0,0.12)] px-1.5 py-0.5 text-[8.5px] font-semibold tracking-[0.08em] text-[#ffb347]">
+            <AlertTriangle className="h-2.5 w-2.5" />
+            UNAVAILABLE
+          </span>
+        </div>
+        <div className="font-mono-hud mt-1.5 text-[9.5px] tracking-[0.06em] text-[#ffb347]">
+          Dataset unavailable — verify with MDRRMO/PHIVOLCS
+        </div>
+        <p className="mt-1 text-[11.5px] leading-relaxed text-[#e8e6e0]/82">
+          {assessment.guidance}
+        </p>
+      </div>
+    );
+  }
+
+  if (assessment.status === 'clear') {
+    return (
+      <div className="rounded-lg border border-[rgba(0,230,118,0.22)] bg-[rgba(0,230,118,0.05)] p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Icon className="h-3.5 w-3.5 shrink-0 text-[#00e676]" strokeWidth={1.85} />
+            <span className="text-[12px] font-medium text-[#f5f0e0]">{meta.label}</span>
+          </div>
+          <span className="font-mono-hud inline-flex shrink-0 items-center gap-1 rounded border border-[rgba(0,230,118,0.35)] bg-[rgba(0,230,118,0.1)] px-1.5 py-0.5 text-[8.5px] font-semibold tracking-[0.08em] text-[#00e676]">
+            <CheckCircle2 className="h-2.5 w-2.5" />
+            CLEAR
+          </span>
+        </div>
+        <div className="mt-1.5 text-[11.5px] font-medium text-[#00e676]/95">
+          {assessment.headline}
+        </div>
+        <p className="mt-1 text-[11px] leading-relaxed text-[#9b978e]">
+          {assessment.guidance}
+        </p>
+      </div>
+    );
+  }
+
+  const level = assessment.highestSeverityLevel ?? 2;
+
+  return (
+    <div
+      className="rounded-lg border bg-[rgba(4,4,10,0.52)] p-3"
+      style={{ borderColor: `${meta.accent}52` }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: meta.accent }} strokeWidth={1.85} />
+          <span className="text-[12px] font-medium text-[#f5f0e0]">{meta.label}</span>
+        </div>
+        <span
+          className={`font-mono-hud shrink-0 rounded border px-1.5 py-0.5 text-[8.5px] font-semibold uppercase tracking-[0.1em] ${SEVERITY_BADGE[level]}`}
+        >
+          {assessment.highestSeverityLabel ?? 'Mapped'}
+        </span>
+      </div>
+
+      <div className="mt-1.5 text-[12px] font-medium text-[#f5f0e0]">
+        {assessment.headline}
+      </div>
+      <p className="mt-1 text-[11.5px] leading-relaxed text-[#e8e6e0]/85">
+        {assessment.guidance}
+      </p>
+
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {assessment.subTypes.map((sub) => (
+          <span
+            key={sub}
+            className="font-mono-hud rounded border border-[rgba(245,240,224,0.12)] bg-[rgba(245,240,224,0.04)] px-1.5 py-0.5 text-[8.5px] text-[#e8e6e0]/85"
+          >
+            {formatSubType(sub)}
+          </span>
+        ))}
+        {assessment.agencies.length > 0 && (
+          <span className="font-mono-hud ml-auto text-[8.5px] tracking-[0.06em] text-[#d4af37]">
+            {assessment.agencies.join(' · ')}
+            {assessment.referenceYears.length > 0
+              ? ` (${assessment.referenceYears.join(', ')})`
+              : ''}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FacilityCard({
+  label,
+  facility,
+  icon: Icon,
+  onFocus,
+}: {
+  label: string;
+  facility: FacilityDistance;
+  icon: LucideIcon;
+  onFocus: (facility: FacilityDistance) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onFocus(facility)}
+      className="w-full cursor-pointer rounded-lg border border-[rgba(245,240,224,0.12)] bg-[rgba(4,4,10,0.48)] p-3 text-left transition-colors hover:border-[rgba(212,175,55,0.4)] hover:bg-[rgba(212,175,55,0.05)]"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Icon className="h-3.5 w-3.5 shrink-0 text-[#00e5ff]" strokeWidth={1.85} />
+          <div className="min-w-0">
+            <div className="font-mono-hud text-[8.5px] tracking-[0.14em] text-[#9b978e]">
+              {label}
+            </div>
+            <div className="truncate text-[12px] font-medium text-[#f5f0e0]">
+              {facility.name}
+            </div>
+          </div>
+        </div>
+        <span className="font-mono-hud shrink-0 rounded border border-[rgba(0,229,255,0.3)] bg-[rgba(0,229,255,0.08)] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#00e5ff]">
+          {facility.distanceKm.toFixed(1)} km
+        </span>
+      </div>
+      <div className="mt-1 text-[10.5px] text-[#9b978e]">
+        {facility.barangay}, {facility.municipality}
+      </div>
+      <div className="font-mono-hud mt-1.5 inline-block rounded border border-[rgba(255,149,0,0.28)] bg-[rgba(255,149,0,0.07)] px-1.5 py-0.5 text-[8.5px] leading-snug text-[#ffb347]">
+        Public OSM data — verify official evacuation designation with Camiguin PDRRMO/MDRRMO
+      </div>
+    </button>
+  );
+}
+
+function OfficialSourceCredits({ disclaimer }: { disclaimer: string }) {
+  return (
+    <div className="space-y-2 rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.44)] p-3">
+      <div className="font-mono-hud text-[9px] tracking-[0.16em] text-[#d4af37]">
+        OFFICIAL SOURCE CREDITS
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {(
+          [
+            ['DOST-PHIVOLCS', AGENCY_LINKS.PHIVOLCS],
+            ['UP NOAH', AGENCY_LINKS.UP_NOAH],
+            ['MGB', AGENCY_LINKS.MGB],
+            ['OpenStreetMap', AGENCY_LINKS.OSM],
+          ] as const
+        ).map(([name, href]) => (
+          <a
+            key={name}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono-hud inline-flex items-center gap-1 rounded border border-[rgba(212,175,55,0.24)] px-1.5 py-0.5 text-[9px] text-[#e8e6e0] transition-colors hover:border-[#d4af37] hover:text-[#f0d060]"
+          >
+            <span>{name}</span>
+            <ExternalLink className="h-2.5 w-2.5 opacity-70" />
+          </a>
+        ))}
+      </div>
+      <p className="text-[10.5px] leading-relaxed text-[#9b978e]">{disclaimer}</p>
+    </div>
+  );
+}
+
+export function RiskInspectorDrawer() {
+  const {
+    datasets,
+    selectedPin,
+    selectedBoundaryId,
+    activeLayers,
+    basemap,
+    viewMode,
+    setActiveDrawer,
+    mapControllerRef,
+  } = useTwinStore();
+
+  const [copied, setCopied] = useState(false);
+
+  const pointReport = useMemo(() => {
+    if (!selectedPin || !datasets) return null;
+    return evaluatePointRisk(
+      {
+        lat: selectedPin.lat,
+        lng: selectedPin.lng,
+        elevationM: selectedPin.elevationM,
+        slopeDeg: null,
+      },
+      datasets,
+    );
+  }, [selectedPin, datasets]);
+
+  const areaReport = useMemo(() => {
+    if (selectedPin || !selectedBoundaryId || !datasets) return null;
+    return evaluateAreaRisk(selectedBoundaryId, datasets);
+  }, [selectedPin, selectedBoundaryId, datasets]);
+
+  const handleCopyShareLink = async () => {
+    let url = typeof window !== 'undefined' ? window.location.href : '';
+    if (typeof window !== 'undefined' && selectedPin) {
+      const query = serializeUrlState({
+        pin: { lat: selectedPin.lat, lng: selectedPin.lng },
+        layers: [...activeLayers],
+        basemap,
+        viewMode,
+      });
+      url = `${window.location.origin}${window.location.pathname}${query}${window.location.hash}`;
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = url;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        setCopied(true);
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleFocusFacility = (facility: FacilityDistance) => {
+    mapControllerRef.current?.flyTo({
+      lat: facility.lat,
+      lng: facility.lng,
+      zoom: 14.8,
+    });
+  };
+
+  if (!datasets && (selectedPin || selectedBoundaryId)) {
+    return (
+      <div className="space-y-3">
+        <div className="rounded-lg border border-[rgba(212,175,55,0.24)] bg-[rgba(4,4,10,0.5)] p-3">
+          <div className="font-mono-hud text-[10px] tracking-[0.16em] text-[#f0d060]">
+            LOADING CAMIGUIN DATASETS…
+          </div>
+          {selectedPin && (
+            <div className="font-mono-hud mt-1.5 text-[11.5px] text-[#e8e6e0]">
+              {selectedPin.lat.toFixed(4)}° N, {selectedPin.lng.toFixed(4)}° E
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Point Mode
+  if (selectedPin && pointReport) {
+    const isOnIsland = pointReport.locationStatus === 'on_island';
+    const isOffshore = pointReport.locationStatus === 'offshore';
+    const isOutOfBounds = pointReport.locationStatus === 'out_of_bounds';
+    const hasPresent = pointReport.categories.some((c) => c.status === 'present');
+    const hasUnavailable = pointReport.categories.some((c) => c.status === 'unavailable');
+
+    const title = isOutOfBounds
+      ? 'OUTSIDE CAMIGUIN'
+      : isOffshore
+        ? 'OFFSHORE WATER'
+        : pointReport.barangay && pointReport.municipality
+          ? `${pointReport.barangay.toUpperCase()}, ${pointReport.municipality.toUpperCase()}`
+          : (pointReport.municipality?.toUpperCase() ?? 'CAMIGUIN ISLAND');
+
+    return (
+      <div className="space-y-3">
+        {/* Location header */}
+        <div className="rounded-lg border border-[rgba(212,175,55,0.3)] bg-[rgba(4,4,10,0.58)] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono-hud rounded border border-[rgba(0,229,255,0.35)] bg-[rgba(0,229,255,0.1)] px-1.5 py-0.5 text-[8.5px] font-semibold tracking-[0.14em] text-[#00e5ff]">
+              {isOutOfBounds ? 'OUT OF BOUNDS' : isOffshore ? 'OFFSHORE' : 'POINT INSPECT'}
+            </span>
+            <span className="font-mono-hud text-[9.5px] text-[#9b978e]">
+              {pointReport.lat.toFixed(4)}°N, {pointReport.lng.toFixed(4)}°E
+            </span>
+          </div>
+          <h3 className="font-mono-hud mt-2 text-[13px] font-semibold tracking-[0.06em] text-[#f5f0e0]">
+            {title}
+          </h3>
+
+          <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+            <div className="rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.7)] px-2 py-1.5">
+              <div className="font-mono-hud text-[8px] tracking-[0.14em] text-[#9b978e]">
+                ELEV
+              </div>
+              <div className="font-mono-hud mt-0.5 text-[11.5px] font-medium text-[#f5f0e0]">
+                {pointReport.elevationM !== null ? `${pointReport.elevationM}m` : 'N/A'}
+              </div>
+            </div>
+            <div className="rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.7)] px-2 py-1.5">
+              <div className="font-mono-hud text-[8px] tracking-[0.14em] text-[#9b978e]">
+                SLOPE
+              </div>
+              <div className="font-mono-hud mt-0.5 text-[11.5px] font-medium text-[#f5f0e0]">
+                {pointReport.slopeDeg !== null ? `${pointReport.slopeDeg.toFixed(0)}°` : 'N/A'}
+              </div>
+            </div>
+            <div className="rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.7)] px-2 py-1.5">
+              <div className="font-mono-hud text-[8px] tracking-[0.14em] text-[#9b978e]">
+                HIBOK-HIBOK
+              </div>
+              <div className="font-mono-hud mt-0.5 text-[11.5px] font-medium text-[#f0d060]">
+                {pointReport.distanceToHibokHibokKm !== null
+                  ? `${pointReport.distanceToHibokHibokKm.toFixed(1)} km`
+                  : 'N/A'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Action buttons */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={!isOnIsland}
+            onClick={() => setActiveDrawer('route')}
+            className="font-mono-hud inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#d4af37] bg-[rgba(212,175,55,0.16)] px-2.5 py-2 text-[10px] font-semibold tracking-[0.1em] text-[#f0d060] transition-colors hover:bg-[rgba(212,175,55,0.28)] disabled:cursor-not-allowed disabled:border-[rgba(245,240,224,0.14)] disabled:bg-[rgba(4,4,10,0.45)] disabled:text-[#9b978e]"
+          >
+            <Route className="h-3.5 w-3.5" />
+            <span>Find Safe Route</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyShareLink}
+            className="font-mono-hud inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(245,240,224,0.2)] bg-[rgba(4,4,10,0.55)] px-2.5 py-2 text-[10px] font-medium tracking-[0.1em] text-[#e8e6e0] transition-colors hover:border-[#00e5ff] hover:text-[#00e5ff]"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[#00e676]" />
+                <span className="text-[#00e676]">Copied Link</span>
+              </>
+            ) : (
+              <>
+                <Link2 className="h-3.5 w-3.5" />
+                <span>Copy Share Link</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Out-of-bounds or Offshore clean cards */}
+        {isOutOfBounds && (
+          <div className="space-y-2 rounded-lg border border-[rgba(255,149,0,0.34)] bg-[rgba(255,149,0,0.08)] p-3.5">
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-[#ffb347]">
+              <Compass className="h-4 w-4 shrink-0" />
+              <span>Outside Camiguin Island coverage</span>
+            </div>
+            <p className="text-[11.5px] leading-relaxed text-[#e8e6e0]/88">
+              This coordinate lies outside LANTAW&apos;s Camiguin Island bounding box
+              (9.02–9.35°N, 124.55–124.90°E). Hazard status cannot be evaluated here.
+            </p>
+            <button
+              type="button"
+              onClick={() => setActiveDrawer('search')}
+              className="font-mono-hud mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded border border-[rgba(212,175,55,0.4)] px-2.5 py-1 text-[9.5px] tracking-[0.1em] text-[#f0d060] hover:bg-[rgba(212,175,55,0.14)]"
+            >
+              <Search className="h-3 w-3" />
+              <span>SEARCH CAMIGUIN</span>
+            </button>
+          </div>
+        )}
+
+        {isOffshore && (
+          <div className="space-y-2 rounded-lg border border-[rgba(0,229,255,0.34)] bg-[rgba(0,229,255,0.08)] p-3.5">
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-[#00e5ff]">
+              <Waves className="h-4 w-4 shrink-0" />
+              <span>Offshore water — no land hazard rating</span>
+            </div>
+            <p className="text-[11.5px] leading-relaxed text-[#e8e6e0]/88">
+              This pin falls outside mapped barangay and municipal land boundaries. Click
+              directly on Camiguin Island land to check local hazard zones and evacuation
+              routing.
+            </p>
+          </div>
+        )}
+
+        {/* On-island headline & 4 hazard cards */}
+        {isOnIsland && (
+          <>
+            <div
+              className={`rounded-lg border p-3 text-[12px] font-medium leading-snug ${overallBannerClass(pointReport.overallHeadline, hasPresent, hasUnavailable)}`}
+            >
+              {pointReport.overallHeadline}
+            </div>
+
+            <div className="space-y-2">
+              <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#d4af37]">
+                MAPPED HAZARD LAYERS
+              </div>
+              {pointReport.categories.map((assessment) => (
+                <HazardCard key={assessment.category} assessment={assessment} />
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Nearest Hospital & Refuge */}
+        {(pointReport.nearestHospital || pointReport.nearestRefuge) && (
+          <div className="space-y-2">
+            <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#d4af37]">
+              NEAREST FACILITIES (STRAIGHT-LINE)
+            </div>
+            {pointReport.nearestHospital && (
+              <FacilityCard
+                label="NEAREST HOSPITAL"
+                facility={pointReport.nearestHospital}
+                icon={Hospital}
+                onFocus={handleFocusFacility}
+              />
+            )}
+            {pointReport.nearestRefuge && (
+              <FacilityCard
+                label="NEAREST REFUGE CANDIDATE"
+                facility={pointReport.nearestRefuge}
+                icon={MapPin}
+                onFocus={handleFocusFacility}
+              />
+            )}
+          </div>
+        )}
+
+        <OfficialSourceCredits disclaimer={pointReport.disclaimer} />
+      </div>
+    );
+  }
+
+  // Area Overview Mode
+  if (areaReport) {
+    const hasPresent = areaReport.categories.some((c) => c.status === 'present');
+    const hasUnavailable = areaReport.categories.some((c) => c.status === 'unavailable');
+
+    return (
+      <div className="space-y-3">
+        <div className="rounded-lg border border-[rgba(212,175,55,0.4)] bg-[rgba(212,175,55,0.08)] p-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono-hud rounded border border-[rgba(212,175,55,0.5)] bg-[rgba(212,175,55,0.16)] px-1.5 py-0.5 text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[#f0d060]">
+              {areaReport.locationType === 'municipality'
+                ? 'MUNICIPALITY OVERVIEW'
+                : 'BARANGAY OVERVIEW'}
+            </span>
+            <span className="font-mono-hud text-[9.5px] text-[#9b978e]">
+              {areaReport.center[1].toFixed(4)}°N, {areaReport.center[0].toFixed(4)}°E
+            </span>
+          </div>
+          <h3 className="font-mono-hud mt-2 text-[14px] font-semibold tracking-[0.06em] text-[#f5f0e0]">
+            {areaReport.name.toUpperCase()}
+          </h3>
+          {areaReport.locationType === 'barangay' && (
+            <div className="mt-0.5 text-[11.5px] text-[#e8e6e0]/82">
+              Municipality of {areaReport.municipality}
+            </div>
+          )}
+        </div>
+
+        {/* Full-boundary callout */}
+        <div className="rounded-lg border border-[rgba(0,229,255,0.34)] bg-[rgba(0,229,255,0.08)] p-3 text-[11.5px] leading-relaxed text-[#e8e6e0]">
+          Showing hazards anywhere within this boundary. Click your exact home on the 3D
+          map for elevation and evacuation routing.
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopyShareLink}
+          className="font-mono-hud inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(245,240,224,0.2)] bg-[rgba(4,4,10,0.55)] px-3 py-2 text-[10px] font-medium tracking-[0.1em] text-[#e8e6e0] transition-colors hover:border-[#00e5ff] hover:text-[#00e5ff]"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-[#00e676]" />
+              <span className="text-[#00e676]">Copied Share Link</span>
+            </>
+          ) : (
+            <>
+              <Link2 className="h-3.5 w-3.5" />
+              <span>Copy Share Link</span>
+            </>
+          )}
+        </button>
+
+        <div
+          className={`rounded-lg border p-3 text-[12px] font-medium leading-snug ${overallBannerClass(areaReport.overallHeadline, hasPresent, hasUnavailable)}`}
+        >
+          {areaReport.overallHeadline}
+        </div>
+
+        <div className="space-y-2">
+          <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#d4af37]">
+            FULL BOUNDARY HAZARD INTERSECTIONS
+          </div>
+          {areaReport.categories.map((assessment) => (
+            <HazardCard key={assessment.category} assessment={assessment} />
+          ))}
+        </div>
+
+        <OfficialSourceCredits disclaimer={areaReport.disclaimer} />
+      </div>
+    );
+  }
+
+  // Empty state
+  return (
+    <div className="space-y-3">
+      <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.48)] p-4 text-center">
+        <MapPin className="mx-auto h-6 w-6 text-[#d4af37]/85" strokeWidth={1.6} />
+        <div className="font-mono-hud mt-2 text-[11px] font-semibold tracking-[0.16em] text-[#f5f0e0]">
+          NO LOCATION SELECTED
+        </div>
+        <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#9b978e]">
+          Click anywhere on Camiguin Island to inspect local hazards and nearest refuge,
+          or open Spotlight Search to select a barangay boundary.
+        </p>
+        <button
+          type="button"
+          onClick={() => setActiveDrawer('search')}
+          className="font-mono-hud mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#d4af37] bg-[rgba(212,175,55,0.14)] px-3 py-1.5 text-[10px] font-semibold tracking-[0.12em] text-[#f0d060] transition-colors hover:bg-[rgba(212,175,55,0.24)]"
+        >
+          <Search className="h-3.5 w-3.5" />
+          <span>OPEN SEARCH (Ctrl+F)</span>
+        </button>
+      </div>
+      <OfficialSourceCredits disclaimer={DEFAULT_DISCLAIMER} />
+    </div>
+  );
+}
