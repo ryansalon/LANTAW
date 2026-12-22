@@ -7,6 +7,7 @@ import maplibregl, {
   type StyleSpecification,
 } from 'maplibre-gl';
 import { Protocol } from 'pmtiles';
+import { getAssetBaseUrl, resolveDatasetUrl } from './dataLoader';
 import type { BasemapMode } from './urlState';
 
 export const DEFAULT_TERRAIN_PMTILES_URL =
@@ -31,17 +32,15 @@ export function ensurePmtilesProtocol(): void {
 
 export function resolveTerrainTileUrl(
   manifest: DatasetManifest | null,
-  assetBaseUrl = '/data',
+  assetBaseUrl?: string,
 ): string {
   const localPath = manifest?.files?.terrain?.path;
   if (localPath) {
-    const cleanBase = assetBaseUrl.replace(/\/+$/, '');
-    const resolved = localPath.startsWith('/data/')
-      ? `${cleanBase}/${localPath.slice('/data/'.length)}`
-      : localPath;
-    if (resolved.startsWith('pmtiles://')) {
-      return resolved;
+    if (localPath.startsWith('pmtiles://')) {
+      return localPath;
     }
+    const cleanBase = getAssetBaseUrl(assetBaseUrl);
+    const resolved = resolveDatasetUrl(cleanBase, localPath);
     return `pmtiles://${resolved}/{z}/{x}/{y}.webp`;
   }
   return DEFAULT_TERRAIN_PMTILES_URL;

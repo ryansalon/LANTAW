@@ -191,17 +191,6 @@ export function RightToolDock() {
     }
   }, [activeDrawer]);
 
-  useEffect(() => {
-    if (!activeDrawer) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setActiveDrawer(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeDrawer, setActiveDrawer]);
-
   return (
     <>
       <nav

@@ -57,6 +57,7 @@ export function BottomHud() {
     cursorInfo,
     mapControllerRef,
     setActiveDrawer,
+    setShortcutsOpen,
     datasets,
     datasetsLoading,
     datasetsError,
@@ -253,8 +254,15 @@ export function BottomHud() {
           </span>
         </div>
 
-        <div className="hidden shrink-0 items-center gap-1.5 text-[9px] text-[#9b978e] lg:flex">
-          <span>Press ? for shortcuts</span>
+        <div className="pointer-events-auto hidden shrink-0 items-center gap-1.5 text-[9px] text-[#9b978e] lg:flex">
+          <button
+            type="button"
+            onClick={() => setShortcutsOpen(true)}
+            aria-label="Open keyboard shortcuts"
+            className="cursor-pointer transition-colors hover:text-[#f0d060]"
+          >
+            Press ? for shortcuts
+          </button>
           <span className="text-[#d4af37]/40">·</span>
           <span>F fullscreen</span>
           <span className="text-[#d4af37]/40">·</span>

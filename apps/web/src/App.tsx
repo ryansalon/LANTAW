@@ -3,54 +3,92 @@ import { BottomHud } from './components/BottomHud';
 import { LeftLayerRail } from './components/LeftLayerRail';
 import { MapViewport } from './components/MapViewport';
 import { RightToolDock } from './components/RightToolDock';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { SpotlightSearch } from './components/SpotlightSearch';
 import { TopHudBar } from './components/TopHudBar';
 import { useTelemetryFeeds } from './hooks/useTelemetryFeeds';
+import { matchGlobalShortcut } from './lib/shortcuts';
 import { TwinProvider, useTwinStore } from './state/useTwinStore';
 
-function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return (
-    tag === 'INPUT' ||
-    tag === 'TEXTAREA' ||
-    tag === 'SELECT' ||
-    target.isContentEditable
-  );
+function toggleFullscreen(): void {
+  if (typeof document === 'undefined') return;
+  if (document.fullscreenElement) {
+    void document.exitFullscreen?.().catch(() => {});
+  } else {
+    void document.documentElement.requestFullscreen?.().catch(() => {});
+  }
 }
 
 function AppShell() {
-  const { activeDrawer, setActiveDrawer, toggleDrawer } = useTwinStore();
+  const {
+    activeDrawer,
+    setActiveDrawer,
+    toggleDrawer,
+    shortcutsOpen,
+    setShortcutsOpen,
+    mapControllerRef,
+  } = useTwinStore();
   useTelemetryFeeds();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.isComposing) return;
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        !event.altKey &&
-        !event.shiftKey &&
-        event.key.toLowerCase() === 'f'
-      ) {
-        event.preventDefault();
-        setActiveDrawer('search');
-        return;
-      }
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      const action = matchGlobalShortcut({
+        key: event.key,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        altKey: event.altKey,
+        shiftKey: event.shiftKey,
+        isComposing: event.isComposing,
+        targetTagName: target?.tagName,
+        isContentEditable: target?.isContentEditable,
+      });
+      if (!action) return;
 
-      if (
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        !isEditableElement(event.target) &&
-        event.key.toLowerCase() === 'i'
-      ) {
-        event.preventDefault();
-        toggleDrawer('alerts');
+      switch (action) {
+        case 'search':
+          event.preventDefault();
+          setShortcutsOpen(false);
+          setActiveDrawer('search');
+          break;
+        case 'alerts':
+          event.preventDefault();
+          setShortcutsOpen(false);
+          toggleDrawer('alerts');
+          break;
+        case 'reset':
+          event.preventDefault();
+          mapControllerRef.current?.resetIslandView();
+          break;
+        case 'fullscreen':
+          event.preventDefault();
+          toggleFullscreen();
+          break;
+        case 'shortcuts':
+          event.preventDefault();
+          setShortcutsOpen(!shortcutsOpen);
+          break;
+        case 'escape':
+          if (shortcutsOpen) {
+            event.preventDefault();
+            setShortcutsOpen(false);
+          } else if (activeDrawer) {
+            event.preventDefault();
+            setActiveDrawer(null);
+          }
+          break;
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [setActiveDrawer, toggleDrawer]);
+  }, [
+    activeDrawer,
+    mapControllerRef,
+    setActiveDrawer,
+    setShortcutsOpen,
+    shortcutsOpen,
+    toggleDrawer,
+  ]);
 
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#04040a] text-[#f5f0e0]">
@@ -60,6 +98,7 @@ function AppShell() {
       <RightToolDock />
       <BottomHud />
       {activeDrawer === 'search' && <SpotlightSearch />}
+      {shortcutsOpen && <ShortcutsModal />}
     </main>
   );
 }

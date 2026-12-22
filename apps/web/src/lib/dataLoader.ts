@@ -20,7 +20,19 @@ function normalizeBaseUrl(baseUrl: string): string {
   return baseUrl.replace(/\/+$/, '');
 }
 
-function resolveDatasetUrl(assetBaseUrl: string, manifestPath: string): string {
+/**
+ * Resolves the static dataset base URL from `VITE_ASSET_BASE_URL` (trailing slashes trimmed),
+ * defaulting to `/data` for local dev and Cloudflare Pages static hosting.
+ */
+export function getAssetBaseUrl(override?: string): string {
+  const raw = override ?? import.meta.env?.VITE_ASSET_BASE_URL;
+  if (typeof raw === 'string' && raw.trim()) {
+    return normalizeBaseUrl(raw.trim());
+  }
+  return '/data';
+}
+
+export function resolveDatasetUrl(assetBaseUrl: string, manifestPath: string): string {
   const base = normalizeBaseUrl(assetBaseUrl);
   if (/^https?:\/\//i.test(manifestPath)) {
     return manifestPath;
@@ -43,9 +55,9 @@ async function fetchJson<T>(url: string, label: string): Promise<T> {
 }
 
 export async function loadCamiguinDatasets(
-  assetBaseUrl = '/data',
+  assetBaseUrl?: string,
 ): Promise<LoadedCamiguinDatasets> {
-  const base = normalizeBaseUrl(assetBaseUrl);
+  const base = getAssetBaseUrl(assetBaseUrl);
   const manifest = await fetchJson<DatasetManifest>(
     `${base}/dataset-manifest.json`,
     'dataset manifest',

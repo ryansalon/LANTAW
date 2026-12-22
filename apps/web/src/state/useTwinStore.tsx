@@ -189,7 +189,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
     setDatasetsLoading(true);
     setDatasetsError(null);
 
-    loadCamiguinDatasets('/data')
+    loadCamiguinDatasets()
       .then((loaded) => {
         if (cancelled) return;
         setDatasets(loaded);

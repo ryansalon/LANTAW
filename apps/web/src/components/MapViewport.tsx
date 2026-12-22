@@ -2045,7 +2045,7 @@ export function MapViewport() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !datasets) return;
-    const resolved = resolveTerrainTileUrl(datasets.manifest, '/data');
+    const resolved = resolveTerrainTileUrl(datasets.manifest);
     if (resolved === terrainUrlRef.current) return;
     terrainUrlRef.current = resolved;
 
