@@ -1,4 +1,3 @@
-import { DEFAULT_DISCLAIMER } from '@lantaw/core';
 import {
   BellRing,
   ChevronDown,
@@ -15,8 +14,12 @@ import {
 import { useEffect, useState } from 'react';
 import type { DrawerId } from '../lib/urlState';
 import { useTwinStore } from '../state/useTwinStore';
+import { HistoryDrawer } from './drawers/HistoryDrawer';
+import { InfoDrawer } from './drawers/InfoDrawer';
 import { LiveAlertsDrawer } from './drawers/LiveAlertsDrawer';
 import { RiskInspectorDrawer } from './drawers/RiskInspectorDrawer';
+import { RouteDrawer } from './drawers/RouteDrawer';
+import { SurgeDrawer } from './drawers/SurgeDrawer';
 
 interface DockToolDef {
   id: DrawerId;
@@ -73,6 +76,15 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
   },
 ];
 
+const DRAWER_TITLES: Partial<Record<DrawerId, string>> = {
+  pin: 'RISK INSPECTOR',
+  alerts: 'LIVE ALERTS',
+  route: 'EVACUATION ROUTE',
+  surge: 'SURGE SCENARIO',
+  history: 'ISLAND HISTORY',
+  info: 'SOURCES & INFO',
+};
+
 function DrawerShell({
   drawerId,
   onClose,
@@ -84,15 +96,10 @@ function DrawerShell({
   collapsed: boolean;
   onToggleCollapse: () => void;
 }) {
-  const { datasets, surgeMeters, historicalEra, telemetry } = useTwinStore();
+  const { telemetry } = useTwinStore();
   const meta = DOCK_TOOLS.find((tool) => tool.id === drawerId) ?? DOCK_TOOLS[0];
-  const isRiskInspector = drawerId === 'pin';
   const isAlertsDrawer = drawerId === 'alerts';
-  const title = isRiskInspector
-    ? 'RISK INSPECTOR'
-    : isAlertsDrawer
-      ? 'LIVE ALERTS'
-      : meta.label;
+  const title = DRAWER_TITLES[drawerId] ?? meta.label;
   const activeSignalCount =
     (telemetry.quakes?.data.length ?? 0) + (telemetry.thermal?.data.length ?? 0);
 
@@ -102,9 +109,7 @@ function DrawerShell({
       className={`lantaw-glass-elevated fixed right-[66px] z-30 flex flex-col overflow-hidden rounded-xl transition-[max-height] ${
         isAlertsDrawer && collapsed
           ? 'top-[68px] w-[300px]'
-          : `top-1/2 max-h-[calc(100vh-196px)] -translate-y-1/2 ${
-              isRiskInspector || isAlertsDrawer ? 'w-[356px]' : 'w-[336px]'
-            }`
+          : 'top-1/2 max-h-[calc(100vh-196px)] w-[356px] -translate-y-1/2'
       }`}
     >
       <div
@@ -157,61 +162,19 @@ function DrawerShell({
 
       {!(isAlertsDrawer && collapsed) && (
         <div className="lantaw-scroll flex-1 space-y-3 overflow-y-auto p-4 text-[12.5px] leading-relaxed text-[#e8e6e0]">
-          {isRiskInspector ? (
+          {drawerId === 'pin' ? (
             <RiskInspectorDrawer />
-          ) : isAlertsDrawer ? (
+          ) : drawerId === 'alerts' ? (
             <LiveAlertsDrawer />
-          ) : (
-            <>
-              <p className="text-[#e8e6e0]/90">{meta.summary}</p>
-
-              {drawerId === 'surge' && (
-                <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
-                  <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
-                    CURRENT SURGE SCENARIO
-                  </div>
-                  <div className="font-mono-hud mt-1 text-[13px] text-[#f5f0e0]">
-                    +{surgeMeters.toFixed(1)} m above baseline
-                  </div>
-                </div>
-              )}
-
-              {drawerId === 'history' && (
-                <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
-                  <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
-                    ACTIVE ERA
-                  </div>
-                  <div className="font-mono-hud mt-1 text-[12px] uppercase text-[#f5f0e0]">
-                    {historicalEra}
-                  </div>
-                </div>
-              )}
-
-              {drawerId === 'info' && datasets && (
-                <div className="space-y-2 rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
-                  <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
-                    DATASET PROVENANCE ({datasets.manifest.datasetMode.toUpperCase()})
-                  </div>
-                  <ul className="space-y-1 text-[11px] text-[#e8e6e0]/85">
-                    {Object.entries(datasets.manifest.categories).map(([key, cat]) => (
-                      <li key={key} className="flex items-center justify-between gap-2">
-                        <span className="font-mono-hud text-[10px] uppercase text-[#9b978e]">
-                          {key.replace('_', ' ')}
-                        </span>
-                        <span className="font-mono-hud text-[10px] text-[#f5f0e0]">
-                          {cat.status === 'available' ? cat.agencies.join(' · ') : 'UNAVAILABLE'}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              <div className="rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.42)] p-3 text-[11px] leading-relaxed text-[#9b978e]">
-                {DEFAULT_DISCLAIMER}
-              </div>
-            </>
-          )}
+          ) : drawerId === 'route' ? (
+            <RouteDrawer />
+          ) : drawerId === 'surge' ? (
+            <SurgeDrawer />
+          ) : drawerId === 'history' ? (
+            <HistoryDrawer />
+          ) : drawerId === 'info' ? (
+            <InfoDrawer />
+          ) : null}
         </div>
       )}
     </aside>

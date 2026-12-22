@@ -1,7 +1,9 @@
 import {
+  buildRoadGraph,
   CAMIGUIN_CENTER,
   findBarangayAtPoint,
   HIBOK_HIBOK_CRATER,
+  type EvacuationRouteResult,
   type HazardCategory,
 } from '@lantaw/core';
 import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
@@ -13,7 +15,7 @@ import maplibregl, {
   type GeoJSONSource,
   type RasterDEMSourceSpecification,
 } from 'maplibre-gl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
 import type { LoadedCamiguinDatasets } from '../lib/dataLoader';
 import {
@@ -25,7 +27,12 @@ import {
   resolveTerrainTileUrl,
   TERRAIN_SOURCE_ID,
 } from '../lib/mapStyles';
-import type { LayerId } from '../lib/urlState';
+import {
+  buildSurgeWaterGeoJson,
+  computeActiveEvacuationRoute,
+  type HistoricalEraSelection,
+} from '../lib/simulators';
+import type { DrawerId, LayerId } from '../lib/urlState';
 import { useTwinStore, type MapController, type TelemetryState } from '../state/useTwinStore';
 
 const ISLAND_HOME_ZOOM = 11.4;
@@ -44,6 +51,11 @@ const SRC_ROADS = 'camiguin-roads-base';
 const SRC_HIBOK = 'hibok-zone';
 const SRC_HIBOK_LABELS = 'hibok-zone-labels';
 const SRC_POIS = 'camiguin-pois';
+const SRC_HISTORY_ZONES = 'camiguin-history-zones';
+const SRC_SURGE_WATER = 'camiguin-surge-water';
+const SRC_ROUTE_NETWORK = 'camiguin-route-network';
+const SRC_ACTIVE_ROUTE = 'camiguin-active-route';
+const SRC_ROUTE_DEST = 'camiguin-route-destination';
 const SRC_QUAKES = 'telemetry-quakes';
 const SRC_WEATHER_RAIN = 'telemetry-weather-rain';
 const SRC_WEATHER_WIND = 'telemetry-weather-wind';
@@ -75,6 +87,22 @@ const LAYER_IDS = {
   hibokLabel: 'hibok-zone-label',
   roadsCasing: 'camiguin-roads-casing',
   roadsLine: 'camiguin-roads-line',
+  history1951Fill: 'camiguin-history-1951-fill',
+  history1951Glow: 'camiguin-history-1951-glow',
+  history1951Line: 'camiguin-history-1951-line',
+  history1871Fill: 'camiguin-history-1871-fill',
+  history1871Glow: 'camiguin-history-1871-glow',
+  history1871Line: 'camiguin-history-1871-line',
+  surgeWaterExtrusion: 'camiguin-surge-water-extrusion',
+  routeNetworkHit: 'camiguin-route-network-hit',
+  routeNetworkPassable: 'camiguin-route-network-passable',
+  routeNetworkBlockedGlow: 'camiguin-route-network-blocked-glow',
+  routeNetworkBlocked: 'camiguin-route-network-blocked',
+  activeRouteGlow: 'camiguin-active-route-glow',
+  activeRouteCasing: 'camiguin-active-route-casing',
+  activeRouteLine: 'camiguin-active-route-line',
+  routeDestHalo: 'camiguin-route-dest-halo',
+  routeDestCore: 'camiguin-route-dest-core',
   poisFacilitiesCircle: 'camiguin-pois-facilities-circle',
   poisFacilitiesLabel: 'camiguin-pois-facilities-label',
   poisLifelinesCircle: 'camiguin-pois-lifelines-circle',
@@ -935,6 +963,401 @@ function setLayerVisibility(map: MapLibreMap, layerId: string, visible: boolean)
   }
 }
 
+const EMPTY_FC: FeatureCollection = { type: 'FeatureCollection', features: [] };
+
+function buildRouteNetworkGeoJson(
+  datasets: LoadedCamiguinDatasets | null,
+  blockedEdgeIds: readonly string[],
+): FeatureCollection {
+  if (!datasets) return EMPTY_FC;
+  const blockedSet = new Set(blockedEdgeIds);
+  return {
+    type: 'FeatureCollection',
+    features: datasets.roads.features.map((feature) => ({
+      type: 'Feature',
+      properties: {
+        edge_id: feature.properties.edge_id,
+        name: feature.properties.name,
+        is_circumferential: feature.properties.is_circumferential,
+        blocked: blockedSet.has(feature.properties.edge_id),
+      },
+      geometry: feature.geometry,
+    })),
+  };
+}
+
+const OVERLAY_STACK_ORDER: readonly string[] = [
+  LAYER_IDS.history1951Fill,
+  LAYER_IDS.history1951Glow,
+  LAYER_IDS.history1951Line,
+  LAYER_IDS.history1871Fill,
+  LAYER_IDS.history1871Glow,
+  LAYER_IDS.history1871Line,
+  LAYER_IDS.surgeWaterExtrusion,
+  LAYER_IDS.routeNetworkHit,
+  LAYER_IDS.routeNetworkPassable,
+  LAYER_IDS.routeNetworkBlockedGlow,
+  LAYER_IDS.routeNetworkBlocked,
+  LAYER_IDS.activeRouteGlow,
+  LAYER_IDS.activeRouteCasing,
+  LAYER_IDS.activeRouteLine,
+  LAYER_IDS.poisFacilitiesCircle,
+  LAYER_IDS.poisFacilitiesLabel,
+  LAYER_IDS.poisLifelinesCircle,
+  LAYER_IDS.poisLifelinesLabel,
+  LAYER_IDS.routeDestHalo,
+  LAYER_IDS.routeDestCore,
+  LAYER_IDS.weatherRainCircle,
+  LAYER_IDS.weatherWindArrow,
+  LAYER_IDS.thermalGlow,
+  LAYER_IDS.thermalCore,
+  LAYER_IDS.quakesPulse,
+  LAYER_IDS.quakesRing,
+  LAYER_IDS.quakesCore,
+  LAYER_IDS.quakesLabel,
+];
+
+function ensureOverlayStackOrder(map: MapLibreMap): void {
+  for (const layerId of OVERLAY_STACK_ORDER) {
+    if (map.getLayer(layerId)) {
+      map.moveLayer(layerId);
+    }
+  }
+}
+
+function syncHistoryOverlayLayers(
+  map: MapLibreMap,
+  datasets: LoadedCamiguinDatasets | null,
+  historicalEra: HistoricalEraSelection,
+  activeLayers: ReadonlySet<LayerId>,
+): boolean {
+  let created = false;
+  upsertGeoJsonSource(map, SRC_HISTORY_ZONES, datasets?.history ?? EMPTY_FC);
+
+  const show1951 = historicalEra === '1951' || activeLayers.has('history_1951');
+  const show1871 = historicalEra === '1871' || activeLayers.has('history_1871');
+  const vis1951 = show1951 ? 'visible' : 'none';
+  const vis1871 = show1871 ? 'visible' : 'none';
+
+  if (!map.getLayer(LAYER_IDS.history1951Fill)) {
+    created = true;
+    map.addLayer({
+      id: LAYER_IDS.history1951Fill,
+      type: 'fill',
+      source: SRC_HISTORY_ZONES,
+      filter: ['==', ['get', 'era'], '1951'],
+      layout: { visibility: vis1951 },
+      paint: { 'fill-color': '#ff5722', 'fill-opacity': 0.28 },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.history1951Fill, 'visibility', vis1951);
+  }
+
+  if (!map.getLayer(LAYER_IDS.history1951Glow)) {
+    map.addLayer({
+      id: LAYER_IDS.history1951Glow,
+      type: 'line',
+      source: SRC_HISTORY_ZONES,
+      filter: ['==', ['get', 'era'], '1951'],
+      layout: { visibility: vis1951, 'line-join': 'round' },
+      paint: { 'line-color': '#ff5722', 'line-width': 7, 'line-opacity': 0.28, 'line-blur': 3 },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.history1951Glow, 'visibility', vis1951);
+  }
+
+  if (!map.getLayer(LAYER_IDS.history1951Line)) {
+    map.addLayer({
+      id: LAYER_IDS.history1951Line,
+      type: 'line',
+      source: SRC_HISTORY_ZONES,
+      filter: ['==', ['get', 'era'], '1951'],
+      layout: { visibility: vis1951, 'line-join': 'round' },
+      paint: {
+        'line-color': '#d4af37',
+        'line-width': 2.2,
+        'line-opacity': 0.95,
+        'line-dasharray': [4, 2],
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.history1951Line, 'visibility', vis1951);
+  }
+
+  if (!map.getLayer(LAYER_IDS.history1871Fill)) {
+    map.addLayer({
+      id: LAYER_IDS.history1871Fill,
+      type: 'fill',
+      source: SRC_HISTORY_ZONES,
+      filter: ['==', ['get', 'era'], '1871'],
+      layout: { visibility: vis1871 },
+      paint: { 'fill-color': '#b388ff', 'fill-opacity': 0.28 },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.history1871Fill, 'visibility', vis1871);
+  }
+
+  if (!map.getLayer(LAYER_IDS.history1871Glow)) {
+    map.addLayer({
+      id: LAYER_IDS.history1871Glow,
+      type: 'line',
+      source: SRC_HISTORY_ZONES,
+      filter: ['==', ['get', 'era'], '1871'],
+      layout: { visibility: vis1871, 'line-join': 'round' },
+      paint: { 'line-color': '#00e5ff', 'line-width': 7, 'line-opacity': 0.28, 'line-blur': 3 },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.history1871Glow, 'visibility', vis1871);
+  }
+
+  if (!map.getLayer(LAYER_IDS.history1871Line)) {
+    map.addLayer({
+      id: LAYER_IDS.history1871Line,
+      type: 'line',
+      source: SRC_HISTORY_ZONES,
+      filter: ['==', ['get', 'era'], '1871'],
+      layout: { visibility: vis1871, 'line-join': 'round' },
+      paint: {
+        'line-color': '#00e5ff',
+        'line-width': 2.2,
+        'line-opacity': 0.95,
+        'line-dasharray': [4, 2],
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.history1871Line, 'visibility', vis1871);
+  }
+  return created;
+}
+
+function syncSurgeWaterLayer(
+  map: MapLibreMap,
+  datasets: LoadedCamiguinDatasets | null,
+  surgeMeters: number,
+  terrainExaggeration: number,
+): boolean {
+  let created = false;
+  const data = datasets
+    ? buildSurgeWaterGeoJson(surgeMeters, datasets.boundaries, datasets.hazards)
+    : EMPTY_FC;
+  upsertGeoJsonSource(map, SRC_SURGE_WATER, data);
+
+  const visible = surgeMeters > 0 && data.features.length > 0 ? 'visible' : 'none';
+  const heightFactor = Math.round(16 * terrainExaggeration);
+
+  if (!map.getLayer(LAYER_IDS.surgeWaterExtrusion)) {
+    created = true;
+    map.addLayer({
+      id: LAYER_IDS.surgeWaterExtrusion,
+      type: 'fill-extrusion',
+      source: SRC_SURGE_WATER,
+      layout: { visibility: visible },
+      paint: {
+        'fill-extrusion-color': [
+          'case',
+          ['==', ['get', 'zone_type'], 'coastal_buffer'],
+          '#0288d1',
+          '#00b8d4',
+        ],
+        'fill-extrusion-base': 0,
+        'fill-extrusion-height': ['*', ['get', 'height_m'], heightFactor],
+        'fill-extrusion-opacity': 0.45,
+        'fill-extrusion-vertical-gradient': true,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.surgeWaterExtrusion, 'visibility', visible);
+    map.setPaintProperty(LAYER_IDS.surgeWaterExtrusion, 'fill-extrusion-height', [
+      '*',
+      ['get', 'height_m'],
+      heightFactor,
+    ]);
+  }
+  return created;
+}
+
+function syncRouteOverlayLayers(
+  map: MapLibreMap,
+  datasets: LoadedCamiguinDatasets | null,
+  activeDrawer: DrawerId | null,
+  blockedEdgeIds: readonly string[],
+  routeResult: EvacuationRouteResult | null,
+): boolean {
+  let created = false;
+  const isRouteMode = activeDrawer === 'route';
+  const networkVis = isRouteMode && datasets ? 'visible' : 'none';
+  upsertGeoJsonSource(map, SRC_ROUTE_NETWORK, buildRouteNetworkGeoJson(datasets, blockedEdgeIds));
+
+  if (!map.getLayer(LAYER_IDS.routeNetworkHit)) {
+    created = true;
+    map.addLayer({
+      id: LAYER_IDS.routeNetworkHit,
+      type: 'line',
+      source: SRC_ROUTE_NETWORK,
+      layout: { visibility: networkVis, 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#00e5ff', 'line-width': 14, 'line-opacity': 0.01 },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.routeNetworkHit, 'visibility', networkVis);
+  }
+
+  if (!map.getLayer(LAYER_IDS.routeNetworkPassable)) {
+    map.addLayer({
+      id: LAYER_IDS.routeNetworkPassable,
+      type: 'line',
+      source: SRC_ROUTE_NETWORK,
+      filter: ['!', ['get', 'blocked']],
+      layout: { visibility: networkVis, 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#6fa8b8',
+        'line-width': ['case', ['get', 'is_circumferential'], 3.2, 2.4],
+        'line-opacity': 0.72,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.routeNetworkPassable, 'visibility', networkVis);
+  }
+
+  if (!map.getLayer(LAYER_IDS.routeNetworkBlockedGlow)) {
+    map.addLayer({
+      id: LAYER_IDS.routeNetworkBlockedGlow,
+      type: 'line',
+      source: SRC_ROUTE_NETWORK,
+      filter: ['get', 'blocked'],
+      layout: { visibility: networkVis, 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#ff3d3d',
+        'line-width': 10,
+        'line-opacity': 0.36,
+        'line-blur': 2.5,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.routeNetworkBlockedGlow, 'visibility', networkVis);
+  }
+
+  if (!map.getLayer(LAYER_IDS.routeNetworkBlocked)) {
+    map.addLayer({
+      id: LAYER_IDS.routeNetworkBlocked,
+      type: 'line',
+      source: SRC_ROUTE_NETWORK,
+      filter: ['get', 'blocked'],
+      layout: { visibility: networkVis, 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#ff3d3d',
+        'line-width': 5,
+        'line-opacity': 0.98,
+        'line-dasharray': [2, 1.5],
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.routeNetworkBlocked, 'visibility', networkVis);
+  }
+
+  const hasRoute =
+    isRouteMode && routeResult?.status === 'ok' && routeResult.routeGeoJson !== null;
+  const routeData: FeatureCollection = hasRoute && routeResult.routeGeoJson
+    ? { type: 'FeatureCollection', features: [routeResult.routeGeoJson] }
+    : EMPTY_FC;
+  const routeVis = hasRoute ? 'visible' : 'none';
+  upsertGeoJsonSource(map, SRC_ACTIVE_ROUTE, routeData);
+
+  if (!map.getLayer(LAYER_IDS.activeRouteGlow)) {
+    map.addLayer({
+      id: LAYER_IDS.activeRouteGlow,
+      type: 'line',
+      source: SRC_ACTIVE_ROUTE,
+      layout: { visibility: routeVis, 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#d4af37',
+        'line-width': 12,
+        'line-opacity': 0.34,
+        'line-blur': 3,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.activeRouteGlow, 'visibility', routeVis);
+  }
+
+  if (!map.getLayer(LAYER_IDS.activeRouteCasing)) {
+    map.addLayer({
+      id: LAYER_IDS.activeRouteCasing,
+      type: 'line',
+      source: SRC_ACTIVE_ROUTE,
+      layout: { visibility: routeVis, 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#04040a', 'line-width': 8, 'line-opacity': 0.78 },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.activeRouteCasing, 'visibility', routeVis);
+  }
+
+  if (!map.getLayer(LAYER_IDS.activeRouteLine)) {
+    map.addLayer({
+      id: LAYER_IDS.activeRouteLine,
+      type: 'line',
+      source: SRC_ACTIVE_ROUTE,
+      layout: { visibility: routeVis, 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#d4af37', 'line-width': 5.5, 'line-opacity': 0.98 },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.activeRouteLine, 'visibility', routeVis);
+  }
+
+  const destData: FeatureCollection =
+    hasRoute && routeResult.destination
+      ? {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              properties: { name: routeResult.destination.name },
+              geometry: {
+                type: 'Point',
+                coordinates: [routeResult.destination.lng, routeResult.destination.lat],
+              },
+            },
+          ],
+        }
+      : EMPTY_FC;
+  upsertGeoJsonSource(map, SRC_ROUTE_DEST, destData);
+
+  if (!map.getLayer(LAYER_IDS.routeDestHalo)) {
+    map.addLayer({
+      id: LAYER_IDS.routeDestHalo,
+      type: 'circle',
+      source: SRC_ROUTE_DEST,
+      layout: { visibility: routeVis },
+      paint: {
+        'circle-radius': 14,
+        'circle-color': '#d4af37',
+        'circle-opacity': 0.22,
+        'circle-stroke-color': '#d4af37',
+        'circle-stroke-width': 2,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.routeDestHalo, 'visibility', routeVis);
+  }
+
+  if (!map.getLayer(LAYER_IDS.routeDestCore)) {
+    map.addLayer({
+      id: LAYER_IDS.routeDestCore,
+      type: 'circle',
+      source: SRC_ROUTE_DEST,
+      layout: { visibility: routeVis },
+      paint: {
+        'circle-radius': 6,
+        'circle-color': '#f0d060',
+        'circle-stroke-color': '#04040a',
+        'circle-stroke-width': 2,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.routeDestCore, 'visibility', routeVis);
+  }
+  return created;
+}
+
 export function MapViewport() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -949,15 +1372,47 @@ export function MapViewport() {
     activeLayers,
     hazardOpacity,
     terrainExaggeration,
+    activeDrawer,
     selectedPin,
     setSelectedPin,
     selectedBoundaryId,
     setSelectedBoundaryId,
+    blockedEdgeIds,
+    toggleBlockedEdge,
+    preferHazardFree,
+    surgeMeters,
+    historicalEra,
     setActiveDrawer,
     setCursorInfo,
     registerMapController,
     telemetry,
   } = useTwinStore();
+
+  const roadGraph = useMemo(
+    () => (datasets ? buildRoadGraph(datasets.roads) : null),
+    [datasets],
+  );
+
+  const activeRouteResult = useMemo(() => {
+    if (activeDrawer !== 'route') return null;
+    return computeActiveEvacuationRoute({
+      origin: selectedPin,
+      graph: roadGraph,
+      pois: datasets?.pois ?? null,
+      hazards: datasets?.hazards ?? null,
+      blockedEdgeIds,
+      preferHazardFree,
+      activeLayers,
+    });
+  }, [
+    activeDrawer,
+    selectedPin,
+    roadGraph,
+    datasets,
+    blockedEdgeIds,
+    preferHazardFree,
+    activeLayers,
+  ]);
 
   const boundariesRef = useRef(datasets?.boundaries ?? null);
   const viewModeRef = useRef(viewMode);
@@ -965,6 +1420,8 @@ export function MapViewport() {
   const activeLayersRef = useRef(activeLayers);
   const hazardOpacityRef = useRef(hazardOpacity);
   const selectedBoundaryIdRef = useRef(selectedBoundaryId);
+  const activeDrawerRef = useRef<DrawerId | null>(activeDrawer);
+  const toggleBlockedEdgeRef = useRef(toggleBlockedEdge);
   const terrainEnabledRef = useRef(activeLayers.has('terrain_3d'));
   const exaggerationRef = useRef(terrainExaggeration);
   const initialPinRef = useRef(selectedPin);
@@ -994,6 +1451,14 @@ export function MapViewport() {
   useEffect(() => {
     selectedBoundaryIdRef.current = selectedBoundaryId;
   }, [selectedBoundaryId]);
+
+  useEffect(() => {
+    activeDrawerRef.current = activeDrawer;
+  }, [activeDrawer]);
+
+  useEffect(() => {
+    toggleBlockedEdgeRef.current = toggleBlockedEdge;
+  }, [toggleBlockedEdge]);
 
   useEffect(() => {
     exaggerationRef.current = terrainExaggeration;
@@ -1158,6 +1623,13 @@ export function MapViewport() {
         Boolean(map.getLayer(id)),
       );
 
+    const getInteractiveRouteRoadLayers = () =>
+      [
+        LAYER_IDS.routeNetworkHit,
+        LAYER_IDS.routeNetworkPassable,
+        LAYER_IDS.routeNetworkBlocked,
+      ].filter((id) => Boolean(map.getLayer(id)));
+
     const flushCursor = () => {
       rafId = null;
       if (!pendingPoint) return;
@@ -1168,14 +1640,19 @@ export function MapViewport() {
     };
 
     map.on('mousemove', (event) => {
-      const hoverLayers = [
-        ...getInteractiveQuakeLayers(),
-        ...getInteractiveThermalLayers(),
-        ...getInteractivePoiLayers(),
-      ];
+      const hoverLayers =
+        activeDrawerRef.current === 'route'
+          ? [...getInteractiveRouteRoadLayers(), ...getInteractivePoiLayers()]
+          : [
+              ...getInteractiveQuakeLayers(),
+              ...getInteractiveThermalLayers(),
+              ...getInteractivePoiLayers(),
+            ];
       if (hoverLayers.length > 0) {
         const hits = map.queryRenderedFeatures(event.point, { layers: hoverLayers });
         map.getCanvas().style.cursor = hits.length > 0 ? 'pointer' : '';
+      } else {
+        map.getCanvas().style.cursor = '';
       }
 
       const point = { lat: event.lngLat.lat, lng: event.lngLat.lng };
@@ -1192,6 +1669,41 @@ export function MapViewport() {
     });
 
     map.on('click', (event) => {
+      // In ROUTE simulator mode, clicking a road segment toggles a roadblock instead of moving the origin pin.
+      if (activeDrawerRef.current === 'route') {
+        const routeRoadLayers = getInteractiveRouteRoadLayers();
+        if (routeRoadLayers.length > 0) {
+          const roadHits = map.queryRenderedFeatures(event.point, {
+            layers: routeRoadLayers,
+          });
+          const edgeId = roadHits[0]?.properties?.edge_id;
+          if (typeof edgeId === 'string' && edgeId.length > 0) {
+            toggleBlockedEdgeRef.current(edgeId);
+            return;
+          }
+        }
+
+        const poiLayers = getInteractivePoiLayers();
+        if (poiLayers.length > 0) {
+          const poiHits = map.queryRenderedFeatures(event.point, { layers: poiLayers });
+          const poiGeom = poiHits[0]?.geometry;
+          if (poiGeom && poiGeom.type === 'Point') {
+            const [lng, lat] = poiGeom.coordinates;
+            const elevationM = queryElevationSafe(lat, lng);
+            setSelectedBoundaryId(null);
+            setSelectedPin({ lat, lng, elevationM });
+            return;
+          }
+        }
+
+        const lat = event.lngLat.lat;
+        const lng = event.lngLat.lng;
+        const elevationM = queryElevationSafe(lat, lng);
+        setSelectedBoundaryId(null);
+        setSelectedPin({ lat, lng, elevationM });
+        return;
+      }
+
       const quakeLayers = getInteractiveQuakeLayers();
       if (quakeLayers.length > 0) {
         const quakeHits = map.queryRenderedFeatures(event.point, { layers: quakeLayers });
@@ -1273,21 +1785,8 @@ export function MapViewport() {
       hazardOpacityRef.current,
       selectedBoundaryIdRef.current,
     );
-    // Keep live telemetry overlays above static hazard/road/POI layers regardless of load order.
-    for (const layerId of [
-      LAYER_IDS.weatherRainCircle,
-      LAYER_IDS.weatherWindArrow,
-      LAYER_IDS.thermalGlow,
-      LAYER_IDS.thermalCore,
-      LAYER_IDS.quakesPulse,
-      LAYER_IDS.quakesRing,
-      LAYER_IDS.quakesCore,
-      LAYER_IDS.quakesLabel,
-    ]) {
-      if (map.getLayer(layerId)) {
-        map.moveLayer(layerId);
-      }
-    }
+    // Keep simulator and live telemetry overlays cleanly stacked above static layers regardless of load order.
+    ensureOverlayStackOrder(map);
   }, [mapReady, datasets]);
 
   // Mount and update live telemetry overlays (quakes, rain, wind, thermal hotspots).
@@ -1296,6 +1795,106 @@ export function MapViewport() {
     if (!map || !mapReady) return;
     syncTelemetryOverlayLayers(map, telemetry, activeLayers);
   }, [mapReady, telemetry, activeLayers]);
+
+  // Mount and update historical 1951/1871 illustrative zones synced with era scrubber and layer rail.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    if (syncHistoryOverlayLayers(map, datasets, historicalEra, activeLayers)) {
+      ensureOverlayStackOrder(map);
+    }
+  }, [mapReady, datasets, historicalEra, activeLayers]);
+
+  // Mount and update translucent 3D coastal storm-surge extrusion.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    if (syncSurgeWaterLayer(map, datasets, surgeMeters, terrainExaggeration)) {
+      ensureOverlayStackOrder(map);
+    }
+  }, [mapReady, datasets, surgeMeters, terrainExaggeration]);
+
+  // Mount and update clickable evacuation road network, blocked segments, and active gold route.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    if (syncRouteOverlayLayers(map, datasets, activeDrawer, blockedEdgeIds, activeRouteResult)) {
+      ensureOverlayStackOrder(map);
+    }
+  }, [mapReady, datasets, activeDrawer, blockedEdgeIds, activeRouteResult]);
+
+  // Subtle pulsing crimson glow on blocked road segments while in ROUTE simulator mode.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (
+      !map ||
+      !mapReady ||
+      activeDrawer !== 'route' ||
+      blockedEdgeIds.length === 0 ||
+      prefersReducedMotion()
+    ) {
+      return;
+    }
+
+    let rafId = 0;
+    let lastUpdateMs = 0;
+    const startMs = performance.now();
+    const periodMs = 1800;
+    const frameIntervalMs = 60;
+
+    const tick = (now: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+      if (
+        now - lastUpdateMs >= frameIntervalMs &&
+        map.getLayer(LAYER_IDS.routeNetworkBlockedGlow)
+      ) {
+        lastUpdateMs = now;
+        const phase = ((now - startMs) % periodMs) / periodMs;
+        const wave = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+        map.setPaintProperty(
+          LAYER_IDS.routeNetworkBlockedGlow,
+          'line-opacity',
+          0.22 + wave * 0.36,
+        );
+        map.setPaintProperty(
+          LAYER_IDS.routeNetworkBlockedGlow,
+          'line-width',
+          8.5 + wave * 4.5,
+        );
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (!document.hidden && rafId === 0) {
+        lastUpdateMs = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [mapReady, activeDrawer, blockedEdgeIds]);
 
   // Animate pulsing concentric seismic rings smoothly (~16fps) when quakes are live/active and tab is visible.
   useEffect(() => {
