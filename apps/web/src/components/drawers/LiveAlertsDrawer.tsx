@@ -16,15 +16,15 @@ import {
 import {
   buildAlertFeedItems,
   buildQuietIslandStatus,
+  describeEmptyTabStatus,
   formatPhtTimestamp,
   formatVolcanoBadge,
   type AlertFeedItem,
+  type AlertFilterTab,
 } from '../../lib/telemetryFormat';
 import { useTwinStore } from '../../state/useTwinStore';
 
-type AlertTab = 'all' | 'quake' | 'weather' | 'fire';
-
-const TABS: readonly { id: AlertTab; label: string }[] = [
+const TABS: readonly { id: AlertFilterTab; label: string }[] = [
   { id: 'all', label: 'ALL' },
   { id: 'quake', label: 'QUAKE' },
   { id: 'weather', label: 'WEATHER' },
@@ -65,7 +65,7 @@ function CategoryIcon({ category }: { category: AlertFeedItem['category'] }) {
 export function LiveAlertsDrawer() {
   const { telemetry, mapControllerRef } = useTwinStore();
   const focusedQuakeId = useFocusedQuakeId();
-  const [activeTab, setActiveTab] = useState<AlertTab>('all');
+  const [activeTab, setActiveTab] = useState<AlertFilterTab>('all');
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const lastScrolledQuakeRef = useRef<string | null>(null);
 
@@ -74,6 +74,10 @@ export function LiveAlertsDrawer() {
     [telemetry.volcano],
   );
   const quietStatus = useMemo(() => buildQuietIslandStatus(telemetry), [telemetry]);
+  const emptyTabStatus = useMemo(
+    () => describeEmptyTabStatus(activeTab, telemetry),
+    [activeTab, telemetry],
+  );
   const allItems = useMemo(() => buildAlertFeedItems(telemetry), [telemetry]);
 
   const filteredItems = useMemo(() => {
@@ -239,8 +243,8 @@ export function LiveAlertsDrawer() {
         </div>
       )}
 
-      {/* Quiet-island baseline card */}
-      {quietStatus.isAllClear && (
+      {/* Quiet-island baseline card (ALL tab only so unavailable filtered tabs never appear clear) */}
+      {activeTab === 'all' && quietStatus.isAllClear && (
         <div className="rounded-lg border border-[rgba(0,230,118,0.32)] bg-[rgba(0,230,118,0.07)] p-3">
           <div className="flex items-center gap-2 text-[#00e676]">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -301,17 +305,19 @@ export function LiveAlertsDrawer() {
       <div className="space-y-2">
         {filteredItems.length === 0 ? (
           <div className="rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.45)] p-3.5 text-center">
-            <div className="font-mono-hud text-[10px] font-semibold tracking-[0.14em] text-[#00e676]">
-              {quietStatus.isAllClear ? 'ALL CLEAR' : 'NO MATCHING EVENTS'}
+            <div
+              className={`font-mono-hud text-[10px] font-semibold tracking-[0.14em] ${
+                emptyTabStatus.tone === 'clear'
+                  ? 'text-[#00e676]'
+                  : emptyTabStatus.tone === 'unavailable'
+                    ? 'text-[#ffb347]'
+                    : 'text-[#00e5ff]'
+              }`}
+            >
+              {emptyTabStatus.heading}
             </div>
             <p className="mt-1 text-[11px] text-[#9b978e]">
-              {activeTab === 'quake'
-                ? 'No earthquakes currently reported within 300 km of Camiguin.'
-                : activeTab === 'fire'
-                  ? 'No active thermal hotspots reported in this feed.'
-                  : activeTab === 'weather'
-                    ? 'Weather grid telemetry is currently unavailable.'
-                    : 'Awaiting live telemetry bulletins.'}
+              {emptyTabStatus.message}
             </p>
             {quietStatus.lastSyncedAt && (
               <div className="font-mono-hud mt-1.5 text-[9px] text-[#9b978e]">

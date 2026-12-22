@@ -10,7 +10,7 @@ import {
   type WeatherGridData,
   type WeatherGridPoint,
 } from '@lantaw/core';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTwinStore } from '../state/useTwinStore';
 
 const QUAKE_POLL_MS = 3 * 60 * 1000;
@@ -157,17 +157,43 @@ async function fetchJsonWithTimeout(url: string, parentSignal?: AbortSignal): Pr
   }
 }
 
-function isValidEnvelope<T>(raw: unknown, expectedFeed: TelemetryFeedName): raw is TelemetryEnvelope<T> {
-  if (typeof raw !== 'object' || raw === null) return false;
-  const candidate = raw as Partial<TelemetryEnvelope<T>>;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidFeedData(feed: TelemetryFeedName, data: unknown): boolean {
+  if (feed === 'quakes' || feed === 'thermal') {
+    return Array.isArray(data);
+  }
+  if (feed === 'weather') {
+    return (
+      isRecord(data) &&
+      Array.isArray(data.points) &&
+      isRecord(data.islandSummary)
+    );
+  }
+  if (feed === 'volcano') {
+    if (!isRecord(data) || !('alertLevel' in data)) return false;
+    const level = data.alertLevel;
+    return level === null || (typeof level === 'number' && Number.isFinite(level));
+  }
+  return false;
+}
+
+export function isValidEnvelope<T>(
+  raw: unknown,
+  expectedFeed: TelemetryFeedName,
+): raw is TelemetryEnvelope<T> {
+  if (!isRecord(raw)) return false;
   return (
-    candidate.feed === expectedFeed &&
-    (candidate.status === 'live' ||
-      candidate.status === 'stale' ||
-      candidate.status === 'fallback' ||
-      candidate.status === 'unavailable') &&
-    typeof candidate.fetchedAt === 'string' &&
-    'data' in candidate
+    raw.feed === expectedFeed &&
+    (raw.status === 'live' ||
+      raw.status === 'stale' ||
+      raw.status === 'fallback' ||
+      raw.status === 'unavailable') &&
+    typeof raw.fetchedAt === 'string' &&
+    'data' in raw &&
+    isValidFeedData(expectedFeed, raw.data)
   );
 }
 
@@ -440,178 +466,193 @@ function makeUnavailableVolcano(warning: string): TelemetryEnvelope<VolcanoStatu
 
 export function useTelemetryFeeds(): { refreshAll: () => void } {
   const { setTelemetry } = useTwinStore();
+  const mountedRef = useRef(true);
+  const controllersRef = useRef<Partial<Record<TelemetryFeedName, AbortController>>>({});
+  const seqRef = useRef<Record<TelemetryFeedName, number>>({
+    quakes: 0,
+    weather: 0,
+    thermal: 0,
+    volcano: 0,
+  });
 
-  const runQuakes = useCallback(
-    async (signal: AbortSignal) => {
-      try {
-        const envelope = await fetchProxyEnvelope<QuakeItem[]>('quakes', signal);
-        if (!signal.aborted) setTelemetry({ quakes: envelope });
-      } catch {
-        if (signal.aborted) return;
-        const envelope = import.meta.env.DEV
-          ? await fetchUsgsQuakesFallback(signal)
-          : {
-              feed: 'quakes' as const,
-              status: 'unavailable' as const,
-              fetchedAt: new Date().toISOString(),
-              source: 'DOST-PHIVOLCS + USGS',
-              sourceUrl: AGENCY_LINKS.PHIVOLCS,
-              warning: 'Seismic telemetry proxy unreachable. Verify directly on PHIVOLCS.',
-              data: [],
-            };
-        if (signal.aborted) return;
-        setTelemetry((prev) => {
-          if (
-            envelope.status === 'unavailable' &&
-            prev.quakes &&
-            prev.quakes.status !== 'unavailable'
-          ) {
-            return {
-              ...prev,
-              quakes: {
-                ...prev.quakes,
-                status: 'stale',
-                warning: envelope.warning,
+  const startFeedRequest = useCallback((feed: TelemetryFeedName) => {
+    controllersRef.current[feed]?.abort();
+    const controller = new AbortController();
+    controllersRef.current[feed] = controller;
+    const seq = seqRef.current[feed] + 1;
+    seqRef.current[feed] = seq;
+    return { seq, signal: controller.signal };
+  }, []);
+
+  const isCurrentRequest = useCallback(
+    (feed: TelemetryFeedName, seq: number, signal: AbortSignal) =>
+      mountedRef.current && !signal.aborted && seqRef.current[feed] === seq,
+    [],
+  );
+
+  const runQuakes = useCallback(async () => {
+    const { seq, signal } = startFeedRequest('quakes');
+    try {
+      const envelope = await fetchProxyEnvelope<QuakeItem[]>('quakes', signal);
+      if (isCurrentRequest('quakes', seq, signal)) {
+        setTelemetry({ quakes: envelope });
+      }
+    } catch {
+      if (!isCurrentRequest('quakes', seq, signal)) return;
+      const envelope = import.meta.env.DEV
+        ? await fetchUsgsQuakesFallback(signal)
+        : {
+            feed: 'quakes' as const,
+            status: 'unavailable' as const,
+            fetchedAt: new Date().toISOString(),
+            source: 'DOST-PHIVOLCS + USGS',
+            sourceUrl: AGENCY_LINKS.PHIVOLCS,
+            warning: 'Seismic telemetry proxy unreachable. Verify directly on PHIVOLCS.',
+            data: [],
+          };
+      if (!isCurrentRequest('quakes', seq, signal)) return;
+      setTelemetry((prev) => {
+        if (
+          envelope.status === 'unavailable' &&
+          prev.quakes &&
+          prev.quakes.status !== 'unavailable'
+        ) {
+          return {
+            ...prev,
+            quakes: {
+              ...prev.quakes,
+              status: 'stale',
+              warning: envelope.warning,
+            },
+          };
+        }
+        return { ...prev, quakes: envelope };
+      });
+    }
+  }, [isCurrentRequest, setTelemetry, startFeedRequest]);
+
+  const runWeather = useCallback(async () => {
+    const { seq, signal } = startFeedRequest('weather');
+    try {
+      const envelope = await fetchProxyEnvelope<WeatherGridData>('weather', signal);
+      if (isCurrentRequest('weather', seq, signal)) {
+        setTelemetry({ weather: envelope });
+      }
+    } catch {
+      if (!isCurrentRequest('weather', seq, signal)) return;
+      const envelope = import.meta.env.DEV
+        ? await fetchOpenMeteoFallback(signal)
+        : {
+            feed: 'weather' as const,
+            status: 'unavailable' as const,
+            fetchedAt: new Date().toISOString(),
+            source: 'Open-Meteo',
+            sourceUrl: AGENCY_LINKS.OPEN_METEO,
+            warning: 'Weather telemetry proxy unreachable.',
+            data: {
+              islandSummary: {
+                rainMmH: 0,
+                windSpeedKmh: 0,
+                windDirDeg: 0,
+                temperatureC: 0,
+                pressureHpa: 0,
+                condition: 'Weather data unavailable',
               },
-            };
-          }
-          return { ...prev, quakes: envelope };
-        });
-      }
-    },
-    [setTelemetry],
-  );
+              points: [],
+            },
+          };
+      if (!isCurrentRequest('weather', seq, signal)) return;
+      setTelemetry((prev) => {
+        if (
+          envelope.status === 'unavailable' &&
+          prev.weather &&
+          prev.weather.status !== 'unavailable'
+        ) {
+          return {
+            ...prev,
+            weather: {
+              ...prev.weather,
+              status: 'stale',
+              warning: envelope.warning,
+            },
+          };
+        }
+        return { ...prev, weather: envelope };
+      });
+    }
+  }, [isCurrentRequest, setTelemetry, startFeedRequest]);
 
-  const runWeather = useCallback(
-    async (signal: AbortSignal) => {
-      try {
-        const envelope = await fetchProxyEnvelope<WeatherGridData>('weather', signal);
-        if (!signal.aborted) setTelemetry({ weather: envelope });
-      } catch {
-        if (signal.aborted) return;
-        const envelope = import.meta.env.DEV
-          ? await fetchOpenMeteoFallback(signal)
-          : {
-              feed: 'weather' as const,
-              status: 'unavailable' as const,
-              fetchedAt: new Date().toISOString(),
-              source: 'Open-Meteo',
-              sourceUrl: AGENCY_LINKS.OPEN_METEO,
-              warning: 'Weather telemetry proxy unreachable.',
-              data: {
-                islandSummary: {
-                  rainMmH: 0,
-                  windSpeedKmh: 0,
-                  windDirDeg: 0,
-                  temperatureC: 0,
-                  pressureHpa: 0,
-                  condition: 'Weather data unavailable',
-                },
-                points: [],
-              },
-            };
-        if (signal.aborted) return;
-        setTelemetry((prev) => {
-          if (
-            envelope.status === 'unavailable' &&
-            prev.weather &&
-            prev.weather.status !== 'unavailable'
-          ) {
-            return {
-              ...prev,
-              weather: {
-                ...prev.weather,
-                status: 'stale',
-                warning: envelope.warning,
-              },
-            };
-          }
-          return { ...prev, weather: envelope };
-        });
+  const runThermal = useCallback(async () => {
+    const { seq, signal } = startFeedRequest('thermal');
+    try {
+      const envelope = await fetchProxyEnvelope<ThermalHotspot[]>('thermal', signal);
+      if (isCurrentRequest('thermal', seq, signal)) {
+        setTelemetry({ thermal: envelope });
       }
-    },
-    [setTelemetry],
-  );
+    } catch {
+      if (!isCurrentRequest('thermal', seq, signal)) return;
+      const warning = import.meta.env.DEV
+        ? WORKER_OFFLINE_WARNING
+        : 'Thermal hotspot telemetry proxy unreachable.';
+      setTelemetry({ thermal: makeUnavailableThermal(warning) });
+    }
+  }, [isCurrentRequest, setTelemetry, startFeedRequest]);
 
-  const runThermal = useCallback(
-    async (signal: AbortSignal) => {
-      try {
-        const envelope = await fetchProxyEnvelope<ThermalHotspot[]>('thermal', signal);
-        if (!signal.aborted) setTelemetry({ thermal: envelope });
-      } catch {
-        if (signal.aborted) return;
-        const warning = import.meta.env.DEV
-          ? WORKER_OFFLINE_WARNING
-          : 'Thermal hotspot telemetry proxy unreachable.';
-        setTelemetry({ thermal: makeUnavailableThermal(warning) });
+  const runVolcano = useCallback(async () => {
+    const { seq, signal } = startFeedRequest('volcano');
+    try {
+      const envelope = await fetchProxyEnvelope<VolcanoStatus>('volcano', signal);
+      if (isCurrentRequest('volcano', seq, signal)) {
+        setTelemetry({ volcano: envelope });
       }
-    },
-    [setTelemetry],
-  );
-
-  const runVolcano = useCallback(
-    async (signal: AbortSignal) => {
-      try {
-        const envelope = await fetchProxyEnvelope<VolcanoStatus>('volcano', signal);
-        if (!signal.aborted) setTelemetry({ volcano: envelope });
-      } catch {
-        if (signal.aborted) return;
-        const warning = import.meta.env.DEV
-          ? WORKER_OFFLINE_WARNING
-          : 'Volcano status telemetry proxy unreachable. Verify directly on PHIVOLCS.';
-        setTelemetry({ volcano: makeUnavailableVolcano(warning) });
-      }
-    },
-    [setTelemetry],
-  );
+    } catch {
+      if (!isCurrentRequest('volcano', seq, signal)) return;
+      const warning = import.meta.env.DEV
+        ? WORKER_OFFLINE_WARNING
+        : 'Volcano status telemetry proxy unreachable. Verify directly on PHIVOLCS.';
+      setTelemetry({ volcano: makeUnavailableVolcano(warning) });
+    }
+  }, [isCurrentRequest, setTelemetry, startFeedRequest]);
 
   const refreshAll = useCallback(() => {
-    const controller = new AbortController();
-    void runQuakes(controller.signal);
-    void runWeather(controller.signal);
-    void runThermal(controller.signal);
-    void runVolcano(controller.signal);
+    void runQuakes();
+    void runWeather();
+    void runThermal();
+    void runVolcano();
   }, [runQuakes, runThermal, runVolcano, runWeather]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-
-    void runQuakes(signal);
-    void runWeather(signal);
-    void runThermal(signal);
-    void runVolcano(signal);
+    mountedRef.current = true;
+    refreshAll();
 
     const quakeTimer = window.setInterval(() => {
-      void runQuakes(signal);
+      void runQuakes();
     }, QUAKE_POLL_MS);
     const weatherTimer = window.setInterval(() => {
-      void runWeather(signal);
+      void runWeather();
     }, WEATHER_POLL_MS);
     const thermalTimer = window.setInterval(() => {
-      void runThermal(signal);
+      void runThermal();
     }, THERMAL_POLL_MS);
     const volcanoTimer = window.setInterval(() => {
-      void runVolcano(signal);
+      void runVolcano();
     }, VOLCANO_POLL_MS);
 
-    const handleManualRefresh = () => {
-      void runQuakes(signal);
-      void runWeather(signal);
-      void runThermal(signal);
-      void runVolcano(signal);
-    };
-    refreshListeners.add(handleManualRefresh);
+    refreshListeners.add(refreshAll);
 
     return () => {
-      controller.abort();
+      mountedRef.current = false;
       window.clearInterval(quakeTimer);
       window.clearInterval(weatherTimer);
       window.clearInterval(thermalTimer);
       window.clearInterval(volcanoTimer);
-      refreshListeners.delete(handleManualRefresh);
+      refreshListeners.delete(refreshAll);
+      for (const feed of ['quakes', 'weather', 'thermal', 'volcano'] as const) {
+        controllersRef.current[feed]?.abort();
+        delete controllersRef.current[feed];
+      }
     };
-  }, [runQuakes, runThermal, runVolcano, runWeather]);
+  }, [refreshAll, runQuakes, runThermal, runVolcano, runWeather]);
 
   return { refreshAll };
 }

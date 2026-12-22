@@ -5,10 +5,12 @@ import {
   buildQuietIslandStatus,
   buildTickerItems,
   deriveFeedConnectivity,
+  describeEmptyTabStatus,
   formatVolcanoBadge,
   sanitizeExternalUrl,
   type TwinTelemetryState,
 } from '../src/lib/telemetryFormat';
+import { isValidEnvelope } from '../src/hooks/useTelemetryFeeds';
 
 const EMPTY_TELEMETRY: TwinTelemetryState = {
   quakes: null,
@@ -357,7 +359,7 @@ describe('buildAlertFeedItems', () => {
 });
 
 describe('deriveFeedConnectivity', () => {
-  it('reflects syncing, live, fallback, stale, and offline states honestly', () => {
+  it('reflects syncing, live, degraded, fallback, stale, and offline states honestly', () => {
     expect(deriveFeedConnectivity(EMPTY_TELEMETRY, null, true).label).toBe('SYNCING');
     expect(deriveFeedConnectivity(EMPTY_TELEMETRY, 'load failed', false).label).toBe(
       'OFFLINE',
@@ -384,6 +386,15 @@ describe('deriveFeedConnectivity', () => {
       deriveFeedConnectivity(
         {
           ...EMPTY_TELEMETRY,
+          quakes: {
+            feed: 'quakes',
+            status: 'fallback',
+            fetchedAt: '2026-12-22T08:00:00.000Z',
+            source: 'USGS',
+            sourceUrl: AGENCY_LINKS.USGS,
+            warning: null,
+            data: [],
+          },
           volcano: makeVolcanoEnvelope('stale', 0),
         },
         null,
@@ -403,11 +414,174 @@ describe('deriveFeedConnectivity', () => {
             warning: null,
             data: [],
           },
+          volcano: makeVolcanoEnvelope('unavailable', null),
+        },
+        null,
+        false,
+      ).label,
+    ).toBe('DEGRADED');
+    expect(
+      deriveFeedConnectivity(
+        {
+          ...EMPTY_TELEMETRY,
+          quakes: {
+            feed: 'quakes',
+            status: 'unavailable',
+            fetchedAt: '2026-12-22T08:00:00.000Z',
+            source: 'DOST-PHIVOLCS',
+            sourceUrl: AGENCY_LINKS.PHIVOLCS,
+            warning: null,
+            data: [],
+          },
+          volcano: makeVolcanoEnvelope('unavailable', null),
+        },
+        null,
+        false,
+      ).label,
+    ).toBe('OFFLINE');
+    expect(
+      deriveFeedConnectivity(
+        {
+          ...EMPTY_TELEMETRY,
+          quakes: {
+            feed: 'quakes',
+            status: 'live',
+            fetchedAt: '2026-12-22T08:00:00.000Z',
+            source: 'DOST-PHIVOLCS',
+            sourceUrl: AGENCY_LINKS.PHIVOLCS,
+            warning: null,
+            data: [],
+          },
           volcano: makeVolcanoEnvelope('live', 0),
         },
         null,
         false,
       ).label,
     ).toBe('LIVE');
+  });
+});
+
+describe('describeEmptyTabStatus', () => {
+  it('never renders ALL CLEAR on a filtered tab whose underlying feed is unavailable', () => {
+    const partialTelemetry: TwinTelemetryState = {
+      quakes: {
+        feed: 'quakes',
+        status: 'live',
+        fetchedAt: '2026-12-22T08:00:00.000Z',
+        source: 'DOST-PHIVOLCS',
+        sourceUrl: AGENCY_LINKS.PHIVOLCS,
+        warning: null,
+        data: [],
+      },
+      weather: null,
+      thermal: {
+        feed: 'thermal',
+        status: 'unavailable',
+        fetchedAt: '2026-12-22T08:00:00.000Z',
+        source: 'NASA FIRMS',
+        sourceUrl: AGENCY_LINKS.NASA_FIRMS,
+        warning: 'NASA_FIRMS_KEY missing',
+        data: [],
+      },
+      volcano: makeVolcanoEnvelope('live', 0),
+    };
+
+    expect(describeEmptyTabStatus('quake', partialTelemetry)).toMatchObject({
+      tone: 'clear',
+      heading: 'ALL CLEAR',
+    });
+    expect(describeEmptyTabStatus('fire', partialTelemetry)).toMatchObject({
+      tone: 'unavailable',
+      heading: 'FEED UNAVAILABLE',
+    });
+    expect(describeEmptyTabStatus('weather', partialTelemetry)).toMatchObject({
+      tone: 'unavailable',
+      heading: 'FEED UNAVAILABLE',
+    });
+
+    const liveThermalEmpty: TwinTelemetryState = {
+      ...partialTelemetry,
+      thermal: {
+        ...partialTelemetry.thermal!,
+        status: 'live',
+        warning: null,
+      },
+    };
+    expect(describeEmptyTabStatus('fire', liveThermalEmpty)).toMatchObject({
+      tone: 'clear',
+      heading: 'ALL CLEAR',
+    });
+  });
+});
+
+describe('isValidEnvelope', () => {
+  it('validates per-feed data shapes strictly', () => {
+    expect(
+      isValidEnvelope(
+        { feed: 'quakes', status: 'live', fetchedAt: '2026-12-22T00:00:00Z', data: [] },
+        'quakes',
+      ),
+    ).toBe(true);
+    expect(
+      isValidEnvelope(
+        { feed: 'quakes', status: 'live', fetchedAt: '2026-12-22T00:00:00Z', data: {} },
+        'quakes',
+      ),
+    ).toBe(false);
+    expect(
+      isValidEnvelope(
+        {
+          feed: 'weather',
+          status: 'live',
+          fetchedAt: '2026-12-22T00:00:00Z',
+          data: { points: [], islandSummary: { rainMmH: 0 } },
+        },
+        'weather',
+      ),
+    ).toBe(true);
+    expect(
+      isValidEnvelope(
+        {
+          feed: 'weather',
+          status: 'live',
+          fetchedAt: '2026-12-22T00:00:00Z',
+          data: { points: 'bad', islandSummary: null },
+        },
+        'weather',
+      ),
+    ).toBe(false);
+    expect(
+      isValidEnvelope(
+        {
+          feed: 'volcano',
+          status: 'unavailable',
+          fetchedAt: '2026-12-22T00:00:00Z',
+          data: { volcano: 'Mt. Hibok-Hibok', alertLevel: null },
+        },
+        'volcano',
+      ),
+    ).toBe(true);
+    expect(
+      isValidEnvelope(
+        {
+          feed: 'volcano',
+          status: 'live',
+          fetchedAt: '2026-12-22T00:00:00Z',
+          data: { volcano: 'Mt. Hibok-Hibok', alertLevel: '0' },
+        },
+        'volcano',
+      ),
+    ).toBe(false);
+    expect(
+      isValidEnvelope(
+        {
+          feed: 'volcano',
+          status: 'live',
+          fetchedAt: '2026-12-22T00:00:00Z',
+          data: { volcano: 'Mt. Hibok-Hibok' },
+        },
+        'volcano',
+      ),
+    ).toBe(false);
   });
 });

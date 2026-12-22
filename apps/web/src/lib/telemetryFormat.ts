@@ -65,8 +65,16 @@ export interface AlertFeedItem {
 }
 
 export interface FeedConnectivity {
-  label: 'LIVE' | 'FALLBACK' | 'STALE' | 'OFFLINE' | 'SYNCING';
-  tone: 'live' | 'fallback' | 'stale' | 'offline' | 'syncing';
+  label: 'LIVE' | 'DEGRADED' | 'FALLBACK' | 'STALE' | 'OFFLINE' | 'SYNCING';
+  tone: 'live' | 'degraded' | 'fallback' | 'stale' | 'offline' | 'syncing';
+}
+
+export type AlertFilterTab = 'all' | 'quake' | 'weather' | 'fire';
+
+export interface EmptyTabStatus {
+  tone: 'clear' | 'unavailable' | 'info';
+  heading: 'ALL CLEAR' | 'FEED UNAVAILABLE' | 'NO DATA REPORTED';
+  message: string;
 }
 
 const PHT_TIMESTAMP_FORMATTER = new Intl.DateTimeFormat('en-PH', {
@@ -446,10 +454,80 @@ export function buildAlertFeedItems(telemetry: TwinTelemetryState): AlertFeedIte
   });
 }
 
+export function describeEmptyTabStatus(
+  tab: AlertFilterTab,
+  telemetry: TwinTelemetryState,
+): EmptyTabStatus {
+  if (tab === 'quake') {
+    if (!telemetry.quakes || telemetry.quakes.status === 'unavailable') {
+      return {
+        tone: 'unavailable',
+        heading: 'FEED UNAVAILABLE',
+        message:
+          'Seismic telemetry is currently unavailable. Verify directly with DOST-PHIVOLCS.',
+      };
+    }
+    return {
+      tone: 'clear',
+      heading: 'ALL CLEAR',
+      message: `No earthquakes currently reported within ${SEISMIC_RADIUS_KM} km of Camiguin.`,
+    };
+  }
+
+  if (tab === 'fire') {
+    if (!telemetry.thermal || telemetry.thermal.status === 'unavailable') {
+      return {
+        tone: 'unavailable',
+        heading: 'FEED UNAVAILABLE',
+        message:
+          'NASA FIRMS thermal hotspot telemetry is currently unavailable in this environment.',
+      };
+    }
+    return {
+      tone: 'clear',
+      heading: 'ALL CLEAR',
+      message: 'No active thermal hotspots reported in this feed.',
+    };
+  }
+
+  if (tab === 'weather') {
+    if (
+      !telemetry.weather ||
+      telemetry.weather.status === 'unavailable' ||
+      telemetry.weather.data.points.length === 0
+    ) {
+      return {
+        tone: 'unavailable',
+        heading: 'FEED UNAVAILABLE',
+        message: 'Weather grid telemetry is currently unavailable.',
+      };
+    }
+    return {
+      tone: 'info',
+      heading: 'NO DATA REPORTED',
+      message: 'No weather advisory currently reported.',
+    };
+  }
+
+  const quiet = buildQuietIslandStatus(telemetry);
+  if (quiet.isAllClear) {
+    return {
+      tone: 'clear',
+      heading: 'ALL CLEAR',
+      message: quiet.detail,
+    };
+  }
+  return {
+    tone: 'unavailable',
+    heading: 'FEED UNAVAILABLE',
+    message: 'Awaiting live telemetry bulletins.',
+  };
+}
+
 export function deriveFeedConnectivity(
   telemetry: TwinTelemetryState,
   datasetsError: string | null,
-  datasetsLoading: boolean,
+  _datasetsLoading: boolean,
 ): FeedConnectivity {
   if (datasetsError) {
     return { label: 'OFFLINE', tone: 'offline' };
@@ -467,11 +545,15 @@ export function deriveFeedConnectivity(
   if (statuses.every((s) => s === 'unavailable')) {
     return { label: 'OFFLINE', tone: 'offline' };
   }
-  if (statuses.includes('fallback')) {
-    return { label: 'FALLBACK', tone: 'fallback' };
-  }
+  // Never hide stale or partial outages behind FALLBACK or LIVE.
   if (statuses.includes('stale')) {
     return { label: 'STALE', tone: 'stale' };
+  }
+  if (statuses.includes('unavailable')) {
+    return { label: 'DEGRADED', tone: 'degraded' };
+  }
+  if (statuses.includes('fallback')) {
+    return { label: 'FALLBACK', tone: 'fallback' };
   }
   if (statuses.includes('live')) {
     return { label: 'LIVE', tone: 'live' };

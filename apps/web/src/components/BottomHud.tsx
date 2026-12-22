@@ -39,6 +39,7 @@ const TICKER_TONE_CLASS: Record<TickerItem['tone'], string> = {
 
 const CONNECTIVITY_PILL_CLASS: Record<FeedConnectivity['tone'], { text: string; dot: string }> = {
   live: { text: 'text-[#00e676]', dot: 'bg-[#00e676] lantaw-live-dot' },
+  degraded: { text: 'text-[#ff9500]', dot: 'bg-[#ff9500]' },
   fallback: { text: 'text-[#00e5ff]', dot: 'bg-[#00e5ff]' },
   stale: { text: 'text-[#f0d060]', dot: 'bg-[#f0d060]' },
   syncing: { text: 'text-[#f0d060]', dot: 'bg-[#f0d060]' },

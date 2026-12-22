@@ -1297,20 +1297,36 @@ export function MapViewport() {
     syncTelemetryOverlayLayers(map, telemetry, activeLayers);
   }, [mapReady, telemetry, activeLayers]);
 
-  // Animate pulsing concentric seismic rings smoothly when quakes are visible.
+  // Animate pulsing concentric seismic rings smoothly (~16fps) when quakes are live/active and tab is visible.
   useEffect(() => {
     const map = mapRef.current;
-    const hasQuakes = (telemetry.quakes?.data.length ?? 0) > 0;
-    if (!map || !mapReady || !activeLayers.has('quakes') || !hasQuakes || prefersReducedMotion()) {
+    const hasQuakes =
+      telemetry.quakes !== null &&
+      telemetry.quakes.status !== 'unavailable' &&
+      telemetry.quakes.data.length > 0;
+    if (
+      !map ||
+      !mapReady ||
+      !activeLayers.has('quakes') ||
+      !hasQuakes ||
+      prefersReducedMotion()
+    ) {
       return;
     }
 
     let rafId = 0;
+    let lastUpdateMs = 0;
     const startMs = performance.now();
     const periodMs = 2400;
+    const frameIntervalMs = 60;
 
     const tick = (now: number) => {
-      if (map.getLayer(LAYER_IDS.quakesPulse)) {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+      if (now - lastUpdateMs >= frameIntervalMs && map.getLayer(LAYER_IDS.quakesPulse)) {
+        lastUpdateMs = now;
         const phase = ((now - startMs) % periodMs) / periodMs;
         const scale = 1 + phase * 1.15;
         const opacity = 0.55 * (1 - phase);
@@ -1333,9 +1349,31 @@ export function MapViewport() {
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const startLoop = () => {
+      if (!document.hidden && rafId === 0) {
+        lastUpdateMs = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
     return () => {
-      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
     };
   }, [mapReady, telemetry.quakes, activeLayers]);
 
