@@ -228,20 +228,16 @@ export function MapViewport() {
 
     let rafId: number | null = null;
     let pendingPoint: { lat: number; lng: number } | null = null;
+    let lastHoveredPoint: { lat: number; lng: number } | null = null;
 
-    const flushCursor = () => {
-      rafId = null;
-      if (!pendingPoint) return;
-      const { lat, lng } = pendingPoint;
-      pendingPoint = null;
-
+    const updateCursorAt = (point: { lat: number; lng: number }) => {
       const boundaries = boundariesRef.current;
-      const match = boundaries ? findBarangayAtPoint({ lat, lng }, boundaries) : null;
-      const elevationM = queryElevationSafe(lat, lng);
+      const match = boundaries ? findBarangayAtPoint(point, boundaries) : null;
+      const elevationM = queryElevationSafe(point.lat, point.lng);
 
       setCursorInfo({
-        lat,
-        lng,
+        lat: point.lat,
+        lng: point.lng,
         barangay: match?.barangay ?? null,
         municipality: match?.municipality ?? null,
         elevationM,
@@ -249,8 +245,19 @@ export function MapViewport() {
       });
     };
 
+    const flushCursor = () => {
+      rafId = null;
+      if (!pendingPoint) return;
+      const point = pendingPoint;
+      pendingPoint = null;
+      lastHoveredPoint = point;
+      updateCursorAt(point);
+    };
+
     map.on('mousemove', (event) => {
-      pendingPoint = { lat: event.lngLat.lat, lng: event.lngLat.lng };
+      const point = { lat: event.lngLat.lat, lng: event.lngLat.lng };
+      pendingPoint = point;
+      lastHoveredPoint = point;
       if (rafId === null) {
         rafId = window.requestAnimationFrame(flushCursor);
       }
@@ -258,18 +265,7 @@ export function MapViewport() {
 
     map.on('zoomend', () => {
       const center = map.getCenter();
-      const boundaries = boundariesRef.current;
-      const match = boundaries
-        ? findBarangayAtPoint({ lat: center.lat, lng: center.lng }, boundaries)
-        : null;
-      setCursorInfo({
-        lat: pendingPoint?.lat ?? center.lat,
-        lng: pendingPoint?.lng ?? center.lng,
-        barangay: match?.barangay ?? null,
-        municipality: match?.municipality ?? null,
-        elevationM: queryElevationSafe(center.lat, center.lng),
-        zoom: map.getZoom(),
-      });
+      updateCursorAt(lastHoveredPoint ?? { lat: center.lat, lng: center.lng });
     });
 
     map.on('click', (event) => {
