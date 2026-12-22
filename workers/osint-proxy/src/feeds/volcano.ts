@@ -14,6 +14,9 @@ const ALERT_LEVEL_LABELS: Record<number, string> = {
   5: 'Alert Level 5 — Hazardous eruption in progress',
 };
 
+const OTHER_VOLCANO_REGEX =
+  /\b(?:mayon|taal|kanlaon|bulusan|pinatubo|matutum|parker|ragang|iriga|isarog|banahaw|musuan|biliran|cabalian|cagua|makaturing|didicas|mahagnao|balut)\b/i;
+
 function decodeHtmlEntities(input: string): string {
   return input
     .replace(/&nbsp;/gi, ' ')
@@ -44,10 +47,29 @@ function extractUpdatedDate(text: string): string | null {
   return longMatch ? longMatch[1] : null;
 }
 
+function extractAlertLevel(segment: string): number | null {
+  const transitionMatches = [
+    ...segment.matchAll(/(?:\bto|->|→)\s*alert\s*level\s*([0-5])\b/gi),
+  ];
+  if (transitionMatches.length > 0) {
+    return Number.parseInt(
+      transitionMatches[transitionMatches.length - 1][1],
+      10,
+    );
+  }
+
+  const withoutPrevious = segment.replace(
+    /\b(?:previously|was|from)\s+alert\s*level\s*[0-5]\b/gi,
+    ' ',
+  );
+  const matches = [...withoutPrevious.matchAll(/\balert\s*level\s*([0-5])\b/gi)];
+  if (matches.length === 0) return null;
+  return Number.parseInt(matches[matches.length - 1][1], 10);
+}
+
 function buildStatusFromSegment(segment: string): VolcanoStatus | null {
-  const levelMatch = segment.match(/\balert\s*level\s*([0-5])\b/i);
-  if (!levelMatch) return null;
-  const alertLevel = Number.parseInt(levelMatch[1], 10);
+  const alertLevel = extractAlertLevel(segment);
+  if (alertLevel === null) return null;
   const label = ALERT_LEVEL_LABELS[alertLevel] ?? `Alert Level ${alertLevel}`;
   return {
     volcano: 'Mt. Hibok-Hibok',
@@ -69,6 +91,9 @@ export function parseHibokHibokVolcanoHtml(html: string): VolcanoStatus | null {
   while ((rowMatch = rowRegex.exec(html)) !== null) {
     const rowText = stripTags(rowMatch[1]);
     if (!/\bhibok[- ]?hibok\b/i.test(rowText)) continue;
+    // Skip multi-volcano summary/ticker rows or malformed nested markup so
+    // another volcano's alert level cannot bleed onto Mt. Hibok-Hibok.
+    if (OTHER_VOLCANO_REGEX.test(rowText)) continue;
     const parsed = buildStatusFromSegment(rowText);
     if (parsed) return parsed;
   }
@@ -88,9 +113,7 @@ export function parseHibokHibokVolcanoHtml(html: string): VolcanoStatus | null {
     const nameMatch = line.match(/\bhibok[- ]?hibok\b/i);
     if (!nameMatch || nameMatch.index === undefined) continue;
     const afterName = line.slice(nameMatch.index, nameMatch.index + 240);
-    const bounded = afterName.split(
-      /\b(?:mayon|taal|kanlaon|bulusan|pinatubo|matutum|parker|ragang)\b/i,
-    )[0];
+    const bounded = afterName.split(OTHER_VOLCANO_REGEX)[0];
     const parsed = buildStatusFromSegment(bounded);
     if (parsed) return parsed;
   }

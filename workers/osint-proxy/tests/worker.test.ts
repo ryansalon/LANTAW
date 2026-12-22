@@ -11,6 +11,7 @@ import type { KVLike, WorkerEnv } from '../src/env';
 
 class MemoryKV implements KVLike {
   readonly store = new Map<string, string>();
+  putCount = 0;
 
   async get(key: string): Promise<string | null> {
     return this.store.get(key) ?? null;
@@ -21,6 +22,7 @@ class MemoryKV implements KVLike {
     value: string,
     _options?: { expirationTtl?: number },
   ): Promise<void> {
+    this.putCount += 1;
     this.store.set(key, value);
   }
 }
@@ -527,5 +529,117 @@ describe('osint-proxy worker', () => {
     const body = (await res.json()) as TelemetryEnvelope<VolcanoStatus>;
     expect(body.status).toBe('live');
     expect(body.data.alertLevel).toBe(0);
+  });
+
+  it('rejects multi-volcano table rows and uses target level on alert transition wording', async () => {
+    const multiVolcanoRowHtml = `
+      <html>
+        <body>
+          <table>
+            <tr><td>Mayon — Alert Level 2 | Hibok-Hibok — Under monitoring</td></tr>
+          </table>
+        </body>
+      </html>
+    `;
+    const resBleed = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv(),
+      vi.fn<typeof fetch>(async () => new Response(multiVolcanoRowHtml, { status: 200 })),
+    );
+    const bodyBleed = (await resBleed.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(bodyBleed.status).toBe('unavailable');
+    expect(bodyBleed.data.alertLevel).toBeNull();
+    expect(bodyBleed.data.label).toContain('Status unavailable');
+
+    const transitionHtml = `
+      <html>
+        <body>
+          <table>
+            <tr>
+              <td>Mt. Hibok-Hibok</td>
+              <td>Alert status raised from Alert Level 0 to Alert Level 1 — 2026-12-22</td>
+            </tr>
+          </table>
+        </body>
+      </html>
+    `;
+    const resTransition = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv(),
+      vi.fn<typeof fetch>(async () => new Response(transitionHtml, { status: 200 })),
+    );
+    const bodyTransition = (await resTransition.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(bodyTransition.status).toBe('live');
+    expect(bodyTransition.data.alertLevel).toBe(1);
+    expect(bodyTransition.data.label).toContain('Alert Level 1');
+  });
+
+  it('skips redundant KV writes for keyless thermal and repeated volcano outages', async () => {
+    const thermalKv = new MemoryKV();
+    const thermalEnv = makeEnv({ TELEMETRY_CACHE: thermalKv, NASA_FIRMS_KEY: undefined });
+    const unusedFetcher = vi.fn<typeof fetch>();
+
+    for (let i = 0; i < 3; i += 1) {
+      const res = await handleRequest(
+        new Request('https://proxy.lantaw.local/api/v1/thermal'),
+        thermalEnv,
+        unusedFetcher,
+      );
+      const body = (await res.json()) as TelemetryEnvelope<ThermalHotspot[]>;
+      expect(body.status).toBe('unavailable');
+      expect(body.warning).toContain('NASA_FIRMS_KEY');
+    }
+    expect(thermalKv.putCount).toBe(0);
+    expect(unusedFetcher).not.toHaveBeenCalled();
+
+    // If a prior usable thermal entry existed, keyless mode clears it once then stops writing
+    const staleThermalKv = new MemoryKV();
+    staleThermalKv.store.set(
+      'feed:thermal',
+      JSON.stringify({
+        envelope: {
+          feed: 'thermal',
+          status: 'live',
+          fetchedAt: new Date().toISOString(),
+          source: 'NASA FIRMS (VIIRS)',
+          sourceUrl: 'https://firms.modaps.eosdis.nasa.gov/',
+          warning: null,
+          data: [],
+        },
+        storedAtMs: Date.now(),
+        ttlSeconds: 1800,
+      }),
+    );
+    const staleThermalEnv = makeEnv({
+      TELEMETRY_CACHE: staleThermalKv,
+      NASA_FIRMS_KEY: undefined,
+    });
+    for (let i = 0; i < 3; i += 1) {
+      const res = await handleRequest(
+        new Request('https://proxy.lantaw.local/api/v1/thermal'),
+        staleThermalEnv,
+        unusedFetcher,
+      );
+      const body = (await res.json()) as TelemetryEnvelope<ThermalHotspot[]>;
+      expect(body.status).toBe('unavailable');
+    }
+    expect(staleThermalKv.putCount).toBe(1);
+
+    // Repeated volcano outages with empty cache write unavailable at most once
+    const volcanoKv = new MemoryKV();
+    const volcanoEnv = makeEnv({ TELEMETRY_CACHE: volcanoKv });
+    const downFetcher = vi.fn<typeof fetch>(async () => new Response('Down', { status: 503 }));
+    for (let i = 0; i < 3; i += 1) {
+      const res = await handleRequest(
+        new Request('https://proxy.lantaw.local/api/v1/volcano'),
+        volcanoEnv,
+        downFetcher,
+      );
+      const body = (await res.json()) as TelemetryEnvelope<VolcanoStatus>;
+      expect(body.status).toBe('unavailable');
+      expect(body.data.alertLevel).toBeNull();
+    }
+    expect(volcanoKv.putCount).toBe(1);
+    expect(downFetcher).toHaveBeenCalledTimes(3);
   });
 });

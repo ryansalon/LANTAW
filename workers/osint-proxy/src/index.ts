@@ -90,15 +90,18 @@ async function getOrRefreshFeed(
   fetcher: typeof fetch,
   nowMs: number = Date.now(),
 ): Promise<{ envelope: TelemetryEnvelope<unknown>; maxAge: number }> {
-  // Always bypass cache when NASA_FIRMS_KEY is unset so thermal never calls upstream
-  // and immediately activates once a key is provided.
+  const cached = await readCache<unknown>(env, feed, nowMs);
+
+  // Always bypass upstream when NASA_FIRMS_KEY is unset and avoid KV writes
+  // unless clearing a prior usable entry.
   if (feed === 'thermal' && !env.NASA_FIRMS_KEY?.trim()) {
     const unavailable = await fetchThermal(env, fetcher, nowMs);
-    await writeCache(env, feed, unavailable, 0, nowMs);
+    if (cached && cached.envelope.status !== 'unavailable') {
+      await writeCache(env, feed, unavailable, 0, nowMs);
+    }
     return { envelope: unavailable, maxAge: 0 };
   }
 
-  const cached = await readCache<unknown>(env, feed, nowMs);
   if (cached && isFresh(cached, nowMs)) {
     return {
       envelope: cached.envelope,
@@ -120,9 +123,11 @@ async function getOrRefreshFeed(
       };
     }
 
-    // Store unavailable with ttlSeconds=0 so /api/v1/health reflects it while the next
-    // request retries upstream promptly.
-    await writeCache(env, feed, fresh, 0, nowMs);
+    // Write unavailable only once when no entry is cached so /api/v1/health
+    // records it without burning KV writes on repeated outage hits.
+    if (!cached) {
+      await writeCache(env, feed, fresh, 0, nowMs);
+    }
     return { envelope: fresh, maxAge: 0 };
   }
 
