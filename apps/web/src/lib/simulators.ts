@@ -24,6 +24,60 @@ export const SURGE_ACCURACY_DISCLAIMER =
 
 export type HistoricalEraSelection = 'present' | '1951' | '1871';
 
+export interface SurgeAdvisoryBand {
+  code: 'SSA 1' | 'SSA 2' | 'SSA 3' | 'SSA 4';
+  maxMeters: number;
+  range: string;
+  label: string;
+  summaryLabel: string;
+  detail: string;
+  color: string;
+  tone: 'advisory' | 'alert';
+}
+
+export const SURGE_ADVISORY_BANDS: readonly SurgeAdvisoryBand[] = [
+  {
+    code: 'SSA 1',
+    maxMeters: 2,
+    range: 'Up to 2 m',
+    label: 'Low',
+    summaryLabel: 'LOW RANGE · REF. ADV 1',
+    detail: 'Low-lying shorelines and coastal roads may experience wave run-up and minor inundation.',
+    color: '#f0d060',
+    tone: 'advisory',
+  },
+  {
+    code: 'SSA 2',
+    maxMeters: 3,
+    range: '2 – 3 m',
+    label: 'Moderate',
+    summaryLabel: 'MODERATE RANGE · REF. ADV 2',
+    detail: 'Significant flooding possible along north, east, and west coastal barangays and port aprons.',
+    color: '#ff9500',
+    tone: 'advisory',
+  },
+  {
+    code: 'SSA 3',
+    maxMeters: 4,
+    range: '3 – 4 m',
+    label: 'High',
+    summaryLabel: 'HIGH RANGE · REF. ADV 3',
+    detail: 'Severe coastal water intrusion expected along exposed stretches of the circumferential road.',
+    color: '#ff6d00',
+    tone: 'alert',
+  },
+  {
+    code: 'SSA 4',
+    maxMeters: SURGE_MAX_METERS,
+    range: 'Over 4 m',
+    label: 'Very High',
+    summaryLabel: 'EXTREME RANGE · REF. ADV 4',
+    detail: 'Catastrophic surge illustration across low-lying coastal settlements. Evacuate inland to high ground.',
+    color: '#e040fb',
+    tone: 'alert',
+  },
+] as const;
+
 export interface SurgeAdvisorySummary {
   label: string;
   detail: string;
@@ -47,31 +101,13 @@ export function describeSurgeAdvisoryLevel(meters: number): SurgeAdvisorySummary
       tone: 'nominal',
     };
   }
-  if (level <= 1.5) {
-    return {
-      label: 'LOW RANGE · REF. ADV 1',
-      detail: 'Low-lying shorelines and coastal roads may experience wave run-up and minor inundation.',
-      tone: 'advisory',
-    };
-  }
-  if (level <= 3) {
-    return {
-      label: 'MODERATE RANGE · REF. ADV 2',
-      detail: 'Significant flooding possible along north, east, and west coastal barangays and port aprons.',
-      tone: 'advisory',
-    };
-  }
-  if (level <= 4.5) {
-    return {
-      label: 'HIGH RANGE · REF. ADV 3',
-      detail: 'Severe coastal water intrusion expected along exposed stretches of the circumferential road.',
-      tone: 'alert',
-    };
-  }
+  const band =
+    SURGE_ADVISORY_BANDS.find((entry) => level <= entry.maxMeters) ??
+    SURGE_ADVISORY_BANDS[SURGE_ADVISORY_BANDS.length - 1];
   return {
-    label: 'EXTREME RANGE · REF. ADV 4',
-    detail: 'Catastrophic surge illustration across low-lying coastal settlements. Evacuate inland to high ground.',
-    tone: 'alert',
+    label: band.summaryLabel,
+    detail: band.detail,
+    tone: band.tone,
   };
 }
 

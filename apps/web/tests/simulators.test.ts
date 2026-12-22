@@ -9,9 +9,11 @@ import { describe, expect, it } from 'vitest';
 import {
   buildSurgeWaterGeoJson,
   clampSurgeMeters,
+  describeSurgeAdvisoryLevel,
   formatRouteDistance,
   getHistoricalEraZones,
   SURGE_ACCURACY_DISCLAIMER,
+  SURGE_ADVISORY_BANDS,
   SURGE_MAX_METERS,
   SURGE_MIN_METERS,
   SURGE_STEP_METERS,
@@ -51,6 +53,52 @@ describe('simulators helpers', () => {
       expect(clampSurgeMeters(-0)).toBe(0);
       expect(Object.is(clampSurgeMeters(-0.1), 0)).toBe(true);
       expect(clampSurgeMeters(3.5)).toBe(3.5);
+    });
+
+    it('aligns describeSurgeAdvisoryLevel with canonical UP NOAH SSA 1–4 boundary table', () => {
+      expect(SURGE_ADVISORY_BANDS.map((b) => ({ code: b.code, max: b.maxMeters }))).toEqual([
+        { code: 'SSA 1', max: 2 },
+        { code: 'SSA 2', max: 3 },
+        { code: 'SSA 3', max: 4 },
+        { code: 'SSA 4', max: 6 },
+      ]);
+
+      expect(describeSurgeAdvisoryLevel(0)).toMatchObject({
+        label: 'BASELINE · NO SURGE',
+        tone: 'nominal',
+      });
+      expect(describeSurgeAdvisoryLevel(1.5)).toMatchObject({
+        label: 'LOW RANGE · REF. ADV 1',
+        tone: 'advisory',
+      });
+      expect(describeSurgeAdvisoryLevel(2)).toMatchObject({
+        label: 'LOW RANGE · REF. ADV 1',
+        tone: 'advisory',
+      });
+      expect(describeSurgeAdvisoryLevel(2.5)).toMatchObject({
+        label: 'MODERATE RANGE · REF. ADV 2',
+        tone: 'advisory',
+      });
+      expect(describeSurgeAdvisoryLevel(3)).toMatchObject({
+        label: 'MODERATE RANGE · REF. ADV 2',
+        tone: 'advisory',
+      });
+      expect(describeSurgeAdvisoryLevel(3.5)).toMatchObject({
+        label: 'HIGH RANGE · REF. ADV 3',
+        tone: 'alert',
+      });
+      expect(describeSurgeAdvisoryLevel(4)).toMatchObject({
+        label: 'HIGH RANGE · REF. ADV 3',
+        tone: 'alert',
+      });
+      expect(describeSurgeAdvisoryLevel(4.5)).toMatchObject({
+        label: 'EXTREME RANGE · REF. ADV 4',
+        tone: 'alert',
+      });
+      expect(describeSurgeAdvisoryLevel(6)).toMatchObject({
+        label: 'EXTREME RANGE · REF. ADV 4',
+        tone: 'alert',
+      });
     });
   });
 

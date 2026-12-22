@@ -4,19 +4,13 @@ import {
   clampSurgeMeters,
   describeSurgeAdvisoryLevel,
   SURGE_ACCURACY_DISCLAIMER,
+  SURGE_ADVISORY_BANDS,
   SURGE_MAX_METERS,
   SURGE_MIN_METERS,
   SURGE_PRESET_METERS,
   SURGE_STEP_METERS,
 } from '../../lib/simulators';
 import { useTwinStore } from '../../state/useTwinStore';
-
-const ADVISORY_REF = [
-  { code: 'SSA 1', range: 'Up to 2 m', label: 'Low', color: '#f0d060' },
-  { code: 'SSA 2', range: '2 – 3 m', label: 'Moderate', color: '#ff9500' },
-  { code: 'SSA 3', range: '3 – 4 m', label: 'High', color: '#ff6d00' },
-  { code: 'SSA 4', range: 'Over 4 m', label: 'Very High', color: '#e040fb' },
-] as const;
 
 export function SurgeDrawer() {
   const { surgeMeters, setSurgeMeters, activeLayers, toggleLayer } = useTwinStore();
@@ -149,7 +143,7 @@ export function SurgeDrawer() {
           UP NOAH ADVISORY REFERENCE
         </div>
         <div className="grid grid-cols-2 gap-1.5">
-          {ADVISORY_REF.map((item) => (
+          {SURGE_ADVISORY_BANDS.map((item) => (
             <div
               key={item.code}
               className="flex items-center gap-2 rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.55)] px-2 py-1"
