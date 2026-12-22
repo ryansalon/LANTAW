@@ -1,0 +1,365 @@
+import {
+  CAMIGUIN_CENTER,
+  type QuakeItem,
+  type TelemetryEnvelope,
+  type ThermalHotspot,
+  type VolcanoStatus,
+  type WeatherGridData,
+} from '@lantaw/core';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react';
+import {
+  loadCamiguinDatasets,
+  type LoadedCamiguinDatasets,
+} from '../lib/dataLoader';
+import {
+  DEFAULT_ACTIVE_LAYERS,
+  parseUrlState,
+  serializeUrlState,
+  type BasemapMode,
+  type DrawerId,
+  type LayerId,
+  type ViewMode,
+} from '../lib/urlState';
+
+export interface SelectedPin {
+  lat: number;
+  lng: number;
+  elevationM: number | null;
+}
+
+export interface CursorInfo {
+  lat: number;
+  lng: number;
+  barangay: string | null;
+  municipality: string | null;
+  elevationM: number | null;
+  zoom: number;
+}
+
+export interface FlyToOptions {
+  lat: number;
+  lng: number;
+  zoom?: number;
+  pitch?: number;
+  bearing?: number;
+  duration?: number;
+}
+
+export interface MapController {
+  flyTo: (opts: FlyToOptions) => void;
+  resetIslandView: () => void;
+  zoomIn: () => void;
+  zoomOut: () => void;
+  panBy: (dx: number, dy: number) => void;
+  queryElevation: (lat: number, lng: number) => number | null;
+}
+
+export interface TelemetryState {
+  quakes: TelemetryEnvelope<QuakeItem[]> | null;
+  weather: TelemetryEnvelope<WeatherGridData> | null;
+  thermal: TelemetryEnvelope<ThermalHotspot[]> | null;
+  volcano: TelemetryEnvelope<VolcanoStatus> | null;
+}
+
+export type TelemetryUpdater =
+  | Partial<TelemetryState>
+  | ((prev: TelemetryState) => TelemetryState);
+
+export interface TwinStoreValue {
+  datasets: LoadedCamiguinDatasets | null;
+  datasetsLoading: boolean;
+  datasetsError: string | null;
+  activeLayers: Set<LayerId>;
+  toggleLayer: (id: LayerId) => void;
+  setLayerGroup: (ids: readonly LayerId[], enabled: boolean) => void;
+  hazardOpacity: number;
+  setHazardOpacity: (opacity: number) => void;
+  basemap: BasemapMode;
+  setBasemap: (mode: BasemapMode) => void;
+  viewMode: ViewMode;
+  setViewMode: (mode: ViewMode) => void;
+  terrainExaggeration: number;
+  setTerrainExaggeration: (value: number) => void;
+  activeDrawer: DrawerId | null;
+  setActiveDrawer: (drawer: DrawerId | null) => void;
+  toggleDrawer: (drawer: DrawerId) => void;
+  selectedPin: SelectedPin | null;
+  setSelectedPin: (pin: SelectedPin | null) => void;
+  selectedBoundaryId: string | null;
+  setSelectedBoundaryId: (id: string | null) => void;
+  blockedEdgeIds: string[];
+  toggleBlockedEdge: (edgeId: string) => void;
+  clearBlockedEdges: () => void;
+  preferHazardFree: boolean;
+  setPreferHazardFree: (value: boolean) => void;
+  surgeMeters: number;
+  setSurgeMeters: (meters: number) => void;
+  historicalEra: 'present' | '1951' | '1871';
+  setHistoricalEra: (era: 'present' | '1951' | '1871') => void;
+  cursorInfo: CursorInfo;
+  setCursorInfo: (info: CursorInfo) => void;
+  mapControllerRef: MutableRefObject<MapController | null>;
+  registerMapController: (controller: MapController | null) => void;
+  telemetry: TelemetryState;
+  setTelemetry: (update: TelemetryUpdater) => void;
+  shortcutsOpen: boolean;
+  setShortcutsOpen: (open: boolean) => void;
+}
+
+const TwinStoreContext = createContext<TwinStoreValue | null>(null);
+
+function readInitialUrlState() {
+  if (typeof window === 'undefined') {
+    return parseUrlState('');
+  }
+  return parseUrlState(window.location.search);
+}
+
+const INITIAL_TELEMETRY: TelemetryState = {
+  quakes: null,
+  weather: null,
+  thermal: null,
+  volcano: null,
+};
+
+const INITIAL_CURSOR: CursorInfo = {
+  lat: CAMIGUIN_CENTER.lat,
+  lng: CAMIGUIN_CENTER.lng,
+  barangay: null,
+  municipality: null,
+  elevationM: null,
+  zoom: 11.4,
+};
+
+export function TwinProvider({ children }: { children: ReactNode }) {
+  const initialUrl = useMemo(() => readInitialUrlState(), []);
+
+  const [datasets, setDatasets] = useState<LoadedCamiguinDatasets | null>(null);
+  const [datasetsLoading, setDatasetsLoading] = useState<boolean>(true);
+  const [datasetsError, setDatasetsError] = useState<string | null>(null);
+
+  const [activeLayers, setActiveLayers] = useState<Set<LayerId>>(
+    () => new Set<LayerId>(initialUrl.layers ?? DEFAULT_ACTIVE_LAYERS),
+  );
+  const [hazardOpacity, setHazardOpacityState] = useState<number>(0.62);
+  const [basemap, setBasemap] = useState<BasemapMode>(initialUrl.basemap);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialUrl.viewMode);
+  const [terrainExaggeration, setTerrainExaggerationState] = useState<number>(1.3);
+
+  const [activeDrawer, setActiveDrawer] = useState<DrawerId | null>(
+    initialUrl.pin ? 'pin' : null,
+  );
+  const [selectedPin, setSelectedPin] = useState<SelectedPin | null>(
+    initialUrl.pin
+      ? { lat: initialUrl.pin.lat, lng: initialUrl.pin.lng, elevationM: null }
+      : null,
+  );
+  const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(null);
+
+  const [blockedEdgeIds, setBlockedEdgeIds] = useState<string[]>([]);
+  const [preferHazardFree, setPreferHazardFree] = useState<boolean>(false);
+  const [surgeMeters, setSurgeMetersState] = useState<number>(0);
+  const [historicalEra, setHistoricalEra] = useState<'present' | '1951' | '1871'>('present');
+
+  const [cursorInfo, setCursorInfo] = useState<CursorInfo>(INITIAL_CURSOR);
+  const [telemetry, setTelemetryState] = useState<TelemetryState>(INITIAL_TELEMETRY);
+  const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+
+  const mapControllerRef = useRef<MapController | null>(null);
+
+  const registerMapController = useCallback((controller: MapController | null) => {
+    mapControllerRef.current = controller;
+  }, []);
+
+  // Load bundled Camiguin datasets on mount.
+  useEffect(() => {
+    let cancelled = false;
+    setDatasetsLoading(true);
+    setDatasetsError(null);
+
+    loadCamiguinDatasets('/data')
+      .then((loaded) => {
+        if (cancelled) return;
+        setDatasets(loaded);
+        setDatasetsLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        const message =
+          error instanceof Error ? error.message : 'Unable to load Camiguin datasets';
+        setDatasetsError(message);
+        setDatasetsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Keep URL query string synchronized without polluting browser history.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const query = serializeUrlState({
+      pin: selectedPin ? { lat: selectedPin.lat, lng: selectedPin.lng } : null,
+      layers: [...activeLayers],
+      basemap,
+      viewMode,
+    });
+    const nextUrl = `${window.location.pathname}${query}${window.location.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+  }, [selectedPin, activeLayers, basemap, viewMode]);
+
+  const toggleLayer = useCallback((id: LayerId) => {
+    setActiveLayers((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const setLayerGroup = useCallback((ids: readonly LayerId[], enabled: boolean) => {
+    setActiveLayers((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) {
+        if (enabled) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const setHazardOpacity = useCallback((opacity: number) => {
+    const clamped = Math.min(1, Math.max(0, opacity));
+    setHazardOpacityState(clamped);
+  }, []);
+
+  const setTerrainExaggeration = useCallback((value: number) => {
+    const clamped = Math.min(2.5, Math.max(1.0, Math.round(value * 10) / 10));
+    setTerrainExaggerationState(clamped);
+  }, []);
+
+  const setSurgeMeters = useCallback((meters: number) => {
+    const clamped = Math.min(6, Math.max(0, meters));
+    setSurgeMetersState(clamped);
+  }, []);
+
+  const toggleDrawer = useCallback((drawer: DrawerId) => {
+    setActiveDrawer((prev) => (prev === drawer ? null : drawer));
+  }, []);
+
+  const toggleBlockedEdge = useCallback((edgeId: string) => {
+    setBlockedEdgeIds((prev) =>
+      prev.includes(edgeId) ? prev.filter((id) => id !== edgeId) : [...prev, edgeId],
+    );
+  }, []);
+
+  const clearBlockedEdges = useCallback(() => {
+    setBlockedEdgeIds([]);
+  }, []);
+
+  const setTelemetry = useCallback((update: TelemetryUpdater) => {
+    setTelemetryState((prev) =>
+      typeof update === 'function' ? update(prev) : { ...prev, ...update },
+    );
+  }, []);
+
+  const value = useMemo<TwinStoreValue>(
+    () => ({
+      datasets,
+      datasetsLoading,
+      datasetsError,
+      activeLayers,
+      toggleLayer,
+      setLayerGroup,
+      hazardOpacity,
+      setHazardOpacity,
+      basemap,
+      setBasemap,
+      viewMode,
+      setViewMode,
+      terrainExaggeration,
+      setTerrainExaggeration,
+      activeDrawer,
+      setActiveDrawer,
+      toggleDrawer,
+      selectedPin,
+      setSelectedPin,
+      selectedBoundaryId,
+      setSelectedBoundaryId,
+      blockedEdgeIds,
+      toggleBlockedEdge,
+      clearBlockedEdges,
+      preferHazardFree,
+      setPreferHazardFree,
+      surgeMeters,
+      setSurgeMeters,
+      historicalEra,
+      setHistoricalEra,
+      cursorInfo,
+      setCursorInfo,
+      mapControllerRef,
+      registerMapController,
+      telemetry,
+      setTelemetry,
+      shortcutsOpen,
+      setShortcutsOpen,
+    }),
+    [
+      datasets,
+      datasetsLoading,
+      datasetsError,
+      activeLayers,
+      toggleLayer,
+      setLayerGroup,
+      hazardOpacity,
+      setHazardOpacity,
+      basemap,
+      viewMode,
+      terrainExaggeration,
+      setTerrainExaggeration,
+      activeDrawer,
+      toggleDrawer,
+      selectedPin,
+      selectedBoundaryId,
+      blockedEdgeIds,
+      toggleBlockedEdge,
+      clearBlockedEdges,
+      preferHazardFree,
+      surgeMeters,
+      setSurgeMeters,
+      historicalEra,
+      cursorInfo,
+      registerMapController,
+      telemetry,
+      setTelemetry,
+      shortcutsOpen,
+    ],
+  );
+
+  return <TwinStoreContext.Provider value={value}>{children}</TwinStoreContext.Provider>;
+}
+
+export function useTwinStore(): TwinStoreValue {
+  const ctx = useContext(TwinStoreContext);
+  if (!ctx) {
+    throw new Error('useTwinStore must be used within a TwinProvider');
+  }
+  return ctx;
+}

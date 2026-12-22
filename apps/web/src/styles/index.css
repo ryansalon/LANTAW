@@ -1,0 +1,247 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme {
+  --color-void: #04040a;
+  --color-gold: #d4af37;
+  --color-gold-light: #f0d060;
+  --color-cyan: #00e5ff;
+  --color-emerald: #00e676;
+  --color-amber: #ff9500;
+  --color-danger: #ff3d3d;
+  --color-ivory: #f5f0e0;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root {
+  --bg-void: #04040a;
+  --glass: rgba(8, 10, 20, 0.88);
+  --glass-elevated: rgba(10, 13, 25, 0.94);
+  --glass-soft: rgba(8, 10, 20, 0.72);
+  --gold: #d4af37;
+  --gold-light: #f0d060;
+  --border-gold: rgba(212, 175, 55, 0.22);
+  --border-gold-strong: rgba(212, 175, 55, 0.58);
+  --border-subtle: rgba(245, 240, 224, 0.08);
+  --cyan: #00e5ff;
+  --emerald: #00e676;
+  --amber: #ff9500;
+  --red: #ff3d3d;
+  --text-primary: #f5f0e0;
+  --text-secondary: #e8e6e0;
+  --text-muted: #9b978e;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-mono-hud {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.lantaw-glass {
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-gold);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(240, 208, 96, 0.07);
+}
+
+.lantaw-glass-elevated {
+  background: var(--glass-elevated);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(212, 175, 55, 0.34);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.68),
+    inset 0 1px 0 rgba(240, 208, 96, 0.1);
+}
+
+.lantaw-gold-glow {
+  box-shadow:
+    0 0 0 1px rgba(212, 175, 55, 0.55),
+    0 0 16px rgba(212, 175, 55, 0.18);
+}
+
+/* Custom thin scrollbars inside floating drawers & flyouts */
+.lantaw-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.lantaw-scroll::-webkit-scrollbar-track {
+  background: rgba(4, 4, 10, 0.45);
+}
+
+.lantaw-scroll::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.28);
+  border-radius: 999px;
+}
+
+.lantaw-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 55, 0.52);
+}
+
+/* Tactical range slider */
+.lantaw-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(245, 240, 224, 0.16);
+  outline: none;
+  cursor: pointer;
+}
+
+.lantaw-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--gold);
+  border: 1.5px solid var(--gold-light);
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.45);
+  transition: transform 140ms ease;
+}
+
+.lantaw-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.lantaw-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--gold);
+  border: 1.5px solid var(--gold-light);
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.45);
+}
+
+/* MapLibre overrides to blend smoothly into the obsidian HUD */
+.maplibregl-map {
+  background-color: var(--bg-void);
+  font-family: var(--font-sans);
+}
+
+.maplibregl-ctrl-bottom-left {
+  bottom: 102px !important;
+  left: 14px !important;
+  z-index: 15;
+}
+
+.maplibregl-ctrl-bottom-right {
+  bottom: 62px !important;
+  right: 132px !important;
+  z-index: 15;
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(8, 10, 20, 0.78) !important;
+  backdrop-filter: blur(8px);
+  color: #9b978e !important;
+  border: 1px solid rgba(212, 175, 55, 0.16) !important;
+  border-radius: 4px !important;
+  font-family: var(--font-mono);
+  font-size: 9px !important;
+  padding: 1px 6px !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #d4af37 !important;
+}
+
+.maplibregl-ctrl-attrib-button {
+  background-color: transparent !important;
+  filter: invert(0.85) sepia(0.25) saturate(1.2);
+}
+
+.maplibregl-ctrl-scale {
+  background: rgba(8, 10, 20, 0.78) !important;
+  backdrop-filter: blur(8px);
+  border-color: rgba(212, 175, 55, 0.45) !important;
+  color: #e8e6e0 !important;
+  font-family: var(--font-mono);
+  font-size: 9px !important;
+  letter-spacing: 0.06em;
+  padding: 1px 6px !important;
+}
+
+.maplibregl-canvas:focus {
+  outline: none;
+}
+
+/* Marquee ticker animation */
+@keyframes lantaw-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.lantaw-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  will-change: transform;
+  animation: lantaw-marquee 42s linear infinite;
+}
+
+.lantaw-marquee-viewport:hover .lantaw-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes lantaw-pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(0, 230, 118, 0.55);
+  }
+  50% {
+    opacity: 0.78;
+    box-shadow: 0 0 0 5px rgba(0, 230, 118, 0);
+  }
+}
+
+.lantaw-live-dot {
+  animation: lantaw-pulse-dot 2.2s ease-in-out infinite;
+}
+
+/* Subtle tactical vignette framing the full-bleed 3D canvas */
+.lantaw-vignette {
+  background:
+    radial-gradient(ellipse at center, transparent 60%, rgba(4, 4, 10, 0.48) 100%),
+    linear-gradient(to bottom, rgba(4, 4, 10, 0.62) 0%, transparent 14%, transparent 86%, rgba(4, 4, 10, 0.68) 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lantaw-marquee-track,
+  .lantaw-live-dot {
+    animation: none;
+  }
+}
