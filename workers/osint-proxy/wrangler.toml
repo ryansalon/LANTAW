@@ -1,0 +1,15 @@
+name = "lantaw-osint-proxy"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+
+[triggers]
+crons = ["*/3 * * * *"]
+
+[vars]
+CORS_ORIGIN = "*"
+
+# Replace `id` (and optional `preview_id`) with your real Cloudflare KV namespace ID before deploying:
+#   npx wrangler kv namespace create TELEMETRY_CACHE
+[[kv_namespaces]]
+binding = "TELEMETRY_CACHE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"

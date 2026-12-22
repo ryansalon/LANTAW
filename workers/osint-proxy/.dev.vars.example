@@ -1,0 +1,6 @@
+# Optional NASA FIRMS MAP_KEY for live VIIRS thermal hotspot detection.
+# Leave unset for keyless local development (/api/v1/thermal will return status="unavailable").
+NASA_FIRMS_KEY=
+
+# Optional CORS Allow-Origin override (defaults to "*" if unset).
+CORS_ORIGIN=*
