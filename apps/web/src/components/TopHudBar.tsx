@@ -4,6 +4,7 @@ import {
   formatVolcanoBadge,
   type FeedConnectivity,
 } from '../lib/telemetryFormat';
+import { getUiCopy } from '../lib/uiCopy';
 import { useTwinStore } from '../state/useTwinStore';
 
 const PHT_FORMATTER = new Intl.DateTimeFormat('en-PH', {
@@ -83,7 +84,10 @@ export function TopHudBar() {
     datasetsError,
     telemetry,
     setActiveDrawer,
+    lang,
+    setLang,
   } = useTwinStore();
+  const copy = getUiCopy(lang);
   const [phtTime, setPhtTime] = useState<string>(() => formatPhtClock(new Date()));
 
   useEffect(() => {
@@ -122,7 +126,7 @@ export function TopHudBar() {
     datasetsLoading,
   );
   const statusStyle = CONNECTIVITY_STYLE[connectivity.tone];
-  const statusText = `STATUS: ${connectivity.label}`;
+  const statusText = `${copy.hud.statusPrefix} ${connectivity.label}`;
 
   return (
     <header className="pointer-events-none fixed left-3.5 right-3.5 top-3 z-30 flex items-start justify-between gap-3">
@@ -167,7 +171,34 @@ export function TopHudBar() {
             {statusText}
           </span>
           <span className="h-3 w-px bg-[rgba(212,175,55,0.24)]" aria-hidden="true" />
-          <span className="font-medium text-[#00e5ff]">{activeLayers.size} LAYERS</span>
+          <span className="font-medium text-[#00e5ff]">
+            {activeLayers.size} {copy.hud.layersLabel}
+          </span>
+        </div>
+
+        <div
+          role="group"
+          aria-label={copy.hud.langToggleLabel}
+          className="lantaw-glass font-mono-hud flex items-center gap-0.5 rounded-lg p-0.5 text-[10px] font-semibold tracking-[0.12em]"
+        >
+          {(['en', 'ceb'] as const).map((code) => {
+            const active = lang === code;
+            return (
+              <button
+                key={code}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setLang(code)}
+                className={`cursor-pointer rounded-md border px-2 py-1 leading-none transition-colors ${
+                  active
+                    ? 'border-[#d4af37] bg-[rgba(212,175,55,0.22)] text-[#f0d060] shadow-[0_0_8px_rgba(212,175,55,0.18)]'
+                    : 'border-transparent text-[#9b978e] hover:bg-[rgba(245,240,224,0.06)] hover:text-[#f5f0e0]'
+                }`}
+              >
+                {code.toUpperCase()}
+              </button>
+            );
+          })}
         </div>
 
         <button

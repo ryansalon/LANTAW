@@ -1,0 +1,536 @@
+import type { SupportedLanguage } from '@lantaw/core';
+
+export interface UiCopy {
+  hud: {
+    langToggleLabel: string;
+    layersLabel: string;
+    statusPrefix: string;
+  };
+  categories: {
+    volcanic: string;
+    landslide: string;
+    flood: string;
+    storm_surge: string;
+    volcanicShort: string;
+    landslideShort: string;
+    floodShort: string;
+    stormSurgeShort: string;
+  };
+  risk: {
+    unavailableBadge: string;
+    unavailableNotice: string;
+    clearBadge: string;
+    mappedBadge: string;
+    osmDisclaimer: string;
+    officialSourceCredits: string;
+    datasetLoadError: string;
+    loadingDatasets: string;
+    outOfBoundsBadge: string;
+    offshoreBadge: string;
+    pointInspectBadge: string;
+    outOfBoundsTitle: string;
+    offshoreTitle: string;
+    camiguinFallbackTitle: string;
+    elevLabel: string;
+    slopeLabel: string;
+    hibokLabel: string;
+    findSafeRoute: string;
+    copyShareLink: string;
+    copiedLink: string;
+    copiedShareLink: string;
+    outOfBoundsHeading: string;
+    outOfBoundsBody: string;
+    searchCamiguin: string;
+    offshoreHeading: string;
+    offshoreBody: string;
+    mappedHazardLayers: string;
+    nearestFacilitiesHeading: string;
+    nearestHospitalLabel: string;
+    nearestRefugeLabel: string;
+    municipalityOverviewBadge: string;
+    barangayOverviewBadge: string;
+    municipalityPrefix: string;
+    areaOverviewCallout: string;
+    fullBoundaryHeading: string;
+    emptyTitle: string;
+    emptyBody: string;
+    openSearchShortcut: string;
+  };
+  route: {
+    preferHazardFreeTitle: string;
+    preferHazardFreeSubtitle: string;
+    simulateLabel: string;
+    simulateHint: string;
+    roadNetworkError: string;
+    noOriginTitle: string;
+    noOriginBody: string;
+    openSearch: string;
+    loadingRoads: string;
+    recommendedRefugePrefix: string;
+    osmDisclaimer: string;
+    roadDistLabel: string;
+    driveLabel: string;
+    walkLabel: string;
+    hazardFreeFallbackWarning: string;
+    hazardsCrossedHeading: string;
+    noHazardsCrossed: string;
+    destinationHazardHeading: string;
+    unreachableTitle: string;
+    unreachableFallback: string;
+    severedSegmentsHeading: string;
+    routeErrorFallback: string;
+    blockedSegmentsPrefix: string;
+    clearAllBlocks: string;
+    noBlockedSegments: string;
+    removeBlockAriaPrefix: string;
+    focusDestinationAria: string;
+  };
+  surge: {
+    accuracyDisclaimer: string;
+    waterLevelHeading: string;
+    sliderAriaLabel: string;
+    presetsAriaLabel: string;
+    baselineLabel: string;
+    baselineDetail: string;
+    upNoahToggleTitle: string;
+    upNoahToggleOn: string;
+    upNoahToggleOff: string;
+    onLabel: string;
+    offLabel: string;
+    advisoryReferenceHeading: string;
+    ssa1Label: string;
+    ssa1Summary: string;
+    ssa1Range: string;
+    ssa1Detail: string;
+    ssa2Label: string;
+    ssa2Summary: string;
+    ssa2Range: string;
+    ssa2Detail: string;
+    ssa3Label: string;
+    ssa3Summary: string;
+    ssa3Range: string;
+    ssa3Detail: string;
+    ssa4Label: string;
+    ssa4Summary: string;
+    ssa4Range: string;
+    ssa4Detail: string;
+  };
+  history: {
+    selectorAriaLabel: string;
+    eraPresent: string;
+    era1951: string;
+    era1871: string;
+    illustrativeDisclaimer: string;
+    presentBaselineTitle: string;
+    presentBaselineBody: string;
+    activeOverlayPrefix: string;
+    emptyEraPrefix: string;
+    eraBadgePrefix: string;
+    illustrativeBadge: string;
+    impactNotesHeading: string;
+    overlay1951Label: string;
+    overlay1871Label: string;
+  };
+  info: {
+    missionTitle: string;
+    missionBody: string;
+    translationNote: string;
+    manifestTitle: string;
+    officialExtract: string;
+    devFixture: string;
+    loading: string;
+    generatedPrefix: string;
+    available: string;
+    unavailable: string;
+    noAgencySource: string;
+    refPrefix: string;
+    manifestReadingPrefix: string;
+    manifestReadingSuffix: string;
+    sourcesTitle: string;
+    openLabel: string;
+    visitPrefix: string;
+    rolePhivolcs: string;
+    roleUpNoah: string;
+    roleMgb: string;
+    roleUsgs: string;
+    roleOpenMeteo: string;
+    roleNasaFirms: string;
+    roleOsm: string;
+    roleMapterhorn: string;
+    roleProtomaps: string;
+  };
+}
+
+export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
+  en: {
+    hud: {
+      langToggleLabel: 'Language selector',
+      layersLabel: 'LAYERS',
+      statusPrefix: 'STATUS:',
+    },
+    categories: {
+      volcanic: 'Volcanic Hazard',
+      landslide: 'Landslide Susceptibility',
+      flood: 'Flood Hazard',
+      storm_surge: 'Storm Surge',
+      volcanicShort: 'Volcanic',
+      landslideShort: 'Landslide',
+      floodShort: 'Flood',
+      stormSurgeShort: 'Storm Surge',
+    },
+    risk: {
+      unavailableBadge: 'UNAVAILABLE',
+      unavailableNotice: 'Dataset unavailable — verify with MDRRMO/PHIVOLCS',
+      clearBadge: 'CLEAR',
+      mappedBadge: 'Mapped',
+      osmDisclaimer:
+        'Public OSM data — verify official evacuation designation with Camiguin PDRRMO/MDRRMO',
+      officialSourceCredits: 'OFFICIAL SOURCE CREDITS',
+      datasetLoadError: 'DATASET LOAD ERROR',
+      loadingDatasets: 'LOADING CAMIGUIN DATASETS…',
+      outOfBoundsBadge: 'OUT OF BOUNDS',
+      offshoreBadge: 'OFFSHORE',
+      pointInspectBadge: 'POINT INSPECT',
+      outOfBoundsTitle: 'OUTSIDE CAMIGUIN',
+      offshoreTitle: 'OFFSHORE WATER',
+      camiguinFallbackTitle: 'CAMIGUIN ISLAND',
+      elevLabel: 'ELEV',
+      slopeLabel: 'SLOPE',
+      hibokLabel: 'HIBOK-HIBOK',
+      findSafeRoute: 'Find Safe Route',
+      copyShareLink: 'Copy Share Link',
+      copiedLink: 'Copied Link',
+      copiedShareLink: 'Copied Share Link',
+      outOfBoundsHeading: 'Outside Camiguin Island coverage',
+      outOfBoundsBody:
+        "This coordinate lies outside LANTAW's Camiguin Island bounding box (9.02–9.35°N, 124.55–124.90°E). Hazard status cannot be evaluated here.",
+      searchCamiguin: 'SEARCH CAMIGUIN',
+      offshoreHeading: 'Offshore water — no land hazard rating',
+      offshoreBody:
+        'This pin falls outside mapped barangay and municipal land boundaries. Click directly on Camiguin Island land to check local hazard zones and evacuation routing.',
+      mappedHazardLayers: 'MAPPED HAZARD LAYERS',
+      nearestFacilitiesHeading: 'NEAREST FACILITIES (STRAIGHT-LINE)',
+      nearestHospitalLabel: 'NEAREST HOSPITAL',
+      nearestRefugeLabel: 'NEAREST REFUGE CANDIDATE',
+      municipalityOverviewBadge: 'MUNICIPALITY OVERVIEW',
+      barangayOverviewBadge: 'BARANGAY OVERVIEW',
+      municipalityPrefix: 'Municipality of',
+      areaOverviewCallout:
+        'Showing hazards anywhere within this boundary. Click your exact home on the 3D map for elevation and evacuation routing.',
+      fullBoundaryHeading: 'FULL BOUNDARY HAZARD INTERSECTIONS',
+      emptyTitle: 'NO LOCATION SELECTED',
+      emptyBody:
+        'Click anywhere on Camiguin Island to inspect local hazards and nearest refuge, or open Spotlight Search to select a barangay boundary.',
+      openSearchShortcut: 'OPEN SEARCH (Ctrl+F)',
+    },
+    route: {
+      preferHazardFreeTitle: 'Prefer hazard-free shelters & routes',
+      preferHazardFreeSubtitle:
+        'Weights active mapped hazard zones higher during routing',
+      simulateLabel: 'SIMULATE:',
+      simulateHint:
+        'Click any road segment on the 3D map to toggle a simulated landslide or flood blockage. Click open terrain to move your origin pin.',
+      roadNetworkError: 'ROAD NETWORK LOAD ERROR',
+      noOriginTitle: 'NO ORIGIN SELECTED',
+      noOriginBody:
+        'Click your location on the 3D map (or use Search) to calculate an evacuation route.',
+      openSearch: 'OPEN SEARCH',
+      loadingRoads: 'LOADING ROAD NETWORK…',
+      recommendedRefugePrefix: 'RECOMMENDED REFUGE',
+      osmDisclaimer:
+        'Public OSM data — verify official evacuation designation with Camiguin PDRRMO/MDRRMO',
+      roadDistLabel: 'ROAD DIST',
+      driveLabel: 'DRIVE',
+      walkLabel: 'WALK',
+      hazardFreeFallbackWarning:
+        'No completely hazard-free route or refuge is currently reachable. Verify safety with Camiguin PDRRMO/MDRRMO.',
+      hazardsCrossedHeading: 'HAZARDS CROSSED ON ROUTE',
+      noHazardsCrossed: 'No active mapped hazard zones crossed',
+      destinationHazardHeading: 'DESTINATION HAZARD EXPOSURE',
+      unreachableTitle: 'ROUTE UNREACHABLE',
+      unreachableFallback:
+        'The circumferential ring road or spur access is severed by blocked segments.',
+      severedSegmentsHeading: 'SEVERED SEGMENTS CUTTING OFF REFUGES',
+      routeErrorFallback:
+        'Unable to calculate a road route from the selected location.',
+      blockedSegmentsPrefix: 'BLOCKED SEGMENTS',
+      clearAllBlocks: 'Clear All Blocks',
+      noBlockedSegments:
+        'No road blocks simulated. Click any road line on the map to sever it.',
+      removeBlockAriaPrefix: 'Remove road block',
+      focusDestinationAria: 'Focus destination on map',
+    },
+    surge: {
+      accuracyDisclaimer:
+        'Approximate 30m-DEM bathtub illustration only — not a real-time hydrodynamic surge forecast. Always cross-check official UP NOAH Storm Surge Advisories (1–4) and Camiguin PDRRMO/MDRRMO instructions.',
+      waterLevelHeading: 'WATER LEVEL SCENARIO',
+      sliderAriaLabel: 'Storm surge water level in meters',
+      presetsAriaLabel: 'Surge level presets',
+      baselineLabel: 'BASELINE · NO SURGE',
+      baselineDetail:
+        'Normal coastal datum. Raise the slider or pick a preset to preview coastal exposure.',
+      upNoahToggleTitle: 'UP NOAH Storm Surge (Adv 1–4)',
+      upNoahToggleOn: 'Official hazard polygons visible',
+      upNoahToggleOff: 'Click to overlay official polygons',
+      onLabel: 'ON',
+      offLabel: 'OFF',
+      advisoryReferenceHeading: 'UP NOAH ADVISORY REFERENCE',
+      ssa1Label: 'Low',
+      ssa1Summary: 'LOW RANGE · REF. ADV 1',
+      ssa1Range: 'Up to 2 m',
+      ssa1Detail:
+        'Low-lying shorelines and coastal roads may experience wave run-up and minor inundation.',
+      ssa2Label: 'Moderate',
+      ssa2Summary: 'MODERATE RANGE · REF. ADV 2',
+      ssa2Range: '2 – 3 m',
+      ssa2Detail:
+        'Significant flooding possible along north, east, and west coastal barangays and port aprons.',
+      ssa3Label: 'High',
+      ssa3Summary: 'HIGH RANGE · REF. ADV 3',
+      ssa3Range: '3 – 4 m',
+      ssa3Detail:
+        'Severe coastal water intrusion expected along exposed stretches of the circumferential road.',
+      ssa4Label: 'Very High',
+      ssa4Summary: 'EXTREME RANGE · REF. ADV 4',
+      ssa4Range: 'Over 4 m',
+      ssa4Detail:
+        'Catastrophic surge illustration across low-lying coastal settlements. Evacuate inland to high ground.',
+    },
+    history: {
+      selectorAriaLabel: 'Historical era selector',
+      eraPresent: 'PRESENT',
+      era1951: '1951 HIBOK-HIBOK',
+      era1871: '1871 OLD VULCAN',
+      illustrativeDisclaimer:
+        'Illustrative historical zone — verify with PHIVOLCS/PDRRMO',
+      presentBaselineTitle: 'PRESENT-DAY BASELINE',
+      presentBaselineBody:
+        "Compare Camiguin's present coastline and slopes against illustrative reconstructions of the 1951 Mt. Hibok-Hibok eruption and the 1871 birth of Old Vulcan.",
+      activeOverlayPrefix: 'Active layer rail overlay:',
+      emptyEraPrefix: 'No historical reconstruction geometry is loaded for',
+      eraBadgePrefix: 'ERA',
+      illustrativeBadge: 'Illustrative',
+      impactNotesHeading: 'HISTORICAL IMPACT NOTES',
+      overlay1951Label: '1951 Eruption Zone',
+      overlay1871Label: '1871 Old Vulcan',
+    },
+    info: {
+      missionTitle: 'LANTAW · CAMIGUIN AWARENESS TWIN',
+      missionBody:
+        'LANTAW brings public Philippine hazard references, live seismic and weather feeds, and interactive evacuation routing together on a calm 3D digital twin of Camiguin Island so residents and responders can explore local exposure quickly.',
+      translationNote:
+        'English is the primary reference language. Switch to CEB for community-assisted Cebuano / Bisaya guidance open to local Camiguin MDRRMO and resident review.',
+      manifestTitle: 'DATASET MANIFEST',
+      officialExtract: 'OFFICIAL EXTRACT',
+      devFixture: 'DEV FIXTURE',
+      loading: 'LOADING…',
+      generatedPrefix: 'Generated:',
+      available: 'AVAILABLE',
+      unavailable: 'UNAVAILABLE',
+      noAgencySource: 'No agency source',
+      refPrefix: 'REF',
+      manifestReadingPrefix: 'Reading',
+      manifestReadingSuffix: 'availability status…',
+      sourcesTitle: 'OFFICIAL & OPEN DATA SOURCES',
+      openLabel: 'OPEN',
+      visitPrefix: 'Visit',
+      rolePhivolcs: 'Volcano bulletins & seismic hazards',
+      roleUpNoah: 'Flood, landslide & storm surge maps',
+      roleMgb: 'Geohazard & landslide assessments',
+      roleUsgs: 'Fallback global earthquake feed',
+      roleOpenMeteo: 'Live rainfall, wind & weather grid',
+      roleNasaFirms: 'Thermal anomaly detections',
+      roleOsm: 'Roads, facilities & civic context',
+      roleMapterhorn: '3D terrain elevation DEM tiles',
+      roleProtomaps: 'PMTiles vector & terrain archive format',
+    },
+  },
+  ceb: {
+    hud: {
+      langToggleLabel: 'Pilii ang pinulongan',
+      layersLabel: 'LAYER',
+      statusPrefix: 'KAHIMTANG:',
+    },
+    categories: {
+      volcanic: 'Bulkan / Mt. Hibok-Hibok',
+      landslide: 'Pagdahili sa Yuta',
+      flood: 'Baha',
+      storm_surge: 'Dagkong Balod / Storm Surge',
+      volcanicShort: 'Bulkan',
+      landslideShort: 'Pagdahili',
+      floodShort: 'Baha',
+      stormSurgeShort: 'Dagkong Balod',
+    },
+    risk: {
+      unavailableBadge: 'WALAY DATOS',
+      unavailableNotice:
+        'Walay opisyal nga datos nga makita — palihug susiha sa Camiguin MDRRMO/PHIVOLCS',
+      clearBadge: 'WALA SA MAPA',
+      mappedBadge: 'Namapa',
+      osmDisclaimer:
+        'Datos gikan sa publikong OSM — palihug susiha ang opisyal nga evacuation center sa Camiguin PDRRMO/MDRRMO',
+      officialSourceCredits: 'OPISYAL NGA TINUBDAN SA DATOS',
+      datasetLoadError: 'NAPAKYAS PAG-LOAD SA DATOS',
+      loadingDatasets: 'GIKUHA PA ANG DATOS SA CAMIGUIN…',
+      outOfBoundsBadge: 'GAWAS SA SAKOP',
+      offshoreBadge: 'DAGAT',
+      pointInspectBadge: 'SUSI SA LUGAR',
+      outOfBoundsTitle: 'GAWAS SA CAMIGUIN',
+      offshoreTitle: 'DAGAT / OFFSHORE',
+      camiguinFallbackTitle: 'ISLA SA CAMIGUIN',
+      elevLabel: 'TAAS (ELEV)',
+      slopeLabel: 'BAKILID',
+      hibokLabel: 'HIBOK-HIBOK',
+      findSafeRoute: 'Pangita og Luwas nga Ruta',
+      copyShareLink: 'Kopyaha ang Link',
+      copiedLink: 'Nakopya na',
+      copiedShareLink: 'Nakopya na ang Link',
+      outOfBoundsHeading: 'Gawas sa sakop sa Isla sa Camiguin',
+      outOfBoundsBody:
+        'Kini nga punto naa sa gawas sa sakop sa LANTAW alang sa Isla sa Camiguin (9.02–9.35°N, 124.55–124.90°E). Dili masusi ang hazard status dinhi.',
+      searchCamiguin: 'PANGITA SA CAMIGUIN',
+      offshoreHeading: 'Dagat (offshore) — walay grado sa hazard sa yuta',
+      offshoreBody:
+        'Kini nga pin naa sa gawas sa namapa nga utlanan sa barangay ug lungsod. Pindota mismo ang yuta sa Isla sa Camiguin aron makita ang lokal nga hazard ug ruta sa pagbakwit.',
+      mappedHazardLayers: 'MGA NAMAPA NGA HAZARD LAYER',
+      nearestFacilitiesHeading: 'PINAKADUOL NGA PASILIDAD (TUL-ID NGA DISTANSYA)',
+      nearestHospitalLabel: 'PINAKADUOL NGA OSPITAL',
+      nearestRefugeLabel: 'POSIBLENG KASILUNGAN',
+      municipalityOverviewBadge: 'SUMADA SA LUNGSOD',
+      barangayOverviewBadge: 'SUMADA SA BARANGAY',
+      municipalityPrefix: 'Lungsod sa',
+      areaOverviewCallout:
+        'Gipakita dinhi ang mga hazard nga naa sa bisan asang bahin sulod sa utlanan. Pindota ang eksaktong nahimutangan sa inyong balay sa 3D mapa aron makita ang elevation ug ruta sa pagbakwit.',
+      fullBoundaryHeading: 'MGA HAZARD SULOD SA TIBUOK UTLANAN',
+      emptyTitle: 'WALAY NAPILI NGA LUGAR',
+      emptyBody:
+        'Pindota bisan asa sa Isla sa Camiguin aron masusi ang lokal nga hazard ug pinakaduol nga kasilungan, o ablihi ang Search aron makapili og barangay.',
+      openSearchShortcut: 'ABLIHI ANG SEARCH (Ctrl+F)',
+    },
+    route: {
+      preferHazardFreeTitle: 'Pilii ang ruta ug kasilungan nga layo sa hazard',
+      preferHazardFreeSubtitle:
+        'Mas gilikayan ang mga aktibo ug namapa nga hazard zone sa paghimo sa ruta',
+      simulateLabel: 'SULAYI:',
+      simulateHint:
+        'Pindota ang bisan unsang bahin sa dalan sa 3D mapa aron mosulay og ali tungod sa baha o pagdahili sa yuta. Pindota ang bakanteng yuta aron ibalhin ang sinugdanan nga pin.',
+      roadNetworkError: 'NAPAKYAS PAG-LOAD SA MGA DALAN',
+      noOriginTitle: 'WALAY SINUGDANAN NGA NAPILI',
+      noOriginBody:
+        'Pindota ang inyong lugar sa 3D mapa (o gamita ang Search) aron makalkula ang ruta sa pagbakwit.',
+      openSearch: 'ABLIHI ANG SEARCH',
+      loadingRoads: 'GIKUHA PA ANG MAPA SA DALAN…',
+      recommendedRefugePrefix: 'GIREKOMENDAR NGA KASILUNGAN',
+      osmDisclaimer:
+        'Datos gikan sa publikong OSM — palihug susiha ang opisyal nga evacuation center sa Camiguin PDRRMO/MDRRMO',
+      roadDistLabel: 'LAYO SA DALAN',
+      driveLabel: 'SAKAY',
+      walkLabel: 'LAKAW',
+      hazardFreeFallbackWarning:
+        'Walay ruta o kasilungan nga hingpit nga gawas sa namapa nga hazard karon. Palihug susiha ang kahimtang sa Camiguin PDRRMO/MDRRMO.',
+      hazardsCrossedHeading: 'MGA HAZARD NGA MAAGIAN SA RUTA',
+      noHazardsCrossed: 'Walay namapa nga hazard zone nga maagian',
+      destinationHazardHeading: 'HAZARD SA PADULNGAN NGA LUGAR',
+      unreachableTitle: 'DILI MAABOT ANG RUTA',
+      unreachableFallback:
+        'Naputol ang access sa circumferential road o sangang dalan tungod sa mga gi-ali nga bahin.',
+      severedSegmentsHeading: 'MGA NAPUTOL NGA DALAN PAINGON SA KASILUNGAN',
+      routeErrorFallback:
+        'Dili makalkula ang ruta sa dalan gikan sa napili nga lugar.',
+      blockedSegmentsPrefix: 'MGA GI-ALI NGA DALAN',
+      clearAllBlocks: 'Tangtanga Tanang Ali',
+      noBlockedSegments:
+        'Walay gi-ali nga dalan karon. Pindota ang bisan unsang dalan sa mapa aron sulayan kini.',
+      removeBlockAriaPrefix: 'Tangtanga ang ali sa dalan',
+      focusDestinationAria: 'Tan-awa ang padulngan sa mapa',
+    },
+    surge: {
+      accuracyDisclaimer:
+        'Gibanabana lang kini nga 30m-DEM bathtub illustration — dili kini tinuod nga storm surge forecast. Palihug susiha kanunay ang opisyal nga UP NOAH Storm Surge Advisories (1–4) ug mando sa Camiguin PDRRMO/MDRRMO.',
+      waterLevelHeading: 'GIBANABANA NGA GITAS-ON SA TUBIG',
+      sliderAriaLabel: 'Gitas-on sa storm surge sa metro',
+      presetsAriaLabel: 'Pilii ang gitas-on sa surge',
+      baselineLabel: 'NORMAL · WALAY SURGE',
+      baselineDetail:
+        'Normal nga lebel sa baybayon. Ipataas ang slider o pagpili og preset aron makita ang epekto sa baybayon.',
+      upNoahToggleTitle: 'UP NOAH Storm Surge (Adv 1–4)',
+      upNoahToggleOn: 'Makita na ang opisyal nga hazard polygons',
+      upNoahToggleOff: 'Pindota aron ipakita ang opisyal nga polygons',
+      onLabel: 'ON',
+      offLabel: 'OFF',
+      advisoryReferenceHeading: 'GIYA SA UP NOAH ADVISORY',
+      ssa1Label: 'Ubos',
+      ssa1Summary: 'UBOS NGA LEBEL · REF. ADV 1',
+      ssa1Range: 'Hangtod 2 m',
+      ssa1Detail:
+        'Ang mubu nga baybayon ug dalan daplin sa dagat mahimong maigo sa balod ug mabaw nga baha.',
+      ssa2Label: 'Kasarangan',
+      ssa2Summary: 'KASARANGAN NGA LEBEL · REF. ADV 2',
+      ssa2Range: '2 – 3 m',
+      ssa2Detail:
+        'Posibleng mosaka ang tubig sa amihanan, sidlakan, ug kasadpang baybayon ug palibot sa pantalan.',
+      ssa3Label: 'Taas',
+      ssa3Summary: 'TAAS NGA LEBEL · REF. ADV 3',
+      ssa3Range: '3 – 4 m',
+      ssa3Detail:
+        'Posibleng mosulod ang dagat sa mga delikado ug mubu nga bahin sa circumferential road.',
+      ssa4Label: 'Taas Kaayo',
+      ssa4Summary: 'GRABE NGA LEBEL · REF. ADV 4',
+      ssa4Range: 'Sobra 4 m',
+      ssa4Detail:
+        'Bug-at nga pagbaha sa baybayon sumala sa ilustrasyon. Palihug bakwit sa taas nga lugar sa sulod.',
+    },
+    history: {
+      selectorAriaLabel: 'Pilii ang yugto sa kasaysayan',
+      eraPresent: 'KARON',
+      era1951: '1951 HIBOK-HIBOK',
+      era1871: '1871 OLD VULCAN',
+      illustrativeDisclaimer:
+        'Ilustrasyon lang kini sa kasaysayan — palihug susiha sa PHIVOLCS/PDRRMO',
+      presentBaselineTitle: 'KAHIMTANG KARON',
+      presentBaselineBody:
+        'Itandi ang baybayon ug bakilid sa Camiguin karon sa ilustrasyon sa 1951 nga pagbuto sa Mt. Hibok-Hibok ug sa 1871 nga pagkahimo sa Old Vulcan.',
+      activeOverlayPrefix: 'Aktibong overlay sa layer rail:',
+      emptyEraPrefix: 'Walay nakarga nga mapa sa kasaysayan alang sa',
+      eraBadgePrefix: 'TUIG',
+      illustrativeBadge: 'Ilustrasyon',
+      impactNotesHeading: 'MGA NOTA SA EPEKTO SA KASAYSAYAN',
+      overlay1951Label: '1951 Eruption Zone',
+      overlay1871Label: '1871 Old Vulcan',
+    },
+    info: {
+      missionTitle: 'LANTAW · CAMIGUIN AWARENESS TWIN',
+      missionBody:
+        'Gihiusa sa LANTAW ang publikong mapa sa hazard sa Pilipinas, live nga balita sa linog ug panahon, ug ruta sa pagbakwit sa usa ka kalmado nga 3D mapa sa Isla sa Camiguin aron sayon nga masusi sa mga residente ug responder ang kahimtang sa ilang lugar.',
+      translationNote:
+        'Pahibalo sa hubad: Ang mga hubad sa Cebuano / Bisaya gitabangan sa komunidad ug abli alang sa pagpaayo o pagsusi sa lokal nga Camiguin MDRRMO ug mga residente.',
+      manifestTitle: 'LISTAHAN SA DATOS (MANIFEST)',
+      officialExtract: 'OPISYAL NGA EXTRACT',
+      devFixture: 'DEV FIXTURE',
+      loading: 'GIKUHA PA…',
+      generatedPrefix: 'Gihimo:',
+      available: 'MAGAMIT',
+      unavailable: 'WALAY DATOS',
+      noAgencySource: 'Walay opisyal nga ahensya',
+      refPrefix: 'REF',
+      manifestReadingPrefix: 'Gibasa ang kahimtang sa',
+      manifestReadingSuffix: '…',
+      sourcesTitle: 'OPISYAL UG BUKAS NGA TINUBDAN',
+      openLabel: 'ABLIHI',
+      visitPrefix: 'Bisitaha ang',
+      rolePhivolcs: 'Mga bulletin sa bulkan ug linog',
+      roleUpNoah: 'Mapa sa baha, pagdahili ug storm surge',
+      roleMgb: 'Pagsusi sa geohazard ug pagdahili sa yuta',
+      roleUsgs: 'Alternatibong balita sa linog sa kalibutan',
+      roleOpenMeteo: 'Live nga ulan, hangin ug panahon',
+      roleNasaFirms: 'Deteksyon sa kainit o thermal anomalies',
+      roleOsm: 'Mga dalan, pasilidad ug mapa sa komunidad',
+      roleMapterhorn: '3D elevation terrain tiles (DEM)',
+      roleProtomaps: 'Format sa vector ug terrain tiles (PMTiles)',
+    },
+  },
+};
+
+export function getUiCopy(lang: SupportedLanguage = 'en'): UiCopy {
+  return lang === 'ceb' ? UI_COPY.ceb : UI_COPY.en;
+}

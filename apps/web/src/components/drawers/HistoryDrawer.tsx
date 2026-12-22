@@ -1,7 +1,7 @@
 import {
   AGENCY_LINKS,
-  DEFAULT_DISCLAIMER,
   FLY_TO_PRESETS,
+  getDisclaimer,
 } from '@lantaw/core';
 import { AlertTriangle, Clock, ExternalLink, History } from 'lucide-react';
 import { useMemo } from 'react';
@@ -9,13 +9,8 @@ import {
   getHistoricalEraZones,
   type HistoricalEraSelection,
 } from '../../lib/simulators';
+import { getUiCopy } from '../../lib/uiCopy';
 import { useTwinStore } from '../../state/useTwinStore';
-
-const ERA_OPTIONS: readonly { id: HistoricalEraSelection; label: string }[] = [
-  { id: 'present', label: 'PRESENT' },
-  { id: '1951', label: '1951 HIBOK-HIBOK' },
-  { id: '1871', label: '1871 OLD VULCAN' },
-];
 
 export function HistoryDrawer() {
   const {
@@ -25,7 +20,16 @@ export function HistoryDrawer() {
     activeLayers,
     setLayerGroup,
     mapControllerRef,
+    lang,
   } = useTwinStore();
+
+  const copy = getUiCopy(lang);
+
+  const eraOptions: readonly { id: HistoricalEraSelection; label: string }[] = [
+    { id: 'present', label: copy.history.eraPresent },
+    { id: '1951', label: copy.history.era1951 },
+    { id: '1871', label: copy.history.era1871 },
+  ];
 
   const activeZones = useMemo(
     () => getHistoricalEraZones(historicalEra, datasets?.history ?? null),
@@ -34,10 +38,10 @@ export function HistoryDrawer() {
 
   const railOverlayLabels = useMemo(() => {
     const labels: string[] = [];
-    if (activeLayers.has('history_1951')) labels.push('1951 Eruption Zone');
-    if (activeLayers.has('history_1871')) labels.push('1871 Old Vulcan');
+    if (activeLayers.has('history_1951')) labels.push(copy.history.overlay1951Label);
+    if (activeLayers.has('history_1871')) labels.push(copy.history.overlay1871Label);
     return labels;
-  }, [activeLayers]);
+  }, [activeLayers, copy.history.overlay1871Label, copy.history.overlay1951Label]);
 
   const handleSelectEra = (era: HistoricalEraSelection) => {
     setHistoricalEra(era);
@@ -80,10 +84,10 @@ export function HistoryDrawer() {
       {/* Segmented OSIRIS gold scrubber */}
       <div
         role="group"
-        aria-label="Historical era selector"
+        aria-label={copy.history.selectorAriaLabel}
         className="grid grid-cols-3 gap-1 rounded-lg border border-[rgba(212,175,55,0.28)] bg-[rgba(4,4,10,0.6)] p-1"
       >
-        {ERA_OPTIONS.map((option) => {
+        {eraOptions.map((option) => {
           const active = historicalEra === option.id;
           return (
             <button
@@ -107,7 +111,7 @@ export function HistoryDrawer() {
       <div className="flex items-start gap-2 rounded-lg border border-[rgba(255,149,0,0.44)] bg-[rgba(255,149,0,0.1)] p-2.5 text-[10.5px] leading-snug text-[#ffc978]">
         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff9500]" />
         <span className="font-mono-hud text-[9.5px] font-semibold tracking-[0.06em]">
-          Illustrative historical zone — verify with PHIVOLCS/PDRRMO
+          {copy.history.illustrativeDisclaimer}
         </span>
       </div>
 
@@ -116,21 +120,21 @@ export function HistoryDrawer() {
           <div className="flex items-center gap-2 text-[#f0d060]">
             <Clock className="h-4 w-4 shrink-0" />
             <span className="font-mono-hud text-[10px] font-semibold tracking-[0.14em]">
-              PRESENT-DAY BASELINE
+              {copy.history.presentBaselineTitle}
             </span>
           </div>
           <p className="text-[11.5px] leading-relaxed text-[#e8e6e0]/86">
-            Compare Camiguin&apos;s present coastline and slopes against illustrative reconstructions of the 1951 Mt. Hibok-Hibok eruption and the 1871 birth of Old Vulcan.
+            {copy.history.presentBaselineBody}
           </p>
           {railOverlayLabels.length > 0 && (
             <div className="rounded border border-[rgba(0,229,255,0.28)] bg-[rgba(0,229,255,0.07)] px-2.5 py-1.5 text-[10.5px] text-[#80f2ff]">
-              Active layer rail overlay: {railOverlayLabels.join(' · ')}
+              {copy.history.activeOverlayPrefix} {railOverlayLabels.join(' · ')}
             </div>
           )}
         </div>
       ) : activeZones.length === 0 ? (
         <div className="rounded-lg border border-[rgba(245,240,224,0.12)] bg-[rgba(4,4,10,0.48)] p-3 text-[11px] text-[#9b978e]">
-          No historical reconstruction geometry is loaded for {historicalEra}.
+          {copy.history.emptyEraPrefix} {historicalEra}.
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -155,11 +159,11 @@ export function HistoryDrawer() {
                         is1951 ? 'text-[#ff8a65]' : 'text-[#d1c4e9]'
                       }`}
                     >
-                      ERA {zone.properties.year}
+                      {copy.history.eraBadgePrefix} {zone.properties.year}
                     </span>
                   </div>
                   <span className="font-mono-hud rounded border border-[rgba(255,149,0,0.38)] bg-[rgba(255,149,0,0.12)] px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-[0.08em] text-[#ffb347]">
-                    Illustrative
+                    {copy.history.illustrativeBadge}
                   </span>
                 </div>
 
@@ -173,7 +177,7 @@ export function HistoryDrawer() {
 
                 <div className="rounded-md border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.48)] p-2.5">
                   <div className="font-mono-hud text-[8.5px] tracking-[0.14em] text-[#f0d060]">
-                    HISTORICAL IMPACT NOTES
+                    {copy.history.impactNotesHeading}
                   </div>
                   <p className="mt-1 text-[11px] leading-relaxed text-[#e8e6e0]/84">
                     {zone.properties.impact_notes}
@@ -199,7 +203,7 @@ export function HistoryDrawer() {
       )}
 
       <div className="rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.42)] p-2.5 text-[10px] leading-relaxed text-[#9b978e]">
-        {DEFAULT_DISCLAIMER}
+        {getDisclaimer(lang)}
       </div>
     </div>
   );

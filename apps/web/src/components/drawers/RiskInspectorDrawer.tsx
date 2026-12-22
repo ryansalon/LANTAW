@@ -1,12 +1,15 @@
 import {
   AGENCY_LINKS,
-  DEFAULT_DISCLAIMER,
   evaluateAreaRisk,
   evaluatePointRisk,
+  getDisclaimer,
+  getSeverityLabel,
+  translateSlopeSteepness,
   type FacilityDistance,
   type HazardCategory,
   type HazardCategoryAssessment,
   type HazardSeverityLevel,
+  type SupportedLanguage,
 } from '@lantaw/core';
 import {
   AlertTriangle,
@@ -26,14 +29,15 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { getUiCopy, type UiCopy } from '../../lib/uiCopy';
 import { serializeUrlState } from '../../lib/urlState';
 import { useTwinStore } from '../../state/useTwinStore';
 
-const CATEGORY_META: Record<HazardCategory, { label: string; icon: LucideIcon; accent: string }> = {
-  volcanic: { label: 'Volcanic Hazard', icon: Flame, accent: '#ff3d3d' },
-  landslide: { label: 'Landslide Susceptibility', icon: Mountain, accent: '#ff9500' },
-  flood: { label: 'Flood Hazard', icon: Waves, accent: '#00b8d4' },
-  storm_surge: { label: 'Storm Surge', icon: ShieldAlert, accent: '#e040fb' },
+const CATEGORY_META: Record<HazardCategory, { icon: LucideIcon; accent: string }> = {
+  volcanic: { icon: Flame, accent: '#ff3d3d' },
+  landslide: { icon: Mountain, accent: '#ff9500' },
+  flood: { icon: Waves, accent: '#00b8d4' },
+  storm_surge: { icon: ShieldAlert, accent: '#e040fb' },
 };
 
 const SEVERITY_BADGE: Record<HazardSeverityLevel, string> = {
@@ -73,8 +77,17 @@ function overallBannerClass(categories: readonly HazardCategoryAssessment[]): st
   return 'border-[rgba(0,230,118,0.35)] bg-[rgba(0,230,118,0.08)] text-[#f5f0e0]';
 }
 
-function HazardCard({ assessment }: { assessment: HazardCategoryAssessment }) {
+function HazardCard({
+  assessment,
+  copy,
+  lang,
+}: {
+  assessment: HazardCategoryAssessment;
+  copy: UiCopy;
+  lang: SupportedLanguage;
+}) {
   const meta = CATEGORY_META[assessment.category];
+  const categoryLabel = copy.categories[assessment.category];
   const Icon = meta.icon;
 
   if (assessment.status === 'unavailable') {
@@ -83,15 +96,15 @@ function HazardCard({ assessment }: { assessment: HazardCategoryAssessment }) {
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">
             <Icon className="h-3.5 w-3.5 shrink-0 text-[#ff9500]" strokeWidth={1.85} />
-            <span className="text-[12px] font-medium text-[#f5f0e0]">{meta.label}</span>
+            <span className="text-[12px] font-medium text-[#f5f0e0]">{categoryLabel}</span>
           </div>
           <span className="font-mono-hud inline-flex shrink-0 items-center gap-1 rounded border border-[rgba(255,149,0,0.38)] bg-[rgba(255,149,0,0.12)] px-1.5 py-0.5 text-[8.5px] font-semibold tracking-[0.08em] text-[#ffb347]">
             <AlertTriangle className="h-2.5 w-2.5" />
-            UNAVAILABLE
+            {copy.risk.unavailableBadge}
           </span>
         </div>
         <div className="font-mono-hud mt-1.5 text-[9.5px] tracking-[0.06em] text-[#ffb347]">
-          Dataset unavailable — verify with MDRRMO/PHIVOLCS
+          {copy.risk.unavailableNotice}
         </div>
         <p className="mt-1 text-[11.5px] leading-relaxed text-[#e8e6e0]/82">
           {assessment.guidance}
@@ -106,11 +119,11 @@ function HazardCard({ assessment }: { assessment: HazardCategoryAssessment }) {
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">
             <Icon className="h-3.5 w-3.5 shrink-0 text-[#00e676]" strokeWidth={1.85} />
-            <span className="text-[12px] font-medium text-[#f5f0e0]">{meta.label}</span>
+            <span className="text-[12px] font-medium text-[#f5f0e0]">{categoryLabel}</span>
           </div>
           <span className="font-mono-hud inline-flex shrink-0 items-center gap-1 rounded border border-[rgba(0,230,118,0.35)] bg-[rgba(0,230,118,0.1)] px-1.5 py-0.5 text-[8.5px] font-semibold tracking-[0.08em] text-[#00e676]">
             <CheckCircle2 className="h-2.5 w-2.5" />
-            CLEAR
+            {copy.risk.clearBadge}
           </span>
         </div>
         <div className="mt-1.5 text-[11.5px] font-medium text-[#00e676]/95">
@@ -124,6 +137,10 @@ function HazardCard({ assessment }: { assessment: HazardCategoryAssessment }) {
   }
 
   const level = assessment.highestSeverityLevel ?? 2;
+  const severityBadgeText =
+    assessment.highestSeverityLevel !== null
+      ? getSeverityLabel(assessment.highestSeverityLevel, lang)
+      : copy.risk.mappedBadge;
 
   return (
     <div
@@ -133,12 +150,12 @@ function HazardCard({ assessment }: { assessment: HazardCategoryAssessment }) {
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <Icon className="h-3.5 w-3.5 shrink-0" style={{ color: meta.accent }} strokeWidth={1.85} />
-          <span className="text-[12px] font-medium text-[#f5f0e0]">{meta.label}</span>
+          <span className="text-[12px] font-medium text-[#f5f0e0]">{categoryLabel}</span>
         </div>
         <span
           className={`font-mono-hud shrink-0 rounded border px-1.5 py-0.5 text-[8.5px] font-semibold uppercase tracking-[0.1em] ${SEVERITY_BADGE[level]}`}
         >
-          {assessment.highestSeverityLabel ?? 'Mapped'}
+          {severityBadgeText}
         </span>
       </div>
 
@@ -175,11 +192,13 @@ function FacilityCard({
   label,
   facility,
   icon: Icon,
+  osmDisclaimer,
   onFocus,
 }: {
   label: string;
   facility: FacilityDistance;
   icon: LucideIcon;
+  osmDisclaimer: string;
   onFocus: (facility: FacilityDistance) => void;
 }) {
   return (
@@ -208,17 +227,23 @@ function FacilityCard({
         {facility.barangay}, {facility.municipality}
       </div>
       <div className="font-mono-hud mt-1.5 inline-block rounded border border-[rgba(255,149,0,0.28)] bg-[rgba(255,149,0,0.07)] px-1.5 py-0.5 text-[8.5px] leading-snug text-[#ffb347]">
-        Public OSM data — verify official evacuation designation with Camiguin PDRRMO/MDRRMO
+        {osmDisclaimer}
       </div>
     </button>
   );
 }
 
-function OfficialSourceCredits({ disclaimer }: { disclaimer: string }) {
+function OfficialSourceCredits({
+  heading,
+  disclaimer,
+}: {
+  heading: string;
+  disclaimer: string;
+}) {
   return (
     <div className="space-y-2 rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.44)] p-3">
       <div className="font-mono-hud text-[9px] tracking-[0.16em] text-[#d4af37]">
-        OFFICIAL SOURCE CREDITS
+        {heading}
       </div>
       <div className="flex flex-wrap gap-1.5">
         {(
@@ -255,10 +280,13 @@ export function RiskInspectorDrawer() {
     activeLayers,
     basemap,
     viewMode,
+    lang,
     setActiveDrawer,
     mapControllerRef,
   } = useTwinStore();
 
+  const copy = getUiCopy(lang);
+  const localizedDisclaimer = getDisclaimer(lang);
   const [copied, setCopied] = useState(false);
 
   const pointReport = useMemo(() => {
@@ -271,13 +299,14 @@ export function RiskInspectorDrawer() {
         slopeDeg: null,
       },
       datasets,
+      lang,
     );
-  }, [selectedPin, datasets]);
+  }, [selectedPin, datasets, lang]);
 
   const areaReport = useMemo(() => {
     if (selectedPin || !selectedBoundaryId || !datasets) return null;
-    return evaluateAreaRisk(selectedBoundaryId, datasets);
-  }, [selectedPin, selectedBoundaryId, datasets]);
+    return evaluateAreaRisk(selectedBoundaryId, datasets, lang);
+  }, [selectedPin, selectedBoundaryId, datasets, lang]);
 
   const handleCopyShareLink = async () => {
     let url = typeof window !== 'undefined' ? window.location.href : '';
@@ -288,6 +317,7 @@ export function RiskInspectorDrawer() {
         layers: [...activeLayers],
         basemap,
         viewMode,
+        lang,
       });
       url = `${window.location.origin}${window.location.pathname}${query}${window.location.hash}`;
     }
@@ -331,7 +361,7 @@ export function RiskInspectorDrawer() {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff6b6b]" />
           <div>
             <div className="font-mono-hud text-[10px] font-semibold tracking-[0.16em] text-[#ff6b6b]">
-              DATASET LOAD ERROR
+              {copy.risk.datasetLoadError}
             </div>
             <p className="mt-1 text-[11px] text-[#f5f0e0]/88">{datasetsError}</p>
             {selectedPin && (
@@ -341,7 +371,10 @@ export function RiskInspectorDrawer() {
             )}
           </div>
         </div>
-        <OfficialSourceCredits disclaimer={DEFAULT_DISCLAIMER} />
+        <OfficialSourceCredits
+          heading={copy.risk.officialSourceCredits}
+          disclaimer={localizedDisclaimer}
+        />
       </div>
     );
   }
@@ -351,7 +384,7 @@ export function RiskInspectorDrawer() {
       <div className="space-y-3">
         <div className="rounded-lg border border-[rgba(212,175,55,0.24)] bg-[rgba(4,4,10,0.5)] p-3">
           <div className="font-mono-hud text-[10px] tracking-[0.16em] text-[#f0d060]">
-            LOADING CAMIGUIN DATASETS…
+            {copy.risk.loadingDatasets}
           </div>
           {selectedPin && (
             <div className="font-mono-hud mt-1.5 text-[11.5px] text-[#e8e6e0]">
@@ -368,14 +401,15 @@ export function RiskInspectorDrawer() {
     const isOnIsland = pointReport.locationStatus === 'on_island';
     const isOffshore = pointReport.locationStatus === 'offshore';
     const isOutOfBounds = pointReport.locationStatus === 'out_of_bounds';
+    const slopeInfo = translateSlopeSteepness(pointReport.slopeDeg, lang);
 
     const title = isOutOfBounds
-      ? 'OUTSIDE CAMIGUIN'
+      ? copy.risk.outOfBoundsTitle
       : isOffshore
-        ? 'OFFSHORE WATER'
+        ? copy.risk.offshoreTitle
         : pointReport.barangay && pointReport.municipality
           ? `${pointReport.barangay.toUpperCase()}, ${pointReport.municipality.toUpperCase()}`
-          : (pointReport.municipality?.toUpperCase() ?? 'CAMIGUIN ISLAND');
+          : (pointReport.municipality?.toUpperCase() ?? copy.risk.camiguinFallbackTitle);
 
     return (
       <div className="space-y-3">
@@ -383,7 +417,11 @@ export function RiskInspectorDrawer() {
         <div className="rounded-lg border border-[rgba(212,175,55,0.3)] bg-[rgba(4,4,10,0.58)] p-3">
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono-hud rounded border border-[rgba(0,229,255,0.35)] bg-[rgba(0,229,255,0.1)] px-1.5 py-0.5 text-[8.5px] font-semibold tracking-[0.14em] text-[#00e5ff]">
-              {isOutOfBounds ? 'OUT OF BOUNDS' : isOffshore ? 'OFFSHORE' : 'POINT INSPECT'}
+              {isOutOfBounds
+                ? copy.risk.outOfBoundsBadge
+                : isOffshore
+                  ? copy.risk.offshoreBadge
+                  : copy.risk.pointInspectBadge}
             </span>
             <span className="font-mono-hud text-[9.5px] text-[#9b978e]">
               {pointReport.lat.toFixed(4)}°N, {pointReport.lng.toFixed(4)}°E
@@ -396,28 +434,41 @@ export function RiskInspectorDrawer() {
           <div className="mt-2.5 grid grid-cols-3 gap-1.5">
             <div className="rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.7)] px-2 py-1.5">
               <div className="font-mono-hud text-[8px] tracking-[0.14em] text-[#9b978e]">
-                ELEV
+                {copy.risk.elevLabel}
               </div>
               <div className="font-mono-hud mt-0.5 text-[11.5px] font-medium text-[#f5f0e0]">
-                {pointReport.elevationM !== null ? `${pointReport.elevationM}m` : 'N/A'}
+                {pointReport.elevationM !== null
+                  ? `${pointReport.elevationM}m`
+                  : lang === 'ceb'
+                    ? 'Walay datos'
+                    : 'N/A'}
               </div>
             </div>
             <div className="rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.7)] px-2 py-1.5">
               <div className="font-mono-hud text-[8px] tracking-[0.14em] text-[#9b978e]">
-                SLOPE
+                {copy.risk.slopeLabel}
               </div>
               <div className="font-mono-hud mt-0.5 text-[11.5px] font-medium text-[#f5f0e0]">
-                {pointReport.slopeDeg !== null ? `${pointReport.slopeDeg.toFixed(0)}°` : 'N/A'}
+                {pointReport.slopeDeg !== null
+                  ? `${pointReport.slopeDeg.toFixed(0)}°`
+                  : slopeInfo.label}
               </div>
+              {pointReport.slopeDeg !== null && (
+                <div className="text-[9px] leading-tight text-[#9b978e]">
+                  {slopeInfo.label}
+                </div>
+              )}
             </div>
             <div className="rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.7)] px-2 py-1.5">
               <div className="font-mono-hud text-[8px] tracking-[0.14em] text-[#9b978e]">
-                HIBOK-HIBOK
+                {copy.risk.hibokLabel}
               </div>
               <div className="font-mono-hud mt-0.5 text-[11.5px] font-medium text-[#f0d060]">
                 {pointReport.distanceToHibokHibokKm !== null
                   ? `${pointReport.distanceToHibokHibokKm.toFixed(1)} km`
-                  : 'N/A'}
+                  : lang === 'ceb'
+                    ? 'Walay datos'
+                    : 'N/A'}
               </div>
             </div>
           </div>
@@ -432,7 +483,7 @@ export function RiskInspectorDrawer() {
             className="font-mono-hud inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#d4af37] bg-[rgba(212,175,55,0.16)] px-2.5 py-2 text-[10px] font-semibold tracking-[0.1em] text-[#f0d060] transition-colors hover:bg-[rgba(212,175,55,0.28)] disabled:cursor-not-allowed disabled:border-[rgba(245,240,224,0.14)] disabled:bg-[rgba(4,4,10,0.45)] disabled:text-[#9b978e]"
           >
             <Route className="h-3.5 w-3.5" />
-            <span>Find Safe Route</span>
+            <span>{copy.risk.findSafeRoute}</span>
           </button>
           <button
             type="button"
@@ -442,12 +493,12 @@ export function RiskInspectorDrawer() {
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-[#00e676]" />
-                <span className="text-[#00e676]">Copied Link</span>
+                <span className="text-[#00e676]">{copy.risk.copiedLink}</span>
               </>
             ) : (
               <>
                 <Link2 className="h-3.5 w-3.5" />
-                <span>Copy Share Link</span>
+                <span>{copy.risk.copyShareLink}</span>
               </>
             )}
           </button>
@@ -458,11 +509,10 @@ export function RiskInspectorDrawer() {
           <div className="space-y-2 rounded-lg border border-[rgba(255,149,0,0.34)] bg-[rgba(255,149,0,0.08)] p-3.5">
             <div className="flex items-center gap-2 text-[12px] font-semibold text-[#ffb347]">
               <Compass className="h-4 w-4 shrink-0" />
-              <span>Outside Camiguin Island coverage</span>
+              <span>{copy.risk.outOfBoundsHeading}</span>
             </div>
             <p className="text-[11.5px] leading-relaxed text-[#e8e6e0]/88">
-              This coordinate lies outside LANTAW&apos;s Camiguin Island bounding box
-              (9.02–9.35°N, 124.55–124.90°E). Hazard status cannot be evaluated here.
+              {copy.risk.outOfBoundsBody}
             </p>
             <button
               type="button"
@@ -470,7 +520,7 @@ export function RiskInspectorDrawer() {
               className="font-mono-hud mt-1 inline-flex cursor-pointer items-center gap-1.5 rounded border border-[rgba(212,175,55,0.4)] px-2.5 py-1 text-[9.5px] tracking-[0.1em] text-[#f0d060] hover:bg-[rgba(212,175,55,0.14)]"
             >
               <Search className="h-3 w-3" />
-              <span>SEARCH CAMIGUIN</span>
+              <span>{copy.risk.searchCamiguin}</span>
             </button>
           </div>
         )}
@@ -479,12 +529,10 @@ export function RiskInspectorDrawer() {
           <div className="space-y-2 rounded-lg border border-[rgba(0,229,255,0.34)] bg-[rgba(0,229,255,0.08)] p-3.5">
             <div className="flex items-center gap-2 text-[12px] font-semibold text-[#00e5ff]">
               <Waves className="h-4 w-4 shrink-0" />
-              <span>Offshore water — no land hazard rating</span>
+              <span>{copy.risk.offshoreHeading}</span>
             </div>
             <p className="text-[11.5px] leading-relaxed text-[#e8e6e0]/88">
-              This pin falls outside mapped barangay and municipal land boundaries. Click
-              directly on Camiguin Island land to check local hazard zones and evacuation
-              routing.
+              {copy.risk.offshoreBody}
             </p>
           </div>
         )}
@@ -500,10 +548,15 @@ export function RiskInspectorDrawer() {
 
             <div className="space-y-2">
               <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#d4af37]">
-                MAPPED HAZARD LAYERS
+                {copy.risk.mappedHazardLayers}
               </div>
               {pointReport.categories.map((assessment) => (
-                <HazardCard key={assessment.category} assessment={assessment} />
+                <HazardCard
+                  key={assessment.category}
+                  assessment={assessment}
+                  copy={copy}
+                  lang={lang}
+                />
               ))}
             </div>
           </>
@@ -513,28 +566,33 @@ export function RiskInspectorDrawer() {
         {(pointReport.nearestHospital || pointReport.nearestRefuge) && (
           <div className="space-y-2">
             <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#d4af37]">
-              NEAREST FACILITIES (STRAIGHT-LINE)
+              {copy.risk.nearestFacilitiesHeading}
             </div>
             {pointReport.nearestHospital && (
               <FacilityCard
-                label="NEAREST HOSPITAL"
+                label={copy.risk.nearestHospitalLabel}
                 facility={pointReport.nearestHospital}
                 icon={Hospital}
+                osmDisclaimer={copy.risk.osmDisclaimer}
                 onFocus={handleFocusFacility}
               />
             )}
             {pointReport.nearestRefuge && (
               <FacilityCard
-                label="NEAREST REFUGE CANDIDATE"
+                label={copy.risk.nearestRefugeLabel}
                 facility={pointReport.nearestRefuge}
                 icon={MapPin}
+                osmDisclaimer={copy.risk.osmDisclaimer}
                 onFocus={handleFocusFacility}
               />
             )}
           </div>
         )}
 
-        <OfficialSourceCredits disclaimer={pointReport.disclaimer} />
+        <OfficialSourceCredits
+          heading={copy.risk.officialSourceCredits}
+          disclaimer={pointReport.disclaimer}
+        />
       </div>
     );
   }
@@ -547,8 +605,8 @@ export function RiskInspectorDrawer() {
           <div className="flex items-center justify-between gap-2">
             <span className="font-mono-hud rounded border border-[rgba(212,175,55,0.5)] bg-[rgba(212,175,55,0.16)] px-1.5 py-0.5 text-[8.5px] font-semibold uppercase tracking-[0.14em] text-[#f0d060]">
               {areaReport.locationType === 'municipality'
-                ? 'MUNICIPALITY OVERVIEW'
-                : 'BARANGAY OVERVIEW'}
+                ? copy.risk.municipalityOverviewBadge
+                : copy.risk.barangayOverviewBadge}
             </span>
             <span className="font-mono-hud text-[9.5px] text-[#9b978e]">
               {areaReport.center[1].toFixed(4)}°N, {areaReport.center[0].toFixed(4)}°E
@@ -559,15 +617,14 @@ export function RiskInspectorDrawer() {
           </h3>
           {areaReport.locationType === 'barangay' && (
             <div className="mt-0.5 text-[11.5px] text-[#e8e6e0]/82">
-              Municipality of {areaReport.municipality}
+              {copy.risk.municipalityPrefix} {areaReport.municipality}
             </div>
           )}
         </div>
 
         {/* Full-boundary callout */}
         <div className="rounded-lg border border-[rgba(0,229,255,0.34)] bg-[rgba(0,229,255,0.08)] p-3 text-[11.5px] leading-relaxed text-[#e8e6e0]">
-          Showing hazards anywhere within this boundary. Click your exact home on the 3D
-          map for elevation and evacuation routing.
+          {copy.risk.areaOverviewCallout}
         </div>
 
         <button
@@ -578,12 +635,12 @@ export function RiskInspectorDrawer() {
           {copied ? (
             <>
               <Check className="h-3.5 w-3.5 text-[#00e676]" />
-              <span className="text-[#00e676]">Copied Share Link</span>
+              <span className="text-[#00e676]">{copy.risk.copiedShareLink}</span>
             </>
           ) : (
             <>
               <Link2 className="h-3.5 w-3.5" />
-              <span>Copy Share Link</span>
+              <span>{copy.risk.copyShareLink}</span>
             </>
           )}
         </button>
@@ -596,14 +653,22 @@ export function RiskInspectorDrawer() {
 
         <div className="space-y-2">
           <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#d4af37]">
-            FULL BOUNDARY HAZARD INTERSECTIONS
+            {copy.risk.fullBoundaryHeading}
           </div>
           {areaReport.categories.map((assessment) => (
-            <HazardCard key={assessment.category} assessment={assessment} />
+            <HazardCard
+              key={assessment.category}
+              assessment={assessment}
+              copy={copy}
+              lang={lang}
+            />
           ))}
         </div>
 
-        <OfficialSourceCredits disclaimer={areaReport.disclaimer} />
+        <OfficialSourceCredits
+          heading={copy.risk.officialSourceCredits}
+          disclaimer={areaReport.disclaimer}
+        />
       </div>
     );
   }
@@ -614,11 +679,10 @@ export function RiskInspectorDrawer() {
       <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.48)] p-4 text-center">
         <MapPin className="mx-auto h-6 w-6 text-[#d4af37]/85" strokeWidth={1.6} />
         <div className="font-mono-hud mt-2 text-[11px] font-semibold tracking-[0.16em] text-[#f5f0e0]">
-          NO LOCATION SELECTED
+          {copy.risk.emptyTitle}
         </div>
         <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#9b978e]">
-          Click anywhere on Camiguin Island to inspect local hazards and nearest refuge,
-          or open Spotlight Search to select a barangay boundary.
+          {copy.risk.emptyBody}
         </p>
         <button
           type="button"
@@ -626,10 +690,13 @@ export function RiskInspectorDrawer() {
           className="font-mono-hud mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#d4af37] bg-[rgba(212,175,55,0.14)] px-3 py-1.5 text-[10px] font-semibold tracking-[0.12em] text-[#f0d060] transition-colors hover:bg-[rgba(212,175,55,0.24)]"
         >
           <Search className="h-3.5 w-3.5" />
-          <span>OPEN SEARCH (Ctrl+F)</span>
+          <span>{copy.risk.openSearchShortcut}</span>
         </button>
       </div>
-      <OfficialSourceCredits disclaimer={DEFAULT_DISCLAIMER} />
+      <OfficialSourceCredits
+        heading={copy.risk.officialSourceCredits}
+        disclaimer={localizedDisclaimer}
+      />
     </div>
   );
 }

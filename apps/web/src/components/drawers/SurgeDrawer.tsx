@@ -1,21 +1,72 @@
-import { DEFAULT_DISCLAIMER } from '@lantaw/core';
+import { getDisclaimer } from '@lantaw/core';
 import { AlertTriangle, Layers, Waves } from 'lucide-react';
 import {
   clampSurgeMeters,
-  describeSurgeAdvisoryLevel,
-  SURGE_ACCURACY_DISCLAIMER,
   SURGE_ADVISORY_BANDS,
   SURGE_MAX_METERS,
   SURGE_MIN_METERS,
   SURGE_PRESET_METERS,
   SURGE_STEP_METERS,
+  type SurgeAdvisoryBand,
 } from '../../lib/simulators';
+import { getUiCopy, type UiCopy } from '../../lib/uiCopy';
 import { useTwinStore } from '../../state/useTwinStore';
 
+function getLocalizedBand(code: SurgeAdvisoryBand['code'], copy: UiCopy) {
+  switch (code) {
+    case 'SSA 1':
+      return {
+        label: copy.surge.ssa1Label,
+        summaryLabel: copy.surge.ssa1Summary,
+        range: copy.surge.ssa1Range,
+        detail: copy.surge.ssa1Detail,
+      };
+    case 'SSA 2':
+      return {
+        label: copy.surge.ssa2Label,
+        summaryLabel: copy.surge.ssa2Summary,
+        range: copy.surge.ssa2Range,
+        detail: copy.surge.ssa2Detail,
+      };
+    case 'SSA 3':
+      return {
+        label: copy.surge.ssa3Label,
+        summaryLabel: copy.surge.ssa3Summary,
+        range: copy.surge.ssa3Range,
+        detail: copy.surge.ssa3Detail,
+      };
+    case 'SSA 4':
+      return {
+        label: copy.surge.ssa4Label,
+        summaryLabel: copy.surge.ssa4Summary,
+        range: copy.surge.ssa4Range,
+        detail: copy.surge.ssa4Detail,
+      };
+  }
+}
+
 export function SurgeDrawer() {
-  const { surgeMeters, setSurgeMeters, activeLayers, toggleLayer } = useTwinStore();
+  const { surgeMeters, setSurgeMeters, activeLayers, toggleLayer, lang } = useTwinStore();
+  const copy = getUiCopy(lang);
   const clamped = clampSurgeMeters(surgeMeters);
-  const advisory = describeSurgeAdvisoryLevel(clamped);
+
+  const matchedBand =
+    clamped > 0
+      ? (SURGE_ADVISORY_BANDS.find((entry) => clamped <= entry.maxMeters) ??
+        SURGE_ADVISORY_BANDS[SURGE_ADVISORY_BANDS.length - 1])
+      : null;
+
+  const advisory = matchedBand
+    ? {
+        ...getLocalizedBand(matchedBand.code, copy),
+        tone: matchedBand.tone,
+      }
+    : {
+        summaryLabel: copy.surge.baselineLabel,
+        detail: copy.surge.baselineDetail,
+        tone: 'nominal' as const,
+      };
+
   const surgeOverlayOn = activeLayers.has('storm_surge');
 
   const toneClass =
@@ -33,7 +84,7 @@ export function SurgeDrawer() {
         className="flex items-start gap-2 rounded-lg border border-[rgba(255,149,0,0.48)] bg-[rgba(255,149,0,0.11)] p-3 text-[11px] leading-snug text-[#ffc978]"
       >
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff9500]" />
-        <span>{SURGE_ACCURACY_DISCLAIMER}</span>
+        <span>{copy.surge.accuracyDisclaimer}</span>
       </div>
 
       {/* Numeric readout & slider */}
@@ -41,7 +92,7 @@ export function SurgeDrawer() {
         <div className="flex items-end justify-between gap-2">
           <div>
             <div className="font-mono-hud text-[9px] tracking-[0.16em] text-[#9b978e]">
-              WATER LEVEL SCENARIO
+              {copy.surge.waterLevelHeading}
             </div>
             <div className="font-mono-hud mt-0.5 text-[24px] font-semibold leading-none text-[#00e5ff]">
               +{clamped.toFixed(1)}
@@ -58,7 +109,7 @@ export function SurgeDrawer() {
             max={SURGE_MAX_METERS}
             step={SURGE_STEP_METERS}
             value={clamped}
-            aria-label="Storm surge water level in meters"
+            aria-label={copy.surge.sliderAriaLabel}
             onChange={(event) => setSurgeMeters(clampSurgeMeters(Number(event.target.value)))}
             className="lantaw-slider"
           />
@@ -70,7 +121,7 @@ export function SurgeDrawer() {
         </div>
 
         {/* Preset chips */}
-        <div className="grid grid-cols-5 gap-1.5" role="group" aria-label="Surge level presets">
+        <div className="grid grid-cols-5 gap-1.5" role="group" aria-label={copy.surge.presetsAriaLabel}>
           {SURGE_PRESET_METERS.map((preset) => {
             const active = clamped === preset;
             return (
@@ -95,7 +146,7 @@ export function SurgeDrawer() {
       {/* Illustrative band summary */}
       <div className={`rounded-lg border p-2.5 ${toneClass}`}>
         <div className="font-mono-hud text-[9.5px] font-semibold tracking-[0.14em]">
-          {advisory.label}
+          {advisory.summaryLabel}
         </div>
         <p className="mt-1 text-[11px] leading-relaxed text-[#e8e6e0]/90">
           {advisory.detail}
@@ -119,10 +170,10 @@ export function SurgeDrawer() {
           />
           <div className="min-w-0">
             <div className="text-[11.5px] font-medium text-[#f5f0e0]">
-              UP NOAH Storm Surge (Adv 1–4)
+              {copy.surge.upNoahToggleTitle}
             </div>
             <div className="text-[10px] text-[#9b978e]">
-              {surgeOverlayOn ? 'Official hazard polygons visible' : 'Click to overlay official polygons'}
+              {surgeOverlayOn ? copy.surge.upNoahToggleOn : copy.surge.upNoahToggleOff}
             </div>
           </div>
         </div>
@@ -133,39 +184,42 @@ export function SurgeDrawer() {
               : 'border-[rgba(245,240,224,0.18)] text-[#9b978e]'
           }`}
         >
-          {surgeOverlayOn ? 'ON' : 'OFF'}
+          {surgeOverlayOn ? copy.surge.onLabel : copy.surge.offLabel}
         </span>
       </button>
 
       {/* Advisory reference legend */}
       <div className="rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.44)] p-2.5">
         <div className="font-mono-hud mb-2 text-[8.5px] tracking-[0.14em] text-[#d4af37]">
-          UP NOAH ADVISORY REFERENCE
+          {copy.surge.advisoryReferenceHeading}
         </div>
         <div className="grid grid-cols-2 gap-1.5">
-          {SURGE_ADVISORY_BANDS.map((item) => (
-            <div
-              key={item.code}
-              className="flex items-center gap-2 rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.55)] px-2 py-1"
-            >
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: item.color }}
-                aria-hidden="true"
-              />
-              <div className="min-w-0 leading-tight">
-                <div className="font-mono-hud text-[9px] font-semibold text-[#f5f0e0]">
-                  {item.code} · {item.label}
+          {SURGE_ADVISORY_BANDS.map((item) => {
+            const bandCopy = getLocalizedBand(item.code, copy);
+            return (
+              <div
+                key={item.code}
+                className="flex items-center gap-2 rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.55)] px-2 py-1"
+              >
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: item.color }}
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 leading-tight">
+                  <div className="font-mono-hud text-[9px] font-semibold text-[#f5f0e0]">
+                    {item.code} · {bandCopy.label}
+                  </div>
+                  <div className="font-mono-hud text-[8px] text-[#9b978e]">{bandCopy.range}</div>
                 </div>
-                <div className="font-mono-hud text-[8px] text-[#9b978e]">{item.range}</div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
       <div className="rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.42)] p-2.5 text-[10px] leading-relaxed text-[#9b978e]">
-        {DEFAULT_DISCLAIMER}
+        {getDisclaimer(lang)}
       </div>
     </div>
   );

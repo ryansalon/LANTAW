@@ -3,11 +3,16 @@ import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import turfDistance from '@turf/distance';
 import {
   CAMIGUIN_BBOX,
-  DEFAULT_DISCLAIMER,
   HIBOK_HIBOK_CRATER,
   REFUGE_CATEGORIES,
 } from './constants';
-import { SEVERITY_LABELS, translateHazardCategory } from './translator';
+import {
+  getDisclaimer,
+  SEVERITY_LABELS,
+  translateHazardCategory,
+  translateLocationHeadline,
+  translateOverallHeadline,
+} from './translator';
 import type {
   AreaRiskReport,
   BoundaryFeature,
@@ -21,6 +26,7 @@ import type {
   HazardSeverityLevel,
   PoiFeatureCollection,
   PointRiskReport,
+  SupportedLanguage,
 } from './types';
 
 const RISK_CATEGORY_ORDER: readonly HazardCategory[] = [
@@ -120,10 +126,11 @@ function assessCategory(
   category: HazardCategory,
   manifest: DatasetManifest,
   matchingFeatures: HazardFeature[],
+  lang: SupportedLanguage = 'en',
 ): HazardCategoryAssessment {
   const datasetStatus = manifest.categories[category]?.status;
   if (datasetStatus !== 'available') {
-    const copy = translateHazardCategory(category, null, 'unavailable');
+    const copy = translateHazardCategory(category, null, 'unavailable', lang);
     return {
       category,
       status: 'unavailable',
@@ -138,7 +145,7 @@ function assessCategory(
   }
 
   if (matchingFeatures.length === 0) {
-    const copy = translateHazardCategory(category, null, 'clear');
+    const copy = translateHazardCategory(category, null, 'clear', lang);
     return {
       category,
       status: 'clear',
@@ -166,7 +173,7 @@ function assessCategory(
     subTypesSet.add(feature.properties.sub_type);
   }
 
-  const copy = translateHazardCategory(category, highestSeverityLevel, 'present');
+  const copy = translateHazardCategory(category, highestSeverityLevel, 'present', lang);
   return {
     category,
     status: 'present',
@@ -178,31 +185,6 @@ function assessCategory(
     headline: copy.headline,
     guidance: copy.guidance,
   };
-}
-
-function buildOverallHeadline(categories: HazardCategoryAssessment[]): string {
-  const present = categories.filter((c) => c.status === 'present');
-  const unavailableCount = categories.filter((c) => c.status === 'unavailable').length;
-
-  if (present.length > 0) {
-    let highest: HazardSeverityLevel = 1;
-    for (const item of present) {
-      if (item.highestSeverityLevel !== null && item.highestSeverityLevel > highest) {
-        highest = item.highestSeverityLevel;
-      }
-    }
-    const categoryWord = present.length === 1 ? 'category' : 'categories';
-    const unavailableSuffix =
-      unavailableCount > 0 ? ` (${unavailableCount} unavailable)` : '';
-    return `${SEVERITY_LABELS[highest]} hazard exposure in ${present.length} mapped ${categoryWord}${unavailableSuffix}`;
-  }
-
-  if (unavailableCount > 0) {
-    const categoryWord = unavailableCount === 1 ? 'category' : 'categories';
-    return `No hazards in available layers — ${unavailableCount} ${categoryWord} unavailable`;
-  }
-
-  return 'Not in mapped hazard zones';
 }
 
 export function evaluatePointRisk(
@@ -218,7 +200,9 @@ export function evaluatePointRisk(
     pois: PoiFeatureCollection;
     manifest: DatasetManifest;
   },
+  lang: SupportedLanguage = 'en',
 ): PointRiskReport {
+  const disclaimer = getDisclaimer(lang);
   if (!isWithinCamiguinBounds({ lat: input.lat, lng: input.lng })) {
     return {
       locationStatus: 'out_of_bounds',
@@ -229,11 +213,11 @@ export function evaluatePointRisk(
       barangay: null,
       municipality: null,
       distanceToHibokHibokKm: null,
-      overallHeadline: 'Outside Camiguin Island coverage',
+      overallHeadline: translateLocationHeadline('out_of_bounds', lang),
       categories: [],
       nearestHospital: null,
       nearestRefuge: null,
-      disclaimer: DEFAULT_DISCLAIMER,
+      disclaimer,
     };
   }
 
@@ -257,11 +241,11 @@ export function evaluatePointRisk(
       barangay: null,
       municipality: null,
       distanceToHibokHibokKm,
-      overallHeadline: 'Offshore water — outside mapped land boundaries',
+      overallHeadline: translateLocationHeadline('offshore', lang),
       categories: [],
       nearestHospital,
       nearestRefuge,
-      disclaimer: DEFAULT_DISCLAIMER,
+      disclaimer,
     };
   }
 
@@ -271,7 +255,7 @@ export function evaluatePointRisk(
         feature.properties.hazard_category === category &&
         booleanPointInPolygon(coords, feature),
     );
-    return assessCategory(category, datasets.manifest, matching);
+    return assessCategory(category, datasets.manifest, matching, lang);
   });
 
   return {
@@ -283,11 +267,11 @@ export function evaluatePointRisk(
     barangay: barangayMatch?.barangay ?? null,
     municipality: barangayMatch?.municipality ?? municipalityMatch?.properties.name ?? null,
     distanceToHibokHibokKm,
-    overallHeadline: buildOverallHeadline(categories),
+    overallHeadline: translateOverallHeadline(categories, lang),
     categories,
     nearestHospital,
     nearestRefuge,
-    disclaimer: DEFAULT_DISCLAIMER,
+    disclaimer,
   };
 }
 
@@ -298,6 +282,7 @@ export function evaluateAreaRisk(
     boundaries: BoundaryFeatureCollection;
     manifest: DatasetManifest;
   },
+  lang: SupportedLanguage = 'en',
 ): AreaRiskReport | null {
   const boundary = datasets.boundaries.features.find(
     (feature) => feature.properties.id === boundaryId,
@@ -312,7 +297,7 @@ export function evaluateAreaRisk(
         feature.properties.hazard_category === category &&
         booleanIntersects(boundary, feature),
     );
-    return assessCategory(category, datasets.manifest, matching);
+    return assessCategory(category, datasets.manifest, matching, lang);
   });
 
   return {
@@ -321,8 +306,8 @@ export function evaluateAreaRisk(
     municipality: boundary.properties.municipality,
     locationType: boundary.properties.level,
     center: boundary.properties.center,
-    overallHeadline: buildOverallHeadline(categories),
+    overallHeadline: translateOverallHeadline(categories, lang),
     categories,
-    disclaimer: DEFAULT_DISCLAIMER,
+    disclaimer: getDisclaimer(lang),
   };
 }

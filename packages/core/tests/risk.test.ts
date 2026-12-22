@@ -15,8 +15,11 @@ import {
   evaluatePointRisk,
   findBarangayAtPoint,
   findNearestFacilities,
+  getDisclaimer,
   isWithinCamiguinBounds,
   translateHazardCategory,
+  translateOverallHeadline,
+  translateSlopeSteepness,
 } from '../src/index';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -283,5 +286,189 @@ describe('evaluateAreaRisk', () => {
       manifest: baseManifest,
     });
     expect(report).toBeNull();
+  });
+
+  it('supports Cebuano (ceb) localization while keeping omitted lang identical to en', () => {
+    const enDefault = evaluateAreaRisk('brgy-mambajao-agoho', {
+      hazards,
+      boundaries,
+      manifest: baseManifest,
+    });
+    const enExplicit = evaluateAreaRisk(
+      'brgy-mambajao-agoho',
+      { hazards, boundaries, manifest: baseManifest },
+      'en',
+    );
+    expect(enDefault).toEqual(enExplicit);
+
+    const cebReport = evaluateAreaRisk(
+      'brgy-mambajao-agoho',
+      { hazards, boundaries, manifest: baseManifest },
+      'ceb',
+    );
+    expect(cebReport).not.toBeNull();
+    expect(cebReport?.disclaimer).toBe(getDisclaimer('ceb'));
+    expect(cebReport?.overallHeadline).toMatch(/namapa nga hazard/i);
+
+    const surge = cebReport?.categories.find((c) => c.category === 'storm_surge');
+    expect(surge?.status).toBe('present');
+    expect(surge?.headline).toMatch(/Dagkong Balod \/ Storm Surge/i);
+
+    const unavailableArea = evaluateAreaRisk(
+      'muni-mambajao',
+      { hazards, boundaries, manifest: cloneManifestWithUnavailableVolcanic() },
+      'ceb',
+    );
+    const volcanic = unavailableArea?.categories.find((c) => c.category === 'volcanic');
+    expect(volcanic?.status).toBe('unavailable');
+    expect(volcanic?.guidance).toContain(
+      'Walay opisyal nga datos nga makita — palihug susiha sa Camiguin MDRRMO/PHIVOLCS',
+    );
+  });
+});
+
+describe('Cebuano / Bisaya localization helpers', () => {
+  it('translates all 4 hazard categories, severities, clear, and unavailable in ceb', () => {
+    expect(translateHazardCategory('volcanic', 4, 'present', 'ceb').headline).toMatch(
+      /Taas Kaayo.*Bulkan \/ Mt\. Hibok-Hibok/i,
+    );
+    expect(translateHazardCategory('landslide', 3, 'present', 'ceb').headline).toMatch(
+      /Taas.*Pagdahili sa Yuta/i,
+    );
+    expect(translateHazardCategory('flood', 2, 'present', 'ceb').headline).toMatch(
+      /Kasarangan.*Baha/i,
+    );
+    expect(translateHazardCategory('storm_surge', 1, 'present', 'ceb').headline).toMatch(
+      /Ubos.*Dagkong Balod \/ Storm Surge/i,
+    );
+
+    const clearCeb = translateHazardCategory('flood', null, 'clear', 'ceb');
+    expect(clearCeb.headline).toBe('Wala sa namapa nga hazard zone');
+    expect(clearCeb.guidance).toMatch(/kanal|bakilid/i);
+
+    const unavailCeb = translateHazardCategory('volcanic', null, 'unavailable', 'ceb');
+    expect(unavailCeb.headline).not.toMatch(/Wala sa namapa/i);
+    expect(unavailCeb.guidance).toContain(
+      'Walay opisyal nga datos nga makita — palihug susiha sa Camiguin MDRRMO/PHIVOLCS',
+    );
+
+    expect(translateHazardCategory('landslide', 3, 'present')).toEqual(
+      translateHazardCategory('landslide', 3, 'present', 'en'),
+    );
+  });
+
+  it('provides English and Cebuano disclaimers via getDisclaimer', () => {
+    expect(getDisclaimer()).toBe(DEFAULT_DISCLAIMER);
+    expect(getDisclaimer('en')).toBe(DEFAULT_DISCLAIMER);
+    const ceb = getDisclaimer('ceb');
+    expect(ceb).not.toBe(DEFAULT_DISCLAIMER);
+    expect(ceb).toMatch(/Camiguin PDRRMO/i);
+    expect(ceb).toMatch(/MDRRMO/i);
+    expect(ceb).toMatch(/PHIVOLCS/i);
+  });
+
+  it('localizes overall headline in en and ceb without claiming clear when unavailable', () => {
+    expect(
+      translateOverallHeadline(
+        [
+          { status: 'clear', highestSeverityLevel: null },
+          { status: 'clear', highestSeverityLevel: null },
+        ],
+        'ceb',
+      ),
+    ).toBe('Wala sa namapa nga hazard zone');
+
+    expect(
+      translateOverallHeadline(
+        [
+          { status: 'clear', highestSeverityLevel: null },
+          { status: 'unavailable', highestSeverityLevel: null },
+        ],
+        'ceb',
+      ),
+    ).not.toMatch(/^Wala sa namapa nga hazard zone$/i);
+
+    expect(
+      translateOverallHeadline(
+        [
+          { status: 'present', highestSeverityLevel: 3 },
+          { status: 'unavailable', highestSeverityLevel: null },
+        ],
+        'ceb',
+      ),
+    ).toMatch(/Taas/i);
+
+    expect(
+      translateOverallHeadline(
+        [{ status: 'present', highestSeverityLevel: 2 }],
+        'en',
+      ),
+    ).toBe('Moderate hazard exposure in 1 mapped category');
+  });
+
+  it('evaluates point risk in ceb for on_island, offshore, out_of_bounds, clear, and unavailable', () => {
+    const outOfBounds = evaluatePointRisk(
+      { lat: 14.5995, lng: 120.9842, elevationM: 12, slopeDeg: 1 },
+      { hazards, boundaries, pois, manifest: baseManifest },
+      'ceb',
+    );
+    expect(outOfBounds.overallHeadline).toMatch(/Camiguin/i);
+    expect(outOfBounds.overallHeadline).not.toBe('Outside Camiguin Island coverage');
+    expect(outOfBounds.disclaimer).toBe(getDisclaimer('ceb'));
+
+    const offshore = evaluatePointRisk(
+      { lat: 9.03, lng: 124.56, elevationM: 0, slopeDeg: 0 },
+      { hazards, boundaries, pois, manifest: baseManifest },
+      'ceb',
+    );
+    expect(offshore.overallHeadline).not.toMatch(/Wala sa namapa/i);
+    expect(offshore.disclaimer).toBe(getDisclaimer('ceb'));
+
+    const clearOnIsland = evaluatePointRisk(
+      { lat: 9.122, lng: 124.661, elevationM: 45, slopeDeg: 6 },
+      { hazards, boundaries, pois, manifest: baseManifest },
+      'ceb',
+    );
+    expect(clearOnIsland.overallHeadline).toBe('Wala sa namapa nga hazard zone');
+    for (const cat of clearOnIsland.categories) {
+      expect(cat.headline).toBe('Wala sa namapa nga hazard zone');
+    }
+
+    const unavailableOnIsland = evaluatePointRisk(
+      { lat: 9.122, lng: 124.661, elevationM: 45, slopeDeg: 6 },
+      { hazards, boundaries, pois, manifest: cloneManifestWithUnavailableVolcanic() },
+      'ceb',
+    );
+    const volcanic = unavailableOnIsland.categories.find((c) => c.category === 'volcanic');
+    expect(volcanic?.guidance).toContain(
+      'Walay opisyal nga datos nga makita — palihug susiha sa Camiguin MDRRMO/PHIVOLCS',
+    );
+    expect(unavailableOnIsland.overallHeadline).not.toBe('Wala sa namapa nga hazard zone');
+  });
+
+  it('translates slope steepness bands in en and ceb', () => {
+    expect(translateSlopeSteepness(null, 'en')).toEqual({ band: 'unknown', label: 'N/A' });
+    expect(translateSlopeSteepness(null, 'ceb')).toEqual({ band: 'unknown', label: 'Walay datos' });
+    expect(translateSlopeSteepness(Number.NaN, 'ceb')).toEqual({
+      band: 'unknown',
+      label: 'Walay datos',
+    });
+    expect(translateSlopeSteepness(5, 'en')).toEqual({ band: 'gentle', label: 'Gentle' });
+    expect(translateSlopeSteepness(5, 'ceb')).toEqual({
+      band: 'gentle',
+      label: 'Patag o Hinay nga Bakilid',
+    });
+    expect(translateSlopeSteepness(12, 'en')).toEqual({ band: 'moderate', label: 'Moderate' });
+    expect(translateSlopeSteepness(12, 'ceb')).toEqual({
+      band: 'moderate',
+      label: 'Kasarangan nga Bakilid',
+    });
+    expect(translateSlopeSteepness(24, 'en')).toEqual({ band: 'steep', label: 'Steep' });
+    expect(translateSlopeSteepness(24, 'ceb')).toEqual({ band: 'steep', label: 'Bakilid' });
+    expect(translateSlopeSteepness(35, 'en')).toEqual({ band: 'very_steep', label: 'Very Steep' });
+    expect(translateSlopeSteepness(35, 'ceb')).toEqual({
+      band: 'very_steep',
+      label: 'Grabe ka Bakilid',
+    });
   });
 });
