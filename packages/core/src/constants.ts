@@ -1,4 +1,4 @@
-import type { FlyToPreset, HazardCategory } from './types';
+import type { FlyToPreset, HazardCategory, PoiCategory } from './types';
 
 export const BRAND_NAME = 'LANTAW';
 export const BRAND_TAGLINE = 'LANTAW · CAMIGUIN ISLAND AWARENESS TWIN';
@@ -33,6 +33,13 @@ export const HAZARD_CATEGORIES: readonly HazardCategory[] = [
   'landslide',
   'storm_surge',
   'volcanic',
+] as const;
+
+export const REFUGE_CATEGORIES: readonly PoiCategory[] = [
+  'evacuation_center',
+  'hospital',
+  'school',
+  'barangay_hall',
 ] as const;
 
 export const AGENCY_LINKS = {

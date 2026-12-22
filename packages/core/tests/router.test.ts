@@ -153,6 +153,60 @@ describe('buildRoadGraph', () => {
     expect(graph.nodes.size).toBe(3);
     expect(graph.adjacency.get('124.71000,9.20000')).toHaveLength(2);
   });
+
+  it('ignores duplicate edge_id entries without creating stale adjacency or orphan nodes', () => {
+    const duplicateRoads: RoadEdgeFeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            edge_id: 'dup-edge',
+            name: 'First Segment',
+            highway_class: 'primary',
+            is_circumferential: false,
+            length_m: 1000,
+            hazards: [],
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [124.7, 9.2],
+              [124.71, 9.2],
+            ],
+          },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            edge_id: 'dup-edge',
+            name: 'Duplicate Segment',
+            highway_class: 'secondary',
+            is_circumferential: false,
+            length_m: 2500,
+            hazards: ['flood'],
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [124.72, 9.21],
+              [124.73, 9.21],
+            ],
+          },
+        },
+      ],
+    };
+
+    const graph = buildRoadGraph(duplicateRoads);
+    expect(graph.edges.size).toBe(1);
+    expect(graph.edges.get('dup-edge')?.lengthM).toBe(1000);
+    expect(graph.edges.get('dup-edge')?.feature.properties.name).toBe('First Segment');
+    expect(graph.nodes.size).toBe(2);
+    expect(graph.nodes.has('124.72000,9.21000')).toBe(false);
+    expect(graph.adjacency.get('124.70000,9.20000')).toEqual([
+      { to: '124.71000,9.20000', edgeId: 'dup-edge' },
+    ]);
+  });
 });
 
 describe('findEvacuationRoute', () => {
@@ -614,5 +668,257 @@ describe('findEvacuationRoute', () => {
     });
     expect(nonRefugeResult.status).toBe('no_destinations');
     expect(nonRefugeResult.routeGeoJson).toBeNull();
+  });
+
+  it('prefers fewer active hazard crossings on an exact 4x cost tie (same destination and across destinations)', () => {
+    const tieSameDestRoads: RoadEdgeFeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            edge_id: 'short-flooded',
+            name: 'Flooded Shortcut',
+            highway_class: 'primary',
+            is_circumferential: false,
+            length_m: 1000,
+            hazards: ['flood'],
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [124.7, 9.2],
+              [124.71, 9.2],
+            ],
+          },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            edge_id: 'clean-leg-1',
+            name: 'Clean Leg 1',
+            highway_class: 'secondary',
+            is_circumferential: false,
+            length_m: 2000,
+            hazards: [],
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [124.7, 9.2],
+              [124.705, 9.21],
+            ],
+          },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            edge_id: 'clean-leg-2',
+            name: 'Clean Leg 2',
+            highway_class: 'secondary',
+            is_circumferential: false,
+            length_m: 2000,
+            hazards: [],
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [124.705, 9.21],
+              [124.71, 9.2],
+            ],
+          },
+        },
+      ],
+    };
+
+    const sameDestResult = findEvacuationRoute({
+      origin: { lat: 9.2, lng: 124.7 },
+      graph: buildRoadGraph(tieSameDestRoads),
+      destinations: [makeSyntheticPoi('dry-refuge', 124.71, 9.2)],
+      blockedEdgeIds: [],
+      activeHazardCategories: ['flood'],
+      preferHazardFree: true,
+    });
+
+    expect(sameDestResult.status).toBe('ok');
+    expect(sameDestResult.edgeIds).toEqual(['clean-leg-1', 'clean-leg-2']);
+    expect(sameDestResult.distanceMeters).toBe(4000);
+    expect(sameDestResult.hazardsCrossed).toEqual([]);
+    expect(sameDestResult.hazardFreeUnavailable).toBe(false);
+
+    const tieTwoDestRoads: RoadEdgeFeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            edge_id: 'to-flooded-dest',
+            name: 'Flooded Route',
+            highway_class: 'primary',
+            is_circumferential: false,
+            length_m: 1000,
+            hazards: ['flood'],
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [124.7, 9.2],
+              [124.71, 9.2],
+            ],
+          },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            edge_id: 'to-clean-dest',
+            name: 'Clean Route',
+            highway_class: 'secondary',
+            is_circumferential: false,
+            length_m: 4000,
+            hazards: [],
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [124.7, 9.2],
+              [124.73, 9.2],
+            ],
+          },
+        },
+      ],
+    };
+
+    const twoDestResult = findEvacuationRoute({
+      origin: { lat: 9.2, lng: 124.7 },
+      graph: buildRoadGraph(tieTwoDestRoads),
+      destinations: [
+        makeSyntheticPoi('dest-via-flood', 124.71, 9.2),
+        makeSyntheticPoi('dest-via-clean', 124.73, 9.2),
+      ],
+      blockedEdgeIds: [],
+      activeHazardCategories: ['flood'],
+      preferHazardFree: true,
+    });
+
+    expect(twoDestResult.status).toBe('ok');
+    expect(twoDestResult.destination?.id).toBe('dest-via-clean');
+    expect(twoDestResult.edgeIds).toEqual(['to-clean-dest']);
+    expect(twoDestResult.distanceMeters).toBe(4000);
+    expect(twoDestResult.hazardsCrossed).toEqual([]);
+  });
+
+  it('excludes candidate refuge POIs outside Camiguin bounds', () => {
+    const offIslandOnly = findEvacuationRoute({
+      origin: { lat: 9.2504, lng: 124.7219 },
+      graph: camiguinGraph,
+      destinations: [makeSyntheticPoi('off-island-near', 124.91, 9.25)],
+      blockedEdgeIds: [],
+    });
+
+    expect(offIslandOnly.status).toBe('no_destinations');
+    expect(offIslandOnly.destination).toBeNull();
+
+    const withOnIslandFallback = findEvacuationRoute({
+      origin: { lat: 9.2504, lng: 124.7219 },
+      graph: camiguinGraph,
+      destinations: [
+        makeSyntheticPoi('off-island-near', 124.905, 9.2504),
+        getPoi('poi-mahinog-cs'),
+      ],
+      blockedEdgeIds: [],
+    });
+
+    expect(withOnIslandFallback.status).toBe('ok');
+    expect(withOnIslandFallback.destination?.id).toBe('poi-mahinog-cs');
+  });
+
+  it('computes exact shortest path on a 2,000-node / 4,000-edge grid in under 100 ms', () => {
+    const rows = 40;
+    const cols = 50;
+    const features: RoadEdgeFeatureCollection['features'] = [];
+    const coord = (r: number, c: number): [number, number] => [
+      124.65 + c * 0.002,
+      9.12 + r * 0.002,
+    ];
+
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        if (c + 1 < cols) {
+          features.push({
+            type: 'Feature',
+            properties: {
+              edge_id: `h-${r}-${c}`,
+              name: `H ${r}-${c}`,
+              highway_class: 'residential',
+              is_circumferential: false,
+              length_m: 100,
+              hazards: [],
+            },
+            geometry: {
+              type: 'LineString',
+              coordinates: [coord(r, c), coord(r, c + 1)],
+            },
+          });
+        }
+        if (r + 1 < rows) {
+          features.push({
+            type: 'Feature',
+            properties: {
+              edge_id: `v-${r}-${c}`,
+              name: `V ${r}-${c}`,
+              highway_class: 'residential',
+              is_circumferential: false,
+              length_m: 100,
+              hazards: [],
+            },
+            geometry: {
+              type: 'LineString',
+              coordinates: [coord(r, c), coord(r + 1, c)],
+            },
+          });
+        }
+      }
+    }
+
+    // Add 90 diagonal edges (length 250m > 200m Manhattan) to hit exactly 4,000 edges.
+    for (let i = 0; i < 90; i += 1) {
+      const r = Math.floor(i / 30);
+      const c = i % 30;
+      features.push({
+        type: 'Feature',
+        properties: {
+          edge_id: `d-${r}-${c}`,
+          name: `D ${r}-${c}`,
+          highway_class: 'tertiary',
+          is_circumferential: false,
+          length_m: 250,
+          hazards: [],
+        },
+        geometry: {
+          type: 'LineString',
+          coordinates: [coord(r, c), coord(r + 1, c + 1)],
+        },
+      });
+    }
+
+    const graph = buildRoadGraph({ type: 'FeatureCollection', features });
+    expect(graph.nodes.size).toBe(2000);
+    expect(graph.edges.size).toBe(4000);
+
+    const [originLng, originLat] = coord(0, 0);
+    const [destLng, destLat] = coord(rows - 1, cols - 1);
+    const start = performance.now();
+    const result = findEvacuationRoute({
+      origin: { lat: originLat, lng: originLng },
+      graph,
+      destinations: [makeSyntheticPoi('grid-target', destLng, destLat)],
+      blockedEdgeIds: [],
+    });
+    const elapsedMs = performance.now() - start;
+
+    expect(result.status).toBe('ok');
+    expect(result.distanceMeters).toBe((rows - 1 + (cols - 1)) * 100);
+    expect(result.edgeIds).toHaveLength(rows - 1 + (cols - 1));
+    expect(elapsedMs).toBeLessThan(100);
   });
 });

@@ -1,5 +1,4 @@
 import {
-  buildRoadGraph,
   CAMIGUIN_CENTER,
   findBarangayAtPoint,
   HIBOK_HIBOK_CRATER,
@@ -15,7 +14,7 @@ import maplibregl, {
   type GeoJSONSource,
   type RasterDEMSourceSpecification,
 } from 'maplibre-gl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
 import type { LoadedCamiguinDatasets } from '../lib/dataLoader';
 import {
@@ -29,7 +28,6 @@ import {
 } from '../lib/mapStyles';
 import {
   buildSurgeWaterGeoJson,
-  computeActiveEvacuationRoute,
   type HistoricalEraSelection,
 } from '../lib/simulators';
 import type { DrawerId, LayerId } from '../lib/urlState';
@@ -1188,7 +1186,24 @@ function syncRouteOverlayLayers(
 ): boolean {
   let created = false;
   const isRouteMode = activeDrawer === 'route';
-  const networkVis = isRouteMode && datasets ? 'visible' : 'none';
+  if (!isRouteMode) {
+    for (const id of [
+      LAYER_IDS.routeNetworkHit,
+      LAYER_IDS.routeNetworkPassable,
+      LAYER_IDS.routeNetworkBlockedGlow,
+      LAYER_IDS.routeNetworkBlocked,
+      LAYER_IDS.activeRouteGlow,
+      LAYER_IDS.activeRouteCasing,
+      LAYER_IDS.activeRouteLine,
+      LAYER_IDS.routeDestHalo,
+      LAYER_IDS.routeDestCore,
+    ]) {
+      setLayerVisibility(map, id, false);
+    }
+    return false;
+  }
+
+  const networkVis = datasets ? 'visible' : 'none';
   upsertGeoJsonSource(map, SRC_ROUTE_NETWORK, buildRouteNetworkGeoJson(datasets, blockedEdgeIds));
 
   if (!map.getLayer(LAYER_IDS.routeNetworkHit)) {
@@ -1382,7 +1397,7 @@ export function MapViewport() {
     setSelectedBoundaryId,
     blockedEdgeIds,
     toggleBlockedEdge,
-    preferHazardFree,
+    activeRouteResult,
     surgeMeters,
     historicalEra,
     setActiveDrawer,
@@ -1390,32 +1405,6 @@ export function MapViewport() {
     registerMapController,
     telemetry,
   } = useTwinStore();
-
-  const roadGraph = useMemo(
-    () => (datasets ? buildRoadGraph(datasets.roads) : null),
-    [datasets],
-  );
-
-  const activeRouteResult = useMemo(() => {
-    if (activeDrawer !== 'route') return null;
-    return computeActiveEvacuationRoute({
-      origin: selectedPin,
-      graph: roadGraph,
-      pois: datasets?.pois ?? null,
-      hazards: datasets?.hazards ?? null,
-      blockedEdgeIds,
-      preferHazardFree,
-      activeLayers,
-    });
-  }, [
-    activeDrawer,
-    selectedPin,
-    roadGraph,
-    datasets,
-    blockedEdgeIds,
-    preferHazardFree,
-    activeLayers,
-  ]);
 
   const boundariesRef = useRef(datasets?.boundaries ?? null);
   const viewModeRef = useRef(viewMode);

@@ -18,6 +18,7 @@ describe('urlState', () => {
       layers: ['flood', 'volcanic'],
       basemap: 'sat',
       viewMode: '3d',
+      lang: 'en',
     });
   });
 
@@ -32,6 +33,7 @@ describe('urlState', () => {
       layers: ['flood'],
       basemap: 'night',
       viewMode: '3d',
+      lang: 'en',
     });
   });
 
@@ -51,6 +53,7 @@ describe('urlState', () => {
       layers: null,
       basemap: 'night',
       viewMode: '3d',
+      lang: 'en',
     });
 
     const parsed = parseUrlState('layers=flood,flood, boundaries ,bad,roads&basemap=civic&view=2d');
@@ -71,6 +74,7 @@ describe('urlState', () => {
       layers: ['flood', 'volcanic', 'quakes', 'terrain_3d'],
       basemap: 'sat',
       viewMode: '2d',
+      lang: 'en',
     };
 
     const query = serializeUrlState(original);
@@ -82,6 +86,7 @@ describe('urlState', () => {
       layers: [...ALL_LAYER_IDS],
       basemap: 'night',
       viewMode: '3d',
+      lang: 'en',
     };
     expect(parseUrlState(serializeUrlState(noPin))).toEqual(noPin);
 
@@ -91,6 +96,7 @@ describe('urlState', () => {
       layers: null,
       basemap: 'civic',
       viewMode: '3d',
+      lang: 'en',
     };
     expect(parseUrlState(serializeUrlState(defaultLayers))).toEqual(defaultLayers);
 
@@ -100,6 +106,7 @@ describe('urlState', () => {
       layers: [],
       basemap: 'night',
       viewMode: '2d',
+      lang: 'en',
     };
     expect(parseUrlState(serializeUrlState(emptyLayers))).toEqual(emptyLayers);
   });
@@ -123,6 +130,7 @@ describe('urlState', () => {
       layers: ['flood', 'storm_surge'],
       basemap: 'sat',
       viewMode: '3d',
+      lang: 'en',
     });
 
     // Rejects malformed / adversarial boundary IDs
@@ -142,6 +150,46 @@ describe('urlState', () => {
     expect(parseUrlState(sanitizedQuery).boundaryId).toBeNull();
   });
 
+  it('parses lang=en|ceb, rejects invalid values safely, and serializes lang=ceb only', () => {
+    expect(parseUrlState('?lang=ceb').lang).toBe('ceb');
+    expect(parseUrlState('?lang=en').lang).toBe('en');
+    expect(parseUrlState('?lang=fr').lang).toBe('en');
+    expect(parseUrlState('?lang=').lang).toBe('en');
+
+    const cebQuery = serializeUrlState({
+      pin: null,
+      boundaryId: null,
+      layers: null,
+      basemap: 'night',
+      viewMode: '3d',
+      lang: 'ceb',
+    });
+    expect(cebQuery).toContain('lang=ceb');
+    expect(parseUrlState(cebQuery).lang).toBe('ceb');
+
+    const enQuery = serializeUrlState({
+      pin: null,
+      boundaryId: null,
+      layers: null,
+      basemap: 'night',
+      viewMode: '3d',
+      lang: 'en',
+    });
+    expect(enQuery).not.toContain('lang=');
+    expect(parseUrlState(enQuery).lang).toBe('en');
+
+    const badQuery = serializeUrlState({
+      pin: null,
+      boundaryId: null,
+      layers: null,
+      basemap: 'night',
+      viewMode: '3d',
+      lang: 'fr' as unknown as TwinUrlState['lang'],
+    });
+    expect(badQuery).not.toContain('lang=');
+    expect(parseUrlState(badQuery).lang).toBe('en');
+  });
+
   it('drops out-of-bounds pin and invalid layers during serialization', () => {
     const query = serializeUrlState({
       pin: { lat: 14.5995, lng: 120.9842 },
@@ -155,6 +203,7 @@ describe('urlState', () => {
       layers: ['flood'],
       basemap: 'night',
       viewMode: '3d',
+      lang: 'en',
     });
   });
 });

@@ -5,6 +5,7 @@ import {
   CAMIGUIN_BBOX,
   DEFAULT_DISCLAIMER,
   HIBOK_HIBOK_CRATER,
+  REFUGE_CATEGORIES,
 } from './constants';
 import { SEVERITY_LABELS, translateHazardCategory } from './translator';
 import type {
@@ -18,7 +19,6 @@ import type {
   HazardFeature,
   HazardFeatureCollection,
   HazardSeverityLevel,
-  PoiCategory,
   PoiFeatureCollection,
   PointRiskReport,
 } from './types';
@@ -28,13 +28,6 @@ const RISK_CATEGORY_ORDER: readonly HazardCategory[] = [
   'landslide',
   'flood',
   'storm_surge',
-] as const;
-
-const REFUGE_CATEGORIES: readonly PoiCategory[] = [
-  'evacuation_center',
-  'hospital',
-  'school',
-  'barangay_hall',
 ] as const;
 
 export function isWithinCamiguinBounds(point: { lat: number; lng: number }): boolean {

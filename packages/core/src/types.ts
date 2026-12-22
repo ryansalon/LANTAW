@@ -9,6 +9,8 @@ import type {
 
 export type HazardCategory = 'flood' | 'landslide' | 'storm_surge' | 'volcanic';
 
+export type SupportedLanguage = 'en' | 'ceb';
+
 export type HazardSeverityLevel = 1 | 2 | 3 | 4;
 
 export type HazardSeverityLabel = 'Low' | 'Moderate' | 'High' | 'Very High';

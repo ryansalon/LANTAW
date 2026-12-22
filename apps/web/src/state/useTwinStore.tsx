@@ -1,6 +1,10 @@
 import {
+  buildRoadGraph,
   CAMIGUIN_CENTER,
+  type EvacuationRouteResult,
   type QuakeItem,
+  type RoadGraph,
+  type SupportedLanguage,
   type TelemetryEnvelope,
   type ThermalHotspot,
   type VolcanoStatus,
@@ -21,6 +25,11 @@ import {
   loadCamiguinDatasets,
   type LoadedCamiguinDatasets,
 } from '../lib/dataLoader';
+import {
+  clampSurgeMeters,
+  computeActiveEvacuationRoute,
+  toggleEdgeIdInList,
+} from '../lib/simulators';
 import {
   DEFAULT_ACTIVE_LAYERS,
   parseUrlState,
@@ -88,6 +97,8 @@ export interface TwinStoreValue {
   setBasemap: (mode: BasemapMode) => void;
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
+  lang: SupportedLanguage;
+  setLang: (lang: SupportedLanguage) => void;
   terrainExaggeration: number;
   setTerrainExaggeration: (value: number) => void;
   activeDrawer: DrawerId | null;
@@ -102,6 +113,8 @@ export interface TwinStoreValue {
   clearBlockedEdges: () => void;
   preferHazardFree: boolean;
   setPreferHazardFree: (value: boolean) => void;
+  roadGraph: RoadGraph | null;
+  activeRouteResult: EvacuationRouteResult | null;
   surgeMeters: number;
   setSurgeMeters: (meters: number) => void;
   historicalEra: 'present' | '1951' | '1871';
@@ -154,6 +167,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   const [hazardOpacity, setHazardOpacityState] = useState<number>(0.62);
   const [basemap, setBasemap] = useState<BasemapMode>(initialUrl.basemap);
   const [viewMode, setViewMode] = useState<ViewMode>(initialUrl.viewMode);
+  const [lang, setLang] = useState<SupportedLanguage>(initialUrl.lang ?? 'en');
   const [terrainExaggeration, setTerrainExaggerationState] = useState<number>(1.3);
 
   const [activeDrawer, setActiveDrawer] = useState<DrawerId | null>(
@@ -217,10 +231,11 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       layers: [...activeLayers],
       basemap,
       viewMode,
+      lang,
     });
     const nextUrl = `${window.location.pathname}${query}${window.location.hash}`;
     window.history.replaceState(null, '', nextUrl);
-  }, [selectedPin, selectedBoundaryId, activeLayers, basemap, viewMode]);
+  }, [selectedPin, selectedBoundaryId, activeLayers, basemap, viewMode, lang]);
 
   const toggleLayer = useCallback((id: LayerId) => {
     setActiveLayers((prev) => {
@@ -259,8 +274,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setSurgeMeters = useCallback((meters: number) => {
-    const clamped = Math.min(6, Math.max(0, meters));
-    setSurgeMetersState(clamped);
+    setSurgeMetersState(clampSurgeMeters(meters));
   }, []);
 
   const toggleDrawer = useCallback((drawer: DrawerId) => {
@@ -268,14 +282,38 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleBlockedEdge = useCallback((edgeId: string) => {
-    setBlockedEdgeIds((prev) =>
-      prev.includes(edgeId) ? prev.filter((id) => id !== edgeId) : [...prev, edgeId],
-    );
+    setBlockedEdgeIds((prev) => toggleEdgeIdInList(prev, edgeId));
   }, []);
 
   const clearBlockedEdges = useCallback(() => {
     setBlockedEdgeIds([]);
   }, []);
+
+  const roadGraph = useMemo(
+    () => (datasets ? buildRoadGraph(datasets.roads) : null),
+    [datasets],
+  );
+
+  const activeRouteResult = useMemo(() => {
+    if (activeDrawer !== 'route') return null;
+    return computeActiveEvacuationRoute({
+      origin: selectedPin,
+      graph: roadGraph,
+      pois: datasets?.pois ?? null,
+      hazards: datasets?.hazards ?? null,
+      blockedEdgeIds,
+      preferHazardFree,
+      activeLayers,
+    });
+  }, [
+    activeDrawer,
+    selectedPin,
+    roadGraph,
+    datasets,
+    blockedEdgeIds,
+    preferHazardFree,
+    activeLayers,
+  ]);
 
   const setTelemetry = useCallback((update: TelemetryUpdater) => {
     setTelemetryState((prev) =>
@@ -297,6 +335,8 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setBasemap,
       viewMode,
       setViewMode,
+      lang,
+      setLang,
       terrainExaggeration,
       setTerrainExaggeration,
       activeDrawer,
@@ -311,6 +351,8 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       clearBlockedEdges,
       preferHazardFree,
       setPreferHazardFree,
+      roadGraph,
+      activeRouteResult,
       surgeMeters,
       setSurgeMeters,
       historicalEra,
@@ -335,6 +377,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setHazardOpacity,
       basemap,
       viewMode,
+      lang,
       terrainExaggeration,
       setTerrainExaggeration,
       activeDrawer,
@@ -345,6 +388,8 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       toggleBlockedEdge,
       clearBlockedEdges,
       preferHazardFree,
+      roadGraph,
+      activeRouteResult,
       surgeMeters,
       setSurgeMeters,
       historicalEra,

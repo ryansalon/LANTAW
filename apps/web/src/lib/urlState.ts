@@ -1,4 +1,4 @@
-import { isWithinCamiguinBounds } from '@lantaw/core';
+import { isWithinCamiguinBounds, type SupportedLanguage } from '@lantaw/core';
 
 export type BasemapMode = 'night' | 'sat' | 'civic';
 export type ViewMode = '3d' | '2d';
@@ -68,6 +68,7 @@ export interface TwinUrlState {
   layers: LayerId[] | null;
   basemap: BasemapMode;
   viewMode: ViewMode;
+  lang?: SupportedLanguage;
 }
 
 function parseFiniteNumber(raw: string | null): number | null {
@@ -113,12 +114,16 @@ export function parseUrlState(search: string): TwinUrlState {
   const rawView = params.get('view')?.trim() ?? '';
   const viewMode: ViewMode = VALID_VIEWS.has(rawView) ? (rawView as ViewMode) : '3d';
 
+  const rawLang = params.get('lang')?.trim() ?? '';
+  const lang: SupportedLanguage = rawLang === 'ceb' ? 'ceb' : 'en';
+
   return {
     pin,
     boundaryId,
     layers,
     basemap,
     viewMode,
+    lang,
   };
 }
 
@@ -156,6 +161,10 @@ export function serializeUrlState(state: TwinUrlState): string {
   const viewMode: ViewMode = VALID_VIEWS.has(state.viewMode) ? state.viewMode : '3d';
   params.set('basemap', basemap);
   params.set('view', viewMode);
+
+  if (state.lang === 'ceb') {
+    params.set('lang', 'ceb');
+  }
 
   const query = params.toString();
   return query ? `?${query}` : '';

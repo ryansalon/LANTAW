@@ -1,24 +1,17 @@
 import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 import turfDistance from '@turf/distance';
 import type { Feature, LineString } from 'geojson';
+import { REFUGE_CATEGORIES } from './constants';
 import { isWithinCamiguinBounds } from './risk';
 import type {
   EvacuationRouteResult,
   FacilityDistance,
   HazardCategory,
   HazardFeatureCollection,
-  PoiCategory,
   PoiFeature,
   RoadEdgeFeature,
   RoadEdgeFeatureCollection,
 } from './types';
-
-const REFUGE_CATEGORIES: readonly PoiCategory[] = [
-  'evacuation_center',
-  'hospital',
-  'school',
-  'barangay_hall',
-] as const;
 
 const MAX_ORIGIN_SNAP_KM = 5;
 const HAZARD_EDGE_WEIGHT_MULTIPLIER = 4;
@@ -64,13 +57,77 @@ export interface EvacuationRouteOptions {
 
 interface DijkstraResult {
   cost: Map<string, number>;
+  hazardCrossings: Map<string, number>;
   distanceM: Map<string, number>;
   parent: Map<string, { prevNode: string; edgeId: string }>;
+}
+
+interface HeapItem {
+  nodeId: string;
+  cost: number;
+  hazardCrossings: number;
+  distanceM: number;
+}
+
+function compareHeapItems(a: HeapItem, b: HeapItem): number {
+  if (a.cost !== b.cost) return a.cost - b.cost;
+  if (a.hazardCrossings !== b.hazardCrossings) {
+    return a.hazardCrossings - b.hazardCrossings;
+  }
+  return a.distanceM - b.distanceM;
+}
+
+class MinHeap {
+  private items: HeapItem[] = [];
+
+  push(item: HeapItem): void {
+    const items = this.items;
+    items.push(item);
+    let index = items.length - 1;
+    while (index > 0) {
+      const parentIndex = (index - 1) >> 1;
+      if (compareHeapItems(items[index], items[parentIndex]) >= 0) break;
+      const tmp = items[index];
+      items[index] = items[parentIndex];
+      items[parentIndex] = tmp;
+      index = parentIndex;
+    }
+  }
+
+  pop(): HeapItem | undefined {
+    const items = this.items;
+    if (items.length === 0) return undefined;
+    const top = items[0];
+    const last = items.pop()!;
+    if (items.length > 0) {
+      items[0] = last;
+      let index = 0;
+      const length = items.length;
+      while (true) {
+        const left = (index << 1) + 1;
+        const right = left + 1;
+        let smallest = index;
+        if (left < length && compareHeapItems(items[left], items[smallest]) < 0) {
+          smallest = left;
+        }
+        if (right < length && compareHeapItems(items[right], items[smallest]) < 0) {
+          smallest = right;
+        }
+        if (smallest === index) break;
+        const tmp = items[index];
+        items[index] = items[smallest];
+        items[smallest] = tmp;
+        index = smallest;
+      }
+    }
+    return top;
+  }
 }
 
 interface RouteCandidate {
   poi: PoiFeature;
   cost: number;
+  hazardCrossings: number;
   distanceMeters: number;
   straightLineKm: number;
   destinationHazards: HazardCategory[];
@@ -86,6 +143,19 @@ function isActiveHazard(
   activeSet: Set<HazardCategory> | null,
 ): boolean {
   return activeSet === null || activeSet.has(category);
+}
+
+function countActiveHazards(
+  hazards: readonly HazardCategory[],
+  activeSet: Set<HazardCategory> | null,
+): number {
+  let count = 0;
+  for (const category of hazards) {
+    if (isActiveHazard(category, activeSet)) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 function ensureNode(
@@ -108,6 +178,9 @@ export function buildRoadGraph(roads: RoadEdgeFeatureCollection): RoadGraph {
   const adjacency = new Map<string, AdjacencyEntry[]>();
 
   for (const feature of roads.features) {
+    const edgeId = feature.properties.edge_id;
+    if (edges.has(edgeId)) continue;
+
     const rawCoords = feature.geometry.coordinates;
     if (rawCoords.length < 2) continue;
 
@@ -128,7 +201,6 @@ export function buildRoadGraph(roads: RoadEdgeFeatureCollection): RoadGraph {
 
     const from = ensureNode(nodes, adjacency, start[0], start[1]);
     const to = ensureNode(nodes, adjacency, end[0], end[1]);
-    const edgeId = feature.properties.edge_id;
     const rawLength = feature.properties.length_m;
     const lengthM = Number.isFinite(rawLength) && rawLength >= 0 ? rawLength : 0;
     const hazards = [...new Set(feature.properties.hazards)].sort();
@@ -182,26 +254,20 @@ function runDijkstra(
   applyHazardPenalty: boolean,
 ): DijkstraResult {
   const cost = new Map<string, number>([[startNodeId, 0]]);
+  const hazardCrossings = new Map<string, number>([[startNodeId, 0]]);
   const distanceM = new Map<string, number>([[startNodeId, 0]]);
   const parent = new Map<string, { prevNode: string; edgeId: string }>();
   const visited = new Set<string>();
+  const heap = new MinHeap();
+  heap.push({ nodeId: startNodeId, cost: 0, hazardCrossings: 0, distanceM: 0 });
 
   while (true) {
-    let currentId: string | null = null;
-    let currentCost = Number.POSITIVE_INFINITY;
+    const current = heap.pop();
+    if (!current) break;
+    if (visited.has(current.nodeId)) continue;
+    visited.add(current.nodeId);
 
-    for (const [nodeId, nodeCost] of cost.entries()) {
-      if (!visited.has(nodeId) && nodeCost < currentCost) {
-        currentCost = nodeCost;
-        currentId = nodeId;
-      }
-    }
-
-    if (currentId === null) break;
-    visited.add(currentId);
-
-    const currentDistance = distanceM.get(currentId) ?? 0;
-    const neighbors = graph.adjacency.get(currentId);
+    const neighbors = graph.adjacency.get(current.nodeId);
     if (!neighbors) continue;
 
     for (const neighbor of neighbors) {
@@ -209,31 +275,46 @@ function runDijkstra(
       const edge = graph.edges.get(neighbor.edgeId);
       if (!edge) continue;
 
-      const crossesActiveHazard = edge.hazards.some((category) =>
-        isActiveHazard(category, activeHazardSet),
-      );
+      const activeHazardCount = applyHazardPenalty
+        ? countActiveHazards(edge.hazards, activeHazardSet)
+        : 0;
       const edgeCost =
-        applyHazardPenalty && crossesActiveHazard
+        applyHazardPenalty && activeHazardCount > 0
           ? edge.lengthM * HAZARD_EDGE_WEIGHT_MULTIPLIER
           : edge.lengthM;
-      const nextCost = currentCost + edgeCost;
-      const nextDistance = currentDistance + edge.lengthM;
+      const nextCost = current.cost + edgeCost;
+      const nextHazardCrossings = current.hazardCrossings + activeHazardCount;
+      const nextDistance = current.distanceM + edge.lengthM;
+
       const existingCost = cost.get(neighbor.to) ?? Number.POSITIVE_INFINITY;
+      const existingHazardCrossings =
+        hazardCrossings.get(neighbor.to) ?? Number.POSITIVE_INFINITY;
       const existingDistance =
         distanceM.get(neighbor.to) ?? Number.POSITIVE_INFINITY;
 
-      if (
+      const isBetter =
         nextCost < existingCost ||
-        (nextCost === existingCost && nextDistance < existingDistance)
-      ) {
+        (nextCost === existingCost &&
+          (nextHazardCrossings < existingHazardCrossings ||
+            (nextHazardCrossings === existingHazardCrossings &&
+              nextDistance < existingDistance)));
+
+      if (isBetter) {
         cost.set(neighbor.to, nextCost);
+        hazardCrossings.set(neighbor.to, nextHazardCrossings);
         distanceM.set(neighbor.to, nextDistance);
-        parent.set(neighbor.to, { prevNode: currentId, edgeId: neighbor.edgeId });
+        parent.set(neighbor.to, { prevNode: current.nodeId, edgeId: neighbor.edgeId });
+        heap.push({
+          nodeId: neighbor.to,
+          cost: nextCost,
+          hazardCrossings: nextHazardCrossings,
+          distanceM: nextDistance,
+        });
       }
     }
   }
 
-  return { cost, distanceM, parent };
+  return { cost, hazardCrossings, distanceM, parent };
 }
 
 function reconstructRouteGeometry(
@@ -353,8 +434,15 @@ function buildCandidates(
   const candidates: RouteCandidate[] = [];
   for (const entry of destinations) {
     const cost = dijkstra.cost.get(entry.nodeId);
+    const hazardCrossings = dijkstra.hazardCrossings.get(entry.nodeId);
     const distanceMeters = dijkstra.distanceM.get(entry.nodeId);
-    if (cost === undefined || distanceMeters === undefined) continue;
+    if (
+      cost === undefined ||
+      hazardCrossings === undefined ||
+      distanceMeters === undefined
+    ) {
+      continue;
+    }
 
     const [destLng, destLat] = entry.poi.geometry.coordinates;
     const straightLineKm = turfDistance(
@@ -367,6 +455,7 @@ function buildCandidates(
       poi: entry.poi,
       nodeId: entry.nodeId,
       cost,
+      hazardCrossings,
       distanceMeters,
       straightLineKm,
       destinationHazards: entry.destinationHazards,
@@ -377,6 +466,9 @@ function buildCandidates(
 
 function compareCandidates(a: RouteCandidate, b: RouteCandidate): number {
   if (a.cost !== b.cost) return a.cost - b.cost;
+  if (a.hazardCrossings !== b.hazardCrossings) {
+    return a.hazardCrossings - b.hazardCrossings;
+  }
   if (a.distanceMeters !== b.distanceMeters) return a.distanceMeters - b.distanceMeters;
   if (a.straightLineKm !== b.straightLineKm) return a.straightLineKm - b.straightLineKm;
   return a.poi.properties.id.localeCompare(b.poi.properties.id);
@@ -457,8 +549,7 @@ export function findEvacuationRoute(
     const [lng, lat] = poi.geometry.coordinates;
     return (
       REFUGE_CATEGORIES.includes(poi.properties.category) &&
-      Number.isFinite(lng) &&
-      Number.isFinite(lat)
+      isWithinCamiguinBounds({ lat, lng })
     );
   });
 

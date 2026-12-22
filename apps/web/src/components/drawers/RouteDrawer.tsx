@@ -1,5 +1,4 @@
 import {
-  buildRoadGraph,
   DEFAULT_DISCLAIMER,
   type HazardCategory,
 } from '@lantaw/core';
@@ -18,10 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo } from 'react';
-import {
-  computeActiveEvacuationRoute,
-  formatRouteDistance,
-} from '../../lib/simulators';
+import { formatRouteDistance } from '../../lib/simulators';
 import { useTwinStore } from '../../state/useTwinStore';
 
 const HAZARD_CHIP_META: Record<HazardCategory, { label: string; className: string }> = {
@@ -57,15 +53,10 @@ export function RouteDrawer() {
     clearBlockedEdges,
     preferHazardFree,
     setPreferHazardFree,
-    activeLayers,
+    activeRouteResult: routeResult,
     mapControllerRef,
     setActiveDrawer,
   } = useTwinStore();
-
-  const roadGraph = useMemo(
-    () => (datasets ? buildRoadGraph(datasets.roads) : null),
-    [datasets],
-  );
 
   const edgeNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -75,20 +66,6 @@ export function RouteDrawer() {
     }
     return map;
   }, [datasets]);
-
-  const routeResult = useMemo(
-    () =>
-      computeActiveEvacuationRoute({
-        origin: selectedPin,
-        graph: roadGraph,
-        pois: datasets?.pois ?? null,
-        hazards: datasets?.hazards ?? null,
-        blockedEdgeIds,
-        preferHazardFree,
-        activeLayers,
-      }),
-    [selectedPin, roadGraph, datasets, blockedEdgeIds, preferHazardFree, activeLayers],
-  );
 
   const handleFocusDestination = () => {
     if (!routeResult?.destination) return;
