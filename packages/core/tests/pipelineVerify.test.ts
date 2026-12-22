@@ -5,6 +5,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 // @ts-expect-error ESM verification script lives outside @lantaw/core src
 import { verifyAssetsDirectory } from '../../../scripts/gis-pipeline/verify-assets.mjs';
+// @ts-expect-error ESM extraction script lives outside @lantaw/core src
+import {
+  inferNoahCategory,
+  inferSeverityLevel,
+  inferVolcanicSubType,
+  normalizeOsmResponse,
+  parseOgrinfoLayers,
+  updateDatasetManifest,
+} from '../../../scripts/gis-pipeline/extract-camiguin.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REAL_DATA_DIR = path.resolve(__dirname, '../../../apps/web/public/data');
@@ -228,5 +237,161 @@ describe('verifyAssetsDirectory', () => {
     expect(
       result.checkedFiles.some((f: { file: string }) => f.file === 'camiguin-terrain.pmtiles'),
     ).toBe(true);
+  });
+});
+
+describe('extract-camiguin pure helpers', () => {
+  it('infers NOAH category from parent directories and ignores substrings and property keys', () => {
+    const surgeFromDir = inferNoahCategory('/tmp/noah/storm_surge/camiguin.shp', {});
+    expect(surgeFromDir.category).toBe('storm_surge');
+
+    const landslideFromDir = inferNoahCategory('/tmp/noah/landslide/layer.shp', {
+      LEVEL: '3',
+    });
+    expect(landslideFromDir).toEqual({
+      category: 'landslide',
+      subType: 'landslide_high',
+      level: 3,
+    });
+
+    const flood100 = inferNoahCategory('/tmp/noah/flood_100yr/camiguin.shp', {
+      high_risk_flag: 'none',
+      note: 'road passable in dry weather',
+    });
+    expect(flood100).toEqual({
+      category: 'flood',
+      subType: 'flood_100yr',
+      level: 3,
+    });
+  });
+
+  it('infers severe defaults for uncoded volcanic layers and flood_100yr without matching keys', () => {
+    expect(
+      inferSeverityLevel({ description: 'Hibok-Hibok zone' }, {
+        category: 'volcanic',
+        subType: 'pyroclastic_density_current',
+      }),
+    ).toBe(4);
+    expect(
+      inferSeverityLevel({}, { category: 'volcanic', subType: 'lava_flow' }),
+    ).toBe(4);
+    expect(
+      inferSeverityLevel({}, { category: 'volcanic', subType: 'ballistic_projectile' }),
+    ).toBe(4);
+    expect(
+      inferSeverityLevel({}, { category: 'volcanic', subType: 'lahar' }),
+    ).toBe(3);
+    expect(
+      inferSeverityLevel({}, { category: 'flood', subType: 'flood_100yr' }),
+    ).toBe(3);
+    expect(
+      inferSeverityLevel({ very_high_field: 'unknown' }, { category: 'flood' }),
+    ).toBe(1);
+    expect(inferSeverityLevel({ Var: true }, {})).toBe(1);
+
+    expect(inferVolcanicSubType({}, 'Pyroclastic Flow Hazard')).toBe(
+      'pyroclastic_density_current',
+    );
+    expect(inferVolcanicSubType({}, 'Lahar_Channels')).toBe('lahar');
+  });
+
+  it('parses multi-layer ogrinfo output cleanly', () => {
+    const sample = [
+      '1: Pyroclastic Density Current (Polygon)',
+      '2: Lava Flow (3D Multi Polygon)',
+      '3: Lahar Hazard Zone',
+      '4: Pyroclastic Density Current (Polygon)',
+    ].join('\n');
+
+    expect(parseOgrinfoLayers(sample)).toEqual([
+      'Pyroclastic Density Current',
+      'Lava Flow',
+      'Lahar Hazard Zone',
+    ]);
+  });
+
+  it('preserves distinct identically named OSM POIs across Camiguin', () => {
+    const data = {
+      elements: [
+        {
+          type: 'node',
+          id: 101,
+          lat: 9.25,
+          lon: 124.72,
+          tags: { amenity: 'townhall', name: 'Barangay Hall' },
+        },
+        {
+          type: 'node',
+          id: 102,
+          lat: 9.15,
+          lon: 124.78,
+          tags: { amenity: 'townhall', name: 'Barangay Hall' },
+        },
+        {
+          type: 'node',
+          id: 102,
+          lat: 9.15,
+          lon: 124.78,
+          tags: { amenity: 'townhall', name: 'Barangay Hall' },
+        },
+      ],
+    };
+
+    const { poiCollection } = normalizeOsmResponse(data, null, null);
+    expect(poiCollection.features).toHaveLength(2);
+    expect(poiCollection.features.map((f: { properties: { id: string } }) => f.properties.id)).toEqual([
+      'osm-node-101',
+      'osm-node-102',
+    ]);
+    for (const feat of poiCollection.features) {
+      expect(feat.properties.verification_status).toBe('osm_unverified');
+    }
+  });
+
+  it('keeps dev_fixture on partial official extracts and preserves untouched category notes', () => {
+    const dir = createTempDir();
+    copyRealFixturesTo(dir);
+
+    updateDatasetManifest(dir, {
+      refreshedCategories: ['volcanic'],
+      fileUpdates: {
+        hazardsQuery: {
+          path: '/data/camiguin-hazards-query.geojson',
+          description: 'Normalized Camiguin polygon hazard query dataset.',
+        },
+      },
+    });
+
+    const partial = JSON.parse(
+      fs.readFileSync(path.join(dir, 'dataset-manifest.json'), 'utf8'),
+    );
+    expect(partial.datasetMode).toBe('dev_fixture');
+    expect(partial.categories.flood.note).toContain('dev fixture');
+    expect(partial.categories.landslide.note).toContain('dev fixture');
+    expect(partial.categories.storm_surge.note).toContain('dev fixture');
+    expect(partial.categories.volcanic.note).not.toContain('dev fixture');
+    expect(partial.files.hazardsQuery.path).toBe('/data/camiguin-hazards-query.geojson');
+
+    // Even with --mark-official, fixture notes remaining must keep dev_fixture.
+    updateDatasetManifest(dir, {
+      refreshedCategories: ['volcanic'],
+      markOfficial: true,
+    });
+    const stillPartial = JSON.parse(
+      fs.readFileSync(path.join(dir, 'dataset-manifest.json'), 'utf8'),
+    );
+    expect(stillPartial.datasetMode).toBe('dev_fixture');
+
+    // Refreshing all 4 categories clears all fixture notes and promotes to official_extract.
+    updateDatasetManifest(dir, {
+      refreshedCategories: ['flood', 'landslide', 'storm_surge', 'volcanic'],
+    });
+    const full = JSON.parse(
+      fs.readFileSync(path.join(dir, 'dataset-manifest.json'), 'utf8'),
+    );
+    expect(full.datasetMode).toBe('official_extract');
+    for (const cat of ['flood', 'landslide', 'storm_surge', 'volcanic']) {
+      expect(full.categories[cat].note).not.toContain('dev fixture');
+    }
   });
 });

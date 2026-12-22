@@ -18,7 +18,7 @@ Both scripts run on pure **Node.js 24 ESM built-ins** (no `npm install` needed i
 | Tool | Required For | Install |
 | --- | --- | --- |
 | `pmtiles` (`go-pmtiles`) | `terrain`, `base` | **Windows:** `scoop install pmtiles` or download from [protomaps/go-pmtiles releases](https://github.com/protomaps/go-pmtiles/releases)<br>**macOS:** `brew install protomaps/tap/go-pmtiles`<br>**Linux:** download release binary to `/usr/local/bin` |
-| `ogr2ogr` (GDAL) | `noah`, `volcanic` | **Windows:** [OSGeo4W](https://trac.osgeo.org/osgeo4w/), `conda install -c conda-forge gdal`, or WSL2 `sudo apt install gdal-bin`<br>**macOS:** `brew install gdal`<br>**Linux:** `sudo apt install gdal-bin` |
+| `ogr2ogr` / `ogrinfo` (GDAL) | `noah`, `volcanic` | **Windows:** [OSGeo4W](https://trac.osgeo.org/osgeo4w/), `conda install -c conda-forge gdal`, or WSL2 `sudo apt install gdal-bin`<br>**macOS:** `brew install gdal`<br>**Linux:** `sudo apt install gdal-bin` |
 | `tippecanoe` *(optional)* | Vector tile output (`camiguin-hazards.pmtiles`) | **Windows:** run inside WSL2 (`sudo apt install tippecanoe` or build from [felt/tippecanoe](https://github.com/felt/tippecanoe))<br>**macOS:** `brew install tippecanoe`<br>**Linux:** `sudo apt install tippecanoe` |
 
 Verify availability or preview the full pipeline without modifying any files:
@@ -70,7 +70,7 @@ node scripts/gis-pipeline/extract-camiguin.mjs --step=noah \
   --noah-dir=./downloads/noah-camiguin
 ```
 
-This clips every layer to `124.55 9.02 124.9 9.35`, reprojects to `EPSG:4326`, normalizes attributes into `HazardProperties` (`source_agency: "UP NOAH"`), merges with non-NOAH agency features (e.g., MGB, DOST-PHIVOLCS) in `camiguin-hazards-query.geojson`, flips `datasetMode` to `"official_extract"`, and builds `camiguin-hazards.pmtiles` if `tippecanoe` is installed.
+This clips every layer to `124.55 9.02 124.9 9.35`, reprojects to `EPSG:4326`, normalizes attributes into `HazardProperties` (`source_agency: "UP NOAH"`), registers `files.hazardsQuery` in `dataset-manifest.json`, merges with non-NOAH agency features (e.g., MGB, DOST-PHIVOLCS) in `camiguin-hazards-query.geojson`, keeps `datasetMode: "dev_fixture"` until all 4 categories are refreshed from official extracts (or `--mark-official` is passed once no dev-fixture notes remain), and builds `camiguin-hazards.pmtiles` if `tippecanoe` is installed.
 
 ### DOST-PHIVOLCS Mt. Hibok-Hibok Volcanic Hazards (`volcanic`)
 Download the official Hibok-Hibok `.kmz` package from DOST-PHIVOLCS GISWeb, then run:
@@ -80,7 +80,7 @@ node scripts/gis-pipeline/extract-camiguin.mjs --step=volcanic \
   --phivolcs-kmz=./downloads/hibok-hibok-hazards.kmz
 ```
 
-This clips polygons to Camiguin bounds, normalizes volcanic sub-types (`pyroclastic_flow`, `lava_flow`, `lahar`, `tephra_fall`, `ballistic_projectile`), merges into `camiguin-hazards-query.geojson` (`source_agency: "DOST-PHIVOLCS"`), flips `datasetMode` to `"official_extract"`, and refreshes `camiguin-hazards.pmtiles` if `tippecanoe` is installed.
+This enumerates KML layers with `ogrinfo -so -q`, converts each layer individually via `ogr2ogr` clipped to Camiguin bounds, normalizes volcanic sub-types (`pyroclastic_density_current`, `lava_flow`, `lahar`, `tephra_fall`, `ballistic_projectile`) using both layer name and property values, registers `files.hazardsQuery`, merges into `camiguin-hazards-query.geojson` (`source_agency: "DOST-PHIVOLCS"`), leaves untouched dev-fixture category notes and `datasetMode: "dev_fixture"` intact on partial extracts, and refreshes `camiguin-hazards.pmtiles` if `tippecanoe` is installed.
 
 ### Full Run (`all`)
 

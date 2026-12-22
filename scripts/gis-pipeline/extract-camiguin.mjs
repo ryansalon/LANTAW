@@ -38,6 +38,14 @@ const TOOL_SPECS = {
       'Linux:   sudo apt install gdal-bin',
     ],
   },
+  ogrinfo: {
+    versionArgs: ['--version'],
+    install: [
+      'Windows: bundled with GDAL via OSGeo4W (https://trac.osgeo.org/osgeo4w/) or Conda (`conda install -c conda-forge gdal`) or WSL2 `sudo apt install gdal-bin`',
+      'macOS:   brew install gdal',
+      'Linux:   sudo apt install gdal-bin',
+    ],
+  },
   tippecanoe: {
     versionArgs: ['--version'],
     install: [
@@ -61,6 +69,7 @@ Options:
   --noah-dir=<dir>        Local directory containing UP NOAH shapefiles/GeoJSONs (from ${NOAH_HF_DATASET_URL})
   --phivolcs-kmz=<path>   Local DOST-PHIVOLCS Hibok-Hibok hazard .kmz file path
   --out-dir=<dir>         Output directory (default: apps/web/public/data)
+  --mark-official         Promote datasetMode to official_extract when no dev-fixture notes remain
   --help, -h              Show this help message
 `);
 }
@@ -77,6 +86,7 @@ function parseArgs(argv) {
     noahDir: null,
     phivolcsKmz: null,
     outDir: DEFAULT_OUT_DIR,
+    markOfficial: false,
     help: false,
   };
 
@@ -85,6 +95,8 @@ function parseArgs(argv) {
       opts.help = true;
     } else if (arg === '--dry-run') {
       opts.dryRun = true;
+    } else if (arg === '--mark-official') {
+      opts.markOfficial = true;
     } else if (arg.startsWith('--step=')) {
       opts.step = arg.slice('--step='.length).trim().toLowerCase();
     } else if (arg.startsWith('--protomaps-url=')) {
@@ -334,7 +346,7 @@ function resolveAdminLocation(lng, lat, boundariesFc) {
   return { municipality, barangay };
 }
 
-function normalizeOsmResponse(data, boundariesFc, hazardsFc) {
+export function normalizeOsmResponse(data, boundariesFc, hazardsFc) {
   const elements = Array.isArray(data?.elements) ? data.elements : [];
   const pois = [];
   const seenPoiKeys = new Set();
@@ -347,12 +359,16 @@ function normalizeOsmResponse(data, boundariesFc, hazardsFc) {
     if (!inCamiguinBbox(lng, lat)) continue;
     const name = el.tags?.name?.trim();
     if (!name) continue;
-    const dedupeKey = `${category}:${name.toLowerCase()}`;
-    if (seenPoiKeys.has(dedupeKey)) continue;
-    seenPoiKeys.add(dedupeKey);
 
     const roundedLng = roundCoord(lng);
     const roundedLat = roundCoord(lat);
+    const dedupeKey =
+      el.type && el.id !== undefined && el.id !== null
+        ? `${el.type}-${el.id}`
+        : `${category}:${name.toLowerCase()}:${roundedLat.toFixed(4)},${roundedLng.toFixed(4)}`;
+    if (seenPoiKeys.has(dedupeKey)) continue;
+    seenPoiKeys.add(dedupeKey);
+
     const { municipality, barangay } = resolveAdminLocation(
       roundedLng,
       roundedLat,
@@ -473,14 +489,63 @@ function severityLabelFromLevel(level) {
   return 'Low';
 }
 
-function inferSeverityLevel(props) {
+function extractPropertyValuesText(props) {
+  if (!props || typeof props !== 'object') return '';
+  const values = [];
+  const stack = Object.values(props);
+  while (stack.length > 0) {
+    const value = stack.pop();
+    if (typeof value === 'string' || typeof value === 'number') {
+      values.push(String(value));
+    } else if (Array.isArray(value)) {
+      for (const item of value) stack.push(item);
+    } else if (value && typeof value === 'object') {
+      for (const nested of Object.values(value)) stack.push(nested);
+    }
+  }
+  return values.join(' ').toLowerCase();
+}
+
+const RE_SURGE = /(?:^|[^a-z0-9])(storm[\s_-]?surge|surge|ssa)(?:$|[^a-z0-9])/i;
+const RE_LANDSLIDE = /(?:^|[^a-z0-9])(landslide|slope|lnd)(?:$|[^a-z0-9])/i;
+const RE_100YR = /(?:^|[^a-z0-9])100[\s_-]?(?:yr|year)(?:$|[^a-z0-9])/i;
+const RE_25YR = /(?:^|[^a-z0-9])25[\s_-]?(?:yr|year)(?:$|[^a-z0-9])/i;
+const RE_5YR = /(?:^|[^a-z0-9])5[\s_-]?(?:yr|year)(?:$|[^a-z0-9])/i;
+const RE_VERY_HIGH = /(?:^|[^a-z0-9])(very[\s_-]+high|ssa[\s_-]*4|pdz|permanent[\s_-]+danger[\s_-]+zone)(?:$|[^a-z0-9])/i;
+const RE_HIGH = /(?:^|[^a-z0-9])(high|ssa[\s_-]*3)(?:$|[^a-z0-9])/i;
+const RE_MODERATE = /(?:^|[^a-z0-9])(moderate|medium|ssa[\s_-]*2)(?:$|[^a-z0-9])/i;
+const RE_LOW = /(?:^|[^a-z0-9])(low|ssa[\s_-]*1)(?:$|[^a-z0-9])/i;
+const RE_PYROCLASTIC = /(?:^|[^a-z0-9])(pyroclastic(?:[\s_-]+density[\s_-]+current|[\s_-]+flow)?|pdc)(?:$|[^a-z0-9])/i;
+const RE_LAVA = /(?:^|[^a-z0-9])lava(?:[\s_-]+flow)?(?:$|[^a-z0-9])/i;
+const RE_LAHAR = /(?:^|[^a-z0-9])lahar(?:$|[^a-z0-9])/i;
+const RE_BALLISTIC = /(?:^|[^a-z0-9])ballistic(?:[\s_-]+projectile)?(?:$|[^a-z0-9])/i;
+const RE_TEPHRA = /(?:^|[^a-z0-9])(tephra|ash(?:fall)?)(?:$|[^a-z0-9])/i;
+
+const SUBTYPE_DEFAULT_SEVERITY = {
+  pyroclastic_density_current: 4,
+  pyroclastic_flow: 4,
+  lava_flow: 4,
+  ballistic_projectile: 4,
+  ssa_4: 4,
+  lahar: 3,
+  flood_100yr: 3,
+  ssa_3: 3,
+  flood_25yr: 2,
+  tephra_fall: 2,
+  ssa_2: 2,
+  flood_5yr: 1,
+  ssa_1: 1,
+};
+
+export function inferSeverityLevel(props = {}, context = {}) {
+  const safeProps = props && typeof props === 'object' ? props : {};
   const numericCandidates = [
-    props.Var,
-    props.VAR,
-    props.SSA,
-    props.LEVEL,
-    props.severity_level,
-    props.HAZ_CODE,
+    safeProps.Var,
+    safeProps.VAR,
+    safeProps.SSA,
+    safeProps.LEVEL,
+    safeProps.severity_level,
+    safeProps.HAZ_CODE,
   ];
   for (const raw of numericCandidates) {
     if (typeof raw !== 'number' && (typeof raw !== 'string' || raw.trim() === '')) {
@@ -489,47 +554,80 @@ function inferSeverityLevel(props) {
     const n = Number(raw);
     if (Number.isInteger(n) && n >= 1 && n <= 4) return n;
   }
-  const text = JSON.stringify(props).toLowerCase();
-  if (text.includes('very high') || text.includes('ssa 4') || text.includes('pdz')) {
+
+  const valuesText = extractPropertyValuesText(safeProps);
+  if (RE_VERY_HIGH.test(valuesText)) return 4;
+  if (RE_HIGH.test(valuesText) || RE_100YR.test(valuesText)) return 3;
+  if (RE_MODERATE.test(valuesText) || RE_25YR.test(valuesText)) return 2;
+  if (RE_LOW.test(valuesText) || RE_5YR.test(valuesText)) return 1;
+
+  if (context?.subType && context.subType in SUBTYPE_DEFAULT_SEVERITY) {
+    return SUBTYPE_DEFAULT_SEVERITY[context.subType];
+  }
+  if (
+    RE_PYROCLASTIC.test(valuesText) ||
+    RE_LAVA.test(valuesText) ||
+    RE_BALLISTIC.test(valuesText)
+  ) {
     return 4;
   }
-  if (text.includes('high') || text.includes('100yr') || text.includes('ssa 3') || text.includes('pyroclastic')) {
-    return 3;
-  }
-  if (text.includes('moderate') || text.includes('medium') || text.includes('25yr') || text.includes('ssa 2') || text.includes('lahar')) {
-    return 2;
-  }
+  if (RE_LAHAR.test(valuesText)) return 3;
+  if (RE_TEPHRA.test(valuesText)) return 2;
   return 1;
 }
 
-function inferNoahCategory(filePath, props) {
-  const haystack = `${path.basename(filePath)} ${JSON.stringify(props)}`.toLowerCase();
-  if (haystack.includes('surge') || haystack.includes('ssa')) {
-    const level = inferSeverityLevel(props);
+export function inferNoahCategory(filePath, props = {}) {
+  const normalizedPath = String(filePath ?? '').replace(/\\/g, '/').toLowerCase();
+  const valuesText = extractPropertyValuesText(props);
+  const haystack = `${normalizedPath} ${valuesText}`;
+
+  if (RE_SURGE.test(haystack)) {
+    const level = inferSeverityLevel(props, { category: 'storm_surge' });
     return { category: 'storm_surge', subType: `ssa_${level}`, level };
   }
-  if (haystack.includes('landslide') || haystack.includes('slope') || haystack.includes('lnd')) {
-    const level = inferSeverityLevel(props);
-    return { category: 'landslide', subType: `landslide_${severityLabelFromLevel(level).toLowerCase().replace(/\s+/g, '_')}`, level };
+  if (RE_LANDSLIDE.test(haystack)) {
+    const level = inferSeverityLevel(props, { category: 'landslide' });
+    return {
+      category: 'landslide',
+      subType: `landslide_${severityLabelFromLevel(level).toLowerCase().replace(/\s+/g, '_')}`,
+      level,
+    };
   }
-  const level = inferSeverityLevel(props);
+
   let subType = 'flood_25yr';
-  if (haystack.includes('100yr') || haystack.includes('100_yr') || haystack.includes('100-year')) {
+  if (RE_100YR.test(haystack)) {
     subType = 'flood_100yr';
-  } else if (haystack.includes('5yr') || haystack.includes('5_yr') || haystack.includes('5-year')) {
+  } else if (RE_5YR.test(haystack)) {
     subType = 'flood_5yr';
+  } else if (RE_25YR.test(haystack)) {
+    subType = 'flood_25yr';
   }
+  const level = inferSeverityLevel(props, { category: 'flood', subType });
   return { category: 'flood', subType, level };
 }
 
-function inferVolcanicSubType(props) {
-  const text = JSON.stringify(props).toLowerCase();
-  if (text.includes('pyroclastic')) return 'pyroclastic_flow';
-  if (text.includes('lava')) return 'lava_flow';
-  if (text.includes('lahar')) return 'lahar';
-  if (text.includes('tephra') || text.includes('ash')) return 'tephra_fall';
-  if (text.includes('ballistic')) return 'ballistic_projectile';
+export function inferVolcanicSubType(props = {}, layerName = '') {
+  const haystack = `${String(layerName ?? '').toLowerCase()} ${extractPropertyValuesText(props)}`;
+  if (RE_PYROCLASTIC.test(haystack)) return 'pyroclastic_density_current';
+  if (RE_LAVA.test(haystack)) return 'lava_flow';
+  if (RE_LAHAR.test(haystack)) return 'lahar';
+  if (RE_BALLISTIC.test(haystack)) return 'ballistic_projectile';
+  if (RE_TEPHRA.test(haystack)) return 'tephra_fall';
   return 'volcanic_hazard';
+}
+
+export function parseOgrinfoLayers(stdout) {
+  const layers = [];
+  const seen = new Set();
+  for (const line of String(stdout ?? '').split(/\r?\n/)) {
+    const match = line.match(/^\s*\d+:\s*(.+?)(?:\s+\([^()]+\))?\s*$/);
+    if (!match) continue;
+    const name = match[1].trim();
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    layers.push(name);
+  }
+  return layers;
 }
 
 function filterPositionsInBbox(geometry) {
@@ -582,7 +680,7 @@ function runTippecanoeForHazards(hazardsGeoJsonPath, outDir) {
   return outPmtiles;
 }
 
-function updateDatasetManifest(outDir, options) {
+export function updateDatasetManifest(outDir, options = {}) {
   const manifestPath = path.join(outDir, 'dataset-manifest.json');
   const existing = loadJsonIfExists(manifestPath) ?? {
     generatedAt: new Date().toISOString(),
@@ -594,6 +692,7 @@ function updateDatasetManifest(outDir, options) {
   const hazardsPath = path.join(outDir, 'camiguin-hazards-query.geojson');
   const hazardsFc = loadJsonIfExists(hazardsPath);
   const features = Array.isArray(hazardsFc?.features) ? hazardsFc.features : [];
+  const refreshedSet = new Set(options.refreshedCategories ?? []);
 
   const nextCategories = { ...(existing.categories ?? {}) };
   for (const cat of HAZARD_CATEGORIES) {
@@ -615,26 +714,39 @@ function updateDatasetManifest(outDir, options) {
         .filter((y) => Number.isFinite(y) && y > 1900),
     );
     const priorCategory = existing.categories?.[cat] ?? {};
-    const keepPriorNote =
-      !options.officialExtract &&
-      typeof priorCategory.note === 'string' &&
-      priorCategory.note.length > 0;
+    const wasRefreshed = refreshedSet.has(cat);
+    const note = wasRefreshed
+      ? `Normalized ${cat} polygons from ${agencies.join(', ')}.`
+      : typeof priorCategory.note === 'string' && priorCategory.note.length > 0
+        ? priorCategory.note
+        : `Loaded ${cat} polygons from ${agencies.join(', ')}.`;
+
     nextCategories[cat] = {
       status: 'available',
       agencies,
       referenceYear: Number.isFinite(maxYear) ? maxYear : new Date().getUTCFullYear(),
-      note: keepPriorNote
-        ? priorCategory.note
-        : `Normalized ${cat} polygons from ${agencies.join(', ')}.`,
+      note,
     };
+  }
+
+  const hasFixtureNote = HAZARD_CATEGORIES.some((cat) =>
+    /dev\s+fixture/i.test(String(nextCategories[cat]?.note ?? '')),
+  );
+  const allCategoriesRefreshed = HAZARD_CATEGORIES.every((cat) =>
+    refreshedSet.has(cat),
+  );
+
+  let nextDatasetMode = existing.datasetMode || 'dev_fixture';
+  if (hasFixtureNote) {
+    nextDatasetMode = 'dev_fixture';
+  } else if (allCategoriesRefreshed || options.markOfficial) {
+    nextDatasetMode = 'official_extract';
   }
 
   const nextFiles = { ...(existing.files ?? {}), ...(options.fileUpdates ?? {}) };
   const updated = {
     generatedAt: new Date().toISOString(),
-    datasetMode: options.officialExtract
-      ? 'official_extract'
-      : existing.datasetMode || 'dev_fixture',
+    datasetMode: nextDatasetMode,
     categories: nextCategories,
     files: nextFiles,
   };
@@ -765,9 +877,12 @@ async function runNoahStep(opts, fileUpdates) {
       `  [dry-run] Normalize features to HazardProperties (source_agency: "UP NOAH") -> ${hazardsOut}`,
     );
     console.log(
+      `  [dry-run] Register manifest files.hazardsQuery -> /data/camiguin-hazards-query.geojson`,
+    );
+    console.log(
       `  [dry-run] ${formatCommand('tippecanoe', ['-o', hazardsPmtiles, '--force', '--layer=hazards', '--minimum-zoom=9', '--maximum-zoom=14', '--drop-densest-as-needed', hazardsOut])}`,
     );
-    return false;
+    return [];
   }
 
   if (!opts.noahDir || !fs.existsSync(opts.noahDir) || !fs.statSync(opts.noahDir).isDirectory()) {
@@ -809,8 +924,9 @@ async function runNoahStep(opts, fileUpdates) {
           continue;
         }
         if (!filterPositionsInBbox(feat.geometry)) continue;
+        const relativeInput = path.relative(opts.noahDir, inputFile);
         const { category, subType, level } = inferNoahCategory(
-          inputFile,
+          relativeInput,
           feat.properties ?? {},
         );
         normalized.push({
@@ -845,6 +961,10 @@ async function runNoahStep(opts, fileUpdates) {
   };
   fs.writeFileSync(hazardsOut, `${JSON.stringify(merged, null, 2)}\n`, 'utf8');
   console.log(`  Merged ${normalized.length} UP NOAH hazard features -> ${hazardsOut}`);
+  fileUpdates.hazardsQuery = {
+    path: '/data/camiguin-hazards-query.geojson',
+    description: 'Normalized Camiguin polygon hazard query dataset.',
+  };
 
   const tilesOut = runTippecanoeForHazards(hazardsOut, opts.outDir);
   if (tilesOut) {
@@ -853,7 +973,7 @@ async function runNoahStep(opts, fileUpdates) {
       description: 'Vector tile archive of normalized Camiguin hazard zones.',
     };
   }
-  return true;
+  return [...new Set(normalized.map((f) => f.properties.hazard_category))];
 }
 
 async function runVolcanicStep(opts, fileUpdates) {
@@ -863,16 +983,20 @@ async function runVolcanicStep(opts, fileUpdates) {
   const kmzPath = opts.phivolcsKmz || '<phivolcs-hibok-hibok.kmz>';
 
   if (opts.dryRun) {
+    console.log(`  [dry-run] ${formatCommand('ogrinfo', ['-so', '-q', kmzPath])}`);
     console.log(
-      `  [dry-run] ${formatCommand('ogr2ogr', ['-f', 'GeoJSON', '-t_srs', 'EPSG:4326', '-clipsrc', String(MIN_LNG), String(MIN_LAT), String(MAX_LNG), String(MAX_LAT), '<tmp-phivolcs.geojson>', kmzPath])}`,
+      `  [dry-run] ${formatCommand('ogr2ogr', ['-f', 'GeoJSON', '-t_srs', 'EPSG:4326', '-clipsrc', String(MIN_LNG), String(MIN_LAT), String(MAX_LNG), String(MAX_LAT), '<tmp-phivolcs-layer.geojson>', kmzPath, '<layerName>'])}`,
     );
     console.log(
-      `  [dry-run] Normalize features to HazardProperties (hazard_category: "volcanic", source_agency: "DOST-PHIVOLCS") -> ${hazardsOut}`,
+      `  [dry-run] Normalize each KMZ layer via inferVolcanicSubType(props, layerName) -> ${hazardsOut}`,
+    );
+    console.log(
+      `  [dry-run] Register manifest files.hazardsQuery -> /data/camiguin-hazards-query.geojson`,
     );
     console.log(
       `  [dry-run] ${formatCommand('tippecanoe', ['-o', hazardsPmtiles, '--force', '--layer=hazards', '--minimum-zoom=9', '--maximum-zoom=14', '--drop-densest-as-needed', hazardsOut])}`,
     );
-    return false;
+    return [];
   }
 
   if (!opts.phivolcsKmz || !fs.existsSync(opts.phivolcsKmz)) {
@@ -882,44 +1006,67 @@ async function runVolcanicStep(opts, fileUpdates) {
   }
   requireTool('ogr2ogr');
 
+  let layerNames = [];
+  if (isToolInstalled('ogrinfo')) {
+    const infoRes = spawnSync('ogrinfo', ['-so', '-q', opts.phivolcsKmz], {
+      encoding: 'utf8',
+    });
+    if (infoRes.status === 0 && infoRes.stdout) {
+      layerNames = parseOgrinfoLayers(infoRes.stdout);
+    } else if (infoRes.stderr) {
+      console.warn(`ogrinfo warning (falling back to default layer): ${infoRes.stderr.trim()}`);
+    }
+  } else {
+    console.warn('ogrinfo not found on PATH; falling back to default single-layer KMZ read.');
+  }
+  const layersToConvert = layerNames.length > 0 ? layerNames : [null];
+
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lantaw-phivolcs-'));
   const normalized = [];
   const defaultYear = new Date().getUTCFullYear();
   try {
-    const tmpOut = path.join(tmpDir, 'phivolcs.geojson');
-    runTool('ogr2ogr', [
-      '-f',
-      'GeoJSON',
-      '-t_srs',
-      'EPSG:4326',
-      '-clipsrc',
-      String(MIN_LNG),
-      String(MIN_LAT),
-      String(MAX_LNG),
-      String(MAX_LAT),
-      tmpOut,
-      opts.phivolcsKmz,
-    ]);
-    const fc = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
-    for (const feat of fc.features ?? []) {
-      if (!feat.geometry || !['Polygon', 'MultiPolygon'].includes(feat.geometry.type)) {
-        continue;
+    for (const [idx, layerName] of layersToConvert.entries()) {
+      const tmpOut = path.join(tmpDir, `phivolcs-${idx}.geojson`);
+      const args = [
+        '-f',
+        'GeoJSON',
+        '-t_srs',
+        'EPSG:4326',
+        '-clipsrc',
+        String(MIN_LNG),
+        String(MIN_LAT),
+        String(MAX_LNG),
+        String(MAX_LAT),
+        tmpOut,
+        opts.phivolcsKmz,
+      ];
+      if (layerName !== null) {
+        args.push(layerName);
       }
-      if (!filterPositionsInBbox(feat.geometry)) continue;
-      const props = feat.properties ?? {};
-      const level = inferSeverityLevel(props);
-      normalized.push({
-        type: 'Feature',
-        properties: {
-          hazard_category: 'volcanic',
-          sub_type: inferVolcanicSubType(props),
-          severity_level: level,
-          severity_label: severityLabelFromLevel(level),
-          source_agency: 'DOST-PHIVOLCS',
-          reference_year: Number(props.reference_year) || defaultYear,
-        },
-        geometry: feat.geometry,
-      });
+      runTool('ogr2ogr', args);
+      if (!fs.existsSync(tmpOut)) continue;
+      const fc = JSON.parse(fs.readFileSync(tmpOut, 'utf8'));
+      for (const feat of fc.features ?? []) {
+        if (!feat.geometry || !['Polygon', 'MultiPolygon'].includes(feat.geometry.type)) {
+          continue;
+        }
+        if (!filterPositionsInBbox(feat.geometry)) continue;
+        const props = feat.properties ?? {};
+        const subType = inferVolcanicSubType(props, layerName || '');
+        const level = inferSeverityLevel(props, { category: 'volcanic', subType });
+        normalized.push({
+          type: 'Feature',
+          properties: {
+            hazard_category: 'volcanic',
+            sub_type: subType,
+            severity_level: level,
+            severity_label: severityLabelFromLevel(level),
+            source_agency: 'DOST-PHIVOLCS',
+            reference_year: Number(props.reference_year) || defaultYear,
+          },
+          geometry: feat.geometry,
+        });
+      }
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -943,6 +1090,10 @@ async function runVolcanicStep(opts, fileUpdates) {
   };
   fs.writeFileSync(hazardsOut, `${JSON.stringify(merged, null, 2)}\n`, 'utf8');
   console.log(`  Merged ${normalized.length} DOST-PHIVOLCS volcanic features -> ${hazardsOut}`);
+  fileUpdates.hazardsQuery = {
+    path: '/data/camiguin-hazards-query.geojson',
+    description: 'Normalized Camiguin polygon hazard query dataset.',
+  };
 
   const tilesOut = runTippecanoeForHazards(hazardsOut, opts.outDir);
   if (tilesOut) {
@@ -951,7 +1102,7 @@ async function runVolcanicStep(opts, fileUpdates) {
       description: 'Vector tile archive of normalized Camiguin hazard zones.',
     };
   }
-  return true;
+  return ['volcanic'];
 }
 
 function logPrerequisiteStatus() {
@@ -984,7 +1135,7 @@ async function main() {
   const stepsToRun =
     opts.step === 'all' ? ['terrain', 'base', 'osm', 'noah', 'volcanic'] : [opts.step];
   const fileUpdates = {};
-  let officialExtract = false;
+  const refreshedCategories = new Set();
 
   for (const step of stepsToRun) {
     if (step === 'terrain') {
@@ -994,11 +1145,11 @@ async function main() {
     } else if (step === 'osm') {
       await runOsmStep(opts, fileUpdates);
     } else if (step === 'noah') {
-      const updated = await runNoahStep(opts, fileUpdates);
-      officialExtract = officialExtract || updated;
+      const updatedCats = await runNoahStep(opts, fileUpdates);
+      for (const cat of updatedCats) refreshedCategories.add(cat);
     } else if (step === 'volcanic') {
-      const updated = await runVolcanicStep(opts, fileUpdates);
-      officialExtract = officialExtract || updated;
+      const updatedCats = await runVolcanicStep(opts, fileUpdates);
+      for (const cat of updatedCats) refreshedCategories.add(cat);
     }
   }
 
@@ -1009,7 +1160,11 @@ async function main() {
     return;
   }
 
-  updateDatasetManifest(opts.outDir, { fileUpdates, officialExtract });
+  updateDatasetManifest(opts.outDir, {
+    fileUpdates,
+    refreshedCategories,
+    markOfficial: opts.markOfficial,
+  });
 
   console.log('\nRunning asset verification...');
   const result = verifyAssetsDirectory(opts.outDir);
@@ -1026,7 +1181,13 @@ async function main() {
   );
 }
 
-main().catch((err) => {
-  console.error(`\nPipeline error: ${err instanceof Error ? err.message : String(err)}`);
-  process.exitCode = 1;
-});
+const isMain =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  main().catch((err) => {
+    console.error(`\nPipeline error: ${err instanceof Error ? err.message : String(err)}`);
+    process.exitCode = 1;
+  });
+}
