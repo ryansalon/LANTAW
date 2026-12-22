@@ -11,7 +11,8 @@
         "length_m": 2991,
         "hazards": [
           "flood",
-          "storm_surge"
+          "storm_surge",
+          "volcanic"
         ]
       },
       "geometry": {
@@ -100,7 +101,10 @@
         "highway_class": "primary",
         "is_circumferential": true,
         "length_m": 3003,
-        "hazards": []
+        "hazards": [
+          "flood",
+          "storm_surge"
+        ]
       },
       "geometry": {
         "type": "LineString",
@@ -160,6 +164,7 @@
         "is_circumferential": true,
         "length_m": 4574,
         "hazards": [
+          "flood",
           "storm_surge"
         ]
       },
@@ -219,7 +224,9 @@
         "highway_class": "primary",
         "is_circumferential": true,
         "length_m": 6403,
-        "hazards": []
+        "hazards": [
+          "flood"
+        ]
       },
       "geometry": {
         "type": "LineString",
@@ -247,9 +254,7 @@
         "highway_class": "primary",
         "is_circumferential": true,
         "length_m": 2004,
-        "hazards": [
-          "storm_surge"
-        ]
+        "hazards": []
       },
       "geometry": {
         "type": "LineString",
@@ -407,7 +412,9 @@
         "is_circumferential": false,
         "length_m": 5158,
         "hazards": [
+          "flood",
           "landslide",
+          "storm_surge",
           "volcanic"
         ]
       },
@@ -437,7 +444,10 @@
         "highway_class": "tertiary",
         "is_circumferential": false,
         "length_m": 4627,
-        "hazards": []
+        "hazards": [
+          "flood",
+          "storm_surge"
+        ]
       },
       "geometry": {
         "type": "LineString",

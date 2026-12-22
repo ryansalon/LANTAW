@@ -352,6 +352,21 @@ describe('Camiguin bundled dev fixtures', () => {
       ringEdges[oppositeIdx].properties.edge_id,
     ]);
     expect(reachableCount(buildAdj(twoBlocked), startNode)).toBeLessThan(allNodes.size);
+
+    // Every road edge's hazards[] matches exact polygon intersections in camiguin-hazards-query.geojson.
+    const hazards = loadJson<HazardFeatureCollection>('camiguin-hazards-query.geojson');
+    for (const edge of roads.features) {
+      const actual = [
+        ...new Set(
+          hazards.features
+            .filter((h) => booleanIntersects(edge, h))
+            .map((h) => h.properties.hazard_category),
+        ),
+      ].sort();
+      const tagged = [...edge.properties.hazards].sort();
+      expect(tagged, `${edge.properties.edge_id} hazards[] matches intersections`).toEqual(actual);
+    }
+    expect(roads.features.some((e) => e.properties.hazards.length === 0)).toBe(true);
   });
 
   it('marks 1951 and 1871 historical overlays as illustrative', () => {
