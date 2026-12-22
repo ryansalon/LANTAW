@@ -1,4 +1,9 @@
 import { useEffect, useState } from 'react';
+import {
+  deriveFeedConnectivity,
+  formatVolcanoBadge,
+  type FeedConnectivity,
+} from '../lib/telemetryFormat';
 import { useTwinStore } from '../state/useTwinStore';
 
 const PHT_FORMATTER = new Intl.DateTimeFormat('en-PH', {
@@ -6,12 +11,20 @@ const PHT_FORMATTER = new Intl.DateTimeFormat('en-PH', {
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
-  hour12: false,
+  hourCycle: 'h23',
 });
 
 function formatPhtClock(date: Date): string {
   return PHT_FORMATTER.format(date);
 }
+
+const CONNECTIVITY_STYLE: Record<FeedConnectivity['tone'], { text: string; dot: string }> = {
+  live: { text: 'text-[#00e676]', dot: 'bg-[#00e676] lantaw-live-dot' },
+  fallback: { text: 'text-[#00e5ff]', dot: 'bg-[#00e5ff]' },
+  stale: { text: 'text-[#f0d060]', dot: 'bg-[#f0d060]' },
+  syncing: { text: 'text-[#f0d060]', dot: 'bg-[#f0d060]' },
+  offline: { text: 'text-[#ff3d3d]', dot: 'bg-[#ff3d3d]' },
+};
 
 function LantawEmblem() {
   return (
@@ -63,7 +76,13 @@ function LantawEmblem() {
 }
 
 export function TopHudBar() {
-  const { activeLayers, datasetsLoading, datasetsError, telemetry } = useTwinStore();
+  const {
+    activeLayers,
+    datasetsLoading,
+    datasetsError,
+    telemetry,
+    setActiveDrawer,
+  } = useTwinStore();
   const [phtTime, setPhtTime] = useState<string>(() => formatPhtClock(new Date()));
 
   useEffect(() => {
@@ -73,48 +92,36 @@ export function TopHudBar() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const volcanoEnv = telemetry.volcano;
-  let volcanoLabel = 'HIBOK-HIBOK: SYNCING';
-  let volcanoToneClass = 'text-[#9b978e] border-[rgba(245,240,224,0.14)]';
-  let volcanoDotClass = 'bg-[#9b978e]';
-
-  if (volcanoEnv) {
-    const level = volcanoEnv.data.alertLevel;
-    if (volcanoEnv.status === 'unavailable' || level === null) {
-      volcanoLabel = 'HIBOK-HIBOK: UNAVAILABLE';
-      volcanoToneClass = 'text-[#ff9500] border-[rgba(255,149,0,0.34)]';
-      volcanoDotClass = 'bg-[#ff9500]';
-    } else if (level === 0) {
-      volcanoLabel = 'HIBOK-HIBOK: AL 0';
-      volcanoToneClass = 'text-[#00e676] border-[rgba(0,230,118,0.32)]';
-      volcanoDotClass = 'bg-[#00e676]';
-    } else if (level === 1) {
-      volcanoLabel = 'HIBOK-HIBOK: AL 1';
-      volcanoToneClass = 'text-[#f0d060] border-[rgba(240,208,96,0.42)]';
-      volcanoDotClass = 'bg-[#f0d060]';
-    } else {
-      volcanoLabel = `HIBOK-HIBOK: AL ${level}`;
-      volcanoToneClass = 'text-[#ff3d3d] border-[rgba(255,61,61,0.46)]';
-      volcanoDotClass = 'bg-[#ff3d3d]';
-    }
+  const volcanoBadge = formatVolcanoBadge(telemetry.volcano);
+  let volcanoToneClass = 'text-[#ff9500] border-[rgba(255,149,0,0.34)]';
+  let volcanoDotClass = 'bg-[#ff9500]';
+  if (volcanoBadge.tone === 'nominal') {
+    volcanoToneClass = 'text-[#00e676] border-[rgba(0,230,118,0.32)]';
+    volcanoDotClass = 'bg-[#00e676]';
+  } else if (volcanoBadge.tone === 'advisory') {
+    volcanoToneClass = 'text-[#f0d060] border-[rgba(240,208,96,0.42)]';
+    volcanoDotClass = 'bg-[#f0d060]';
+  } else if (volcanoBadge.tone === 'alert') {
+    volcanoToneClass = 'text-[#ff3d3d] border-[rgba(255,61,61,0.46)]';
+    volcanoDotClass = 'bg-[#ff3d3d]';
   }
 
-  const weatherSummary = telemetry.weather?.data.islandSummary;
-  const statusText = datasetsError
-    ? 'STATUS: DEGRADED'
-    : datasetsLoading
-      ? 'STATUS: SYNCING'
-      : 'STATUS: LIVE';
-  const statusColor = datasetsError
-    ? 'text-[#ff3d3d]'
-    : datasetsLoading
-      ? 'text-[#f0d060]'
-      : 'text-[#00e676]';
-  const statusDot = datasetsError
-    ? 'bg-[#ff3d3d]'
-    : datasetsLoading
-      ? 'bg-[#f0d060]'
-      : 'bg-[#00e676] lantaw-live-dot';
+  const volcanoLabel = `HIBOK-HIBOK: ${volcanoBadge.text}`;
+  const weatherEnv = telemetry.weather;
+  const weatherSummary =
+    weatherEnv &&
+    weatherEnv.status !== 'unavailable' &&
+    weatherEnv.data.points.length > 0
+      ? weatherEnv.data.islandSummary
+      : null;
+
+  const connectivity = deriveFeedConnectivity(
+    telemetry,
+    datasetsError,
+    datasetsLoading,
+  );
+  const statusStyle = CONNECTIVITY_STYLE[connectivity.tone];
+  const statusText = `STATUS: ${connectivity.label}`;
 
   return (
     <header className="pointer-events-none fixed left-3.5 right-3.5 top-3 z-30 flex items-start justify-between gap-3">
@@ -154,37 +161,58 @@ export function TopHudBar() {
             {phtTime}
           </span>
           <span className="h-3 w-px bg-[rgba(212,175,55,0.24)]" aria-hidden="true" />
-          <span className={`inline-flex items-center gap-1.5 font-medium ${statusColor}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${statusDot}`} aria-hidden="true" />
+          <span className={`inline-flex items-center gap-1.5 font-medium ${statusStyle.text}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} aria-hidden="true" />
             {statusText}
           </span>
           <span className="h-3 w-px bg-[rgba(212,175,55,0.24)]" aria-hidden="true" />
           <span className="font-medium text-[#00e5ff]">{activeLayers.size} LAYERS</span>
         </div>
 
-        <div
-          className={`lantaw-glass font-mono-hud inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-medium tracking-[0.09em] ${volcanoToneClass}`}
-          title={volcanoEnv?.data.summary ?? 'Awaiting DOST-PHIVOLCS status feed'}
+        <button
+          type="button"
+          onClick={() => setActiveDrawer('alerts')}
+          className={`lantaw-glass font-mono-hud inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-medium tracking-[0.09em] transition-colors hover:brightness-110 ${volcanoToneClass}`}
+          title={
+            volcanoBadge.tone === 'unavailable'
+              ? `Mt. Hibok-Hibok status unavailable — open Live Alerts (I) or verify at ${volcanoBadge.href}`
+              : `${telemetry.volcano?.data.summary ?? volcanoLabel} — click to open Live Alerts (I)`
+          }
+          aria-label={`${volcanoLabel}. Open live alerts drawer.`}
         >
           <span className={`h-1.5 w-1.5 rounded-full ${volcanoDotClass}`} aria-hidden="true" />
           <span>{volcanoLabel}</span>
-        </div>
+        </button>
 
-        <div
-          className="lantaw-glass font-mono-hud hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] tracking-[0.08em] text-[#e8e6e0] xl:inline-flex"
-          title={weatherSummary?.condition ?? 'Awaiting Open-Meteo weather summary'}
+        <button
+          type="button"
+          onClick={() => setActiveDrawer('alerts')}
+          className="lantaw-glass font-mono-hud hidden cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] tracking-[0.08em] text-[#e8e6e0] transition-colors hover:border-[rgba(212,175,55,0.45)] md:inline-flex"
+          title={
+            weatherSummary
+              ? `${weatherSummary.condition}${weatherEnv?.status !== 'live' ? ` (${weatherEnv?.status.toUpperCase()})` : ''}`
+              : 'Weather telemetry unavailable — open Live Alerts (I)'
+          }
         >
           <span className="text-[#9b978e]">WX</span>
           {weatherSummary ? (
             <>
               <span className="text-[#f5f0e0]">{Math.round(weatherSummary.temperatureC)}°C</span>
               <span className="text-[#d4af37]/50">·</span>
-              <span className="text-[#00e5ff]">{weatherSummary.rainMmH.toFixed(1)}mm/h</span>
+              <span className="text-[#66f5d6]">{Math.round(weatherSummary.windSpeedKmh)} km/h</span>
+              <span className="text-[#d4af37]/50">·</span>
+              <span className="text-[#00e5ff]">{weatherSummary.rainMmH.toFixed(1)} mm/h</span>
+              {weatherEnv?.status === 'fallback' && (
+                <span className="ml-0.5 text-[8px] text-[#00e5ff]/85">FB</span>
+              )}
+              {weatherEnv?.status === 'stale' && (
+                <span className="ml-0.5 text-[8px] text-[#f0d060]">STALE</span>
+              )}
             </>
           ) : (
-            <span className="text-[#9b978e]">—</span>
+            <span className="text-[#9b978e]">UNAV</span>
           )}
-        </div>
+        </button>
       </div>
     </header>
   );

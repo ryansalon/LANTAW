@@ -1,4 +1,3 @@
-import { DEFAULT_DISCLAIMER } from '@lantaw/core';
 import {
   ChevronDown,
   ChevronLeft,
@@ -8,6 +7,14 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
+import { useMemo } from 'react';
+import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
+import {
+  buildTickerItems,
+  deriveFeedConnectivity,
+  type FeedConnectivity,
+  type TickerItem,
+} from '../lib/telemetryFormat';
 import type { BasemapMode, ViewMode } from '../lib/urlState';
 import { useTwinStore } from '../state/useTwinStore';
 
@@ -22,6 +29,22 @@ const VIEW_OPTIONS: readonly { id: ViewMode; label: string }[] = [
   { id: '2d', label: '2D' },
 ];
 
+const TICKER_TONE_CLASS: Record<TickerItem['tone'], string> = {
+  nominal: 'text-[#00e676]',
+  info: 'text-[#e8e6e0]',
+  advisory: 'text-[#f0d060]',
+  alert: 'text-[#ff6b6b]',
+  unavailable: 'text-[#ffb347]',
+};
+
+const CONNECTIVITY_PILL_CLASS: Record<FeedConnectivity['tone'], { text: string; dot: string }> = {
+  live: { text: 'text-[#00e676]', dot: 'bg-[#00e676] lantaw-live-dot' },
+  fallback: { text: 'text-[#00e5ff]', dot: 'bg-[#00e5ff]' },
+  stale: { text: 'text-[#f0d060]', dot: 'bg-[#f0d060]' },
+  syncing: { text: 'text-[#f0d060]', dot: 'bg-[#f0d060]' },
+  offline: { text: 'text-[#ff3d3d]', dot: 'bg-[#ff3d3d]' },
+};
+
 const PAN_STEP_PX = 160;
 
 export function BottomHud() {
@@ -34,6 +57,8 @@ export function BottomHud() {
     mapControllerRef,
     setActiveDrawer,
     datasets,
+    datasetsLoading,
+    datasetsError,
     telemetry,
   } = useTwinStore();
 
@@ -43,20 +68,25 @@ export function BottomHud() {
       ? cursorInfo.municipality.toUpperCase()
       : 'OFFSHORE / CAMIGUIN';
 
-  const tickerItems: string[] = [
-    `CAMIGUIN ISLAND AWARENESS TWIN · ${datasets?.manifest.datasetMode === 'official_extract' ? 'OFFICIAL EXTRACT' : 'DEV FIXTURE DATA'}`,
-    telemetry.quakes?.data[0]
-      ? `LATEST QUAKE M${telemetry.quakes.data[0].magnitude.toFixed(1)} · ${telemetry.quakes.data[0].place}`
-      : 'SEISMIC FEED: USGS 300 KM RADIUS STANDBY',
-    telemetry.volcano &&
-    telemetry.volcano.status !== 'unavailable' &&
-    telemetry.volcano.data.alertLevel !== null
-      ? `MT. HIBOK-HIBOK: ALERT LEVEL ${telemetry.volcano.data.alertLevel} (${telemetry.volcano.data.label})`
-      : 'MT. HIBOK-HIBOK: VERIFY OFFICIAL STATUS WITH DOST-PHIVOLCS',
-    DEFAULT_DISCLAIMER.toUpperCase(),
-  ];
+  const tickerItems = useMemo(() => buildTickerItems(telemetry), [telemetry]);
+  const connectivity = deriveFeedConnectivity(telemetry, datasetsError, datasetsLoading);
+  const pillStyle = CONNECTIVITY_PILL_CLASS[connectivity.tone];
+  const datasetTag =
+    datasets?.manifest.datasetMode === 'official_extract'
+      ? 'OFFICIAL EXTRACT'
+      : 'DEV FIXTURE DATA';
 
-  const tickerLine = tickerItems.join('   ◆   ');
+  const handleTickerClick = (item: TickerItem) => {
+    if (item.action === 'fly_quake' && item.quake) {
+      setFocusedQuakeId(item.quake.id);
+      mapControllerRef.current?.flyTo({
+        lat: item.quake.lat,
+        lng: item.quake.lng,
+        zoom: 10.6,
+      });
+    }
+    setActiveDrawer('alerts');
+  };
 
   return (
     <>
@@ -253,20 +283,51 @@ export function BottomHud() {
 
         <div className="lantaw-marquee-viewport relative flex-1 overflow-hidden px-4 text-[#9b978e]">
           <div className="lantaw-marquee-track">
-            <span className="pr-12">{tickerLine}</span>
-            <span className="pr-12" aria-hidden="true">
-              {tickerLine}
+            <span className="inline-flex items-center pr-10">
+              <span className="text-[#9b978e]">
+                CAMIGUIN ISLAND AWARENESS TWIN · {datasetTag}
+              </span>
+              {tickerItems.map((item) => (
+                <span key={item.id} className="inline-flex items-center">
+                  <span className="px-4 text-[#d4af37]/60" aria-hidden="true">
+                    ◆
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleTickerClick(item)}
+                    className={`cursor-pointer whitespace-nowrap bg-transparent p-0 transition-opacity hover:underline hover:opacity-100 ${TICKER_TONE_CLASS[item.tone]}`}
+                  >
+                    {item.label}
+                  </button>
+                </span>
+              ))}
+            </span>
+            <span className="inline-flex items-center pr-10" aria-hidden="true">
+              <span className="text-[#9b978e]">
+                CAMIGUIN ISLAND AWARENESS TWIN · {datasetTag}
+              </span>
+              {tickerItems.map((item) => (
+                <span key={`${item.id}-dup`} className="inline-flex items-center">
+                  <span className="px-4 text-[#d4af37]/60">◆</span>
+                  <span className={TICKER_TONE_CLASS[item.tone]}>{item.label}</span>
+                </span>
+              ))}
             </span>
           </div>
         </div>
 
-        <div className="flex h-full shrink-0 items-center gap-1.5 border-l border-[rgba(212,175,55,0.2)] px-3.5 text-[#00e676]">
+        <button
+          type="button"
+          onClick={() => setActiveDrawer('alerts')}
+          className={`flex h-full shrink-0 cursor-pointer items-center gap-1.5 border-l border-[rgba(212,175,55,0.2)] px-3.5 transition-colors hover:bg-[rgba(212,175,55,0.08)] ${pillStyle.text}`}
+          title="Open live telemetry alerts (I)"
+        >
           <span
-            className="lantaw-live-dot h-1.5 w-1.5 rounded-full bg-[#00e676]"
+            className={`h-1.5 w-1.5 rounded-full ${pillStyle.dot}`}
             aria-hidden="true"
           />
-          <span>ONLINE</span>
-        </div>
+          <span>{connectivity.label}</span>
+        </button>
       </footer>
     </>
   );

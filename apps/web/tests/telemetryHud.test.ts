@@ -1,0 +1,413 @@
+import { AGENCY_LINKS, type TelemetryEnvelope, type VolcanoStatus } from '@lantaw/core';
+import { describe, expect, it } from 'vitest';
+import {
+  buildAlertFeedItems,
+  buildQuietIslandStatus,
+  buildTickerItems,
+  deriveFeedConnectivity,
+  formatVolcanoBadge,
+  sanitizeExternalUrl,
+  type TwinTelemetryState,
+} from '../src/lib/telemetryFormat';
+
+const EMPTY_TELEMETRY: TwinTelemetryState = {
+  quakes: null,
+  weather: null,
+  thermal: null,
+  volcano: null,
+};
+
+function makeVolcanoEnvelope(
+  status: TelemetryEnvelope<VolcanoStatus>['status'],
+  alertLevel: number | null,
+  sourceUrl: string = AGENCY_LINKS.PHIVOLCS,
+): TelemetryEnvelope<VolcanoStatus> {
+  return {
+    feed: 'volcano',
+    status,
+    fetchedAt: '2026-12-22T08:00:00.000Z',
+    source: 'DOST-PHIVOLCS',
+    sourceUrl,
+    warning: status === 'unavailable' ? 'PHIVOLCS unreachable' : null,
+    data: {
+      volcano: 'Mt. Hibok-Hibok',
+      alertLevel,
+      label: alertLevel === null ? 'Status unavailable' : `Alert Level ${alertLevel}`,
+      summary:
+        alertLevel === null
+          ? 'Could not verify alert level.'
+          : `Mt. Hibok-Hibok at Alert Level ${alertLevel}.`,
+      updatedAt: alertLevel === null ? null : '2026-12-22',
+    },
+  };
+}
+
+describe('sanitizeExternalUrl', () => {
+  it('allows http and https URLs and rejects unsafe schemes', () => {
+    expect(sanitizeExternalUrl('https://www.phivolcs.dost.gov.ph/')).toBe(
+      'https://www.phivolcs.dost.gov.ph/',
+    );
+    expect(sanitizeExternalUrl('http://example.com/feed')).toBe(
+      'http://example.com/feed',
+    );
+    expect(sanitizeExternalUrl('javascript:alert(1)')).toBeNull();
+    expect(sanitizeExternalUrl('data:text/html,<script>alert(1)</script>')).toBeNull();
+    expect(sanitizeExternalUrl('ftp://example.com/file')).toBeNull();
+    expect(sanitizeExternalUrl('/relative/path')).toBeNull();
+    expect(sanitizeExternalUrl('')).toBeNull();
+    expect(sanitizeExternalUrl(null)).toBeNull();
+  });
+});
+
+describe('formatVolcanoBadge', () => {
+  it('returns STATUS UNAVAILABLE when envelope is null, unavailable, or alertLevel is null', () => {
+    for (const env of [
+      null,
+      makeVolcanoEnvelope('unavailable', null),
+      makeVolcanoEnvelope('unavailable', 0),
+      makeVolcanoEnvelope('live', null),
+    ]) {
+      const badge = formatVolcanoBadge(env);
+      expect(badge.text).toContain('STATUS UNAVAILABLE');
+      expect(badge.text.toUpperCase()).not.toContain('ALERT LEVEL 0');
+      expect(badge.text.toUpperCase()).not.toContain('NORMAL');
+      expect(badge.tone).toBe('unavailable');
+      expect(badge.href).toBe(AGENCY_LINKS.PHIVOLCS);
+    }
+  });
+
+  it('sanitizes unsafe sourceUrl back to official PHIVOLCS URL', () => {
+    const badge = formatVolcanoBadge(
+      makeVolcanoEnvelope('live', 1, 'javascript:alert(1)'),
+    );
+    expect(badge.href).toBe(AGENCY_LINKS.PHIVOLCS);
+  });
+
+  it('returns ALERT LEVEL 0 nominal for live level 0 and marks stale envelopes', () => {
+    const liveBadge = formatVolcanoBadge(makeVolcanoEnvelope('live', 0));
+    expect(liveBadge.text).toBe('ALERT LEVEL 0');
+    expect(liveBadge.tone).toBe('nominal');
+    expect(liveBadge.isStale).toBe(false);
+
+    const advisoryBadge = formatVolcanoBadge(makeVolcanoEnvelope('live', 1));
+    expect(advisoryBadge.text).toBe('ALERT LEVEL 1');
+    expect(advisoryBadge.tone).toBe('advisory');
+
+    const alertBadge = formatVolcanoBadge(makeVolcanoEnvelope('live', 3));
+    expect(alertBadge.text).toBe('ALERT LEVEL 3');
+    expect(alertBadge.tone).toBe('alert');
+
+    const staleBadge = formatVolcanoBadge(makeVolcanoEnvelope('stale', 0));
+    expect(staleBadge.text).toContain('ALERT LEVEL 0');
+    expect(staleBadge.text).toContain('STALE');
+    expect(staleBadge.isStale).toBe(true);
+
+    const fallbackBadge = formatVolcanoBadge(makeVolcanoEnvelope('fallback', 2));
+    expect(fallbackBadge.text).toContain('ALERT LEVEL 2');
+    expect(fallbackBadge.text).toContain('FALLBACK');
+    expect(fallbackBadge.isStale).toBe(false);
+  });
+});
+
+describe('buildQuietIslandStatus', () => {
+  it('returns ALL CLEAR with formatted lastSyncedAt when quakes and thermal are live and empty', () => {
+    const telemetry: TwinTelemetryState = {
+      ...EMPTY_TELEMETRY,
+      quakes: {
+        feed: 'quakes',
+        status: 'live',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'DOST-PHIVOLCS + USGS',
+        sourceUrl: AGENCY_LINKS.PHIVOLCS,
+        warning: null,
+        data: [],
+      },
+      thermal: {
+        feed: 'thermal',
+        status: 'live',
+        fetchedAt: '2026-12-22T08:20:00.000Z',
+        source: 'NASA FIRMS',
+        sourceUrl: AGENCY_LINKS.NASA_FIRMS,
+        warning: null,
+        data: [],
+      },
+      volcano: makeVolcanoEnvelope('live', 0),
+    };
+
+    const status = buildQuietIslandStatus(telemetry);
+    expect(status.isAllClear).toBe(true);
+    expect(status.headline).toContain('ALL CLEAR');
+    expect(status.lastSyncedAt).toBeTruthy();
+    expect(status.lastSyncedAt).toContain('16:20');
+    expect(status.lastSyncedAt).toContain('PHT');
+  });
+
+  it('returns isAllClear false when quakes are present or feeds are unavailable', () => {
+    const offlineStatus = buildQuietIslandStatus(EMPTY_TELEMETRY);
+    expect(offlineStatus.isAllClear).toBe(false);
+    expect(offlineStatus.lastSyncedAt).toBeNull();
+
+    const activeQuakeStatus = buildQuietIslandStatus({
+      ...EMPTY_TELEMETRY,
+      quakes: {
+        feed: 'quakes',
+        status: 'fallback',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'USGS',
+        sourceUrl: AGENCY_LINKS.USGS,
+        warning: null,
+        data: [
+          {
+            id: 'q1',
+            time: '2026-12-22T08:10:00.000Z',
+            magnitude: 4.2,
+            depthKm: 12,
+            lat: 9.6,
+            lng: 124.7,
+            place: '48 km N of Mambajao',
+            distanceKm: 48,
+            source: 'USGS',
+          },
+        ],
+      },
+    });
+    expect(activeQuakeStatus.isAllClear).toBe(false);
+  });
+});
+
+describe('buildTickerItems', () => {
+  it('builds structured entries for quakes, weather, and Hibok-Hibok status', () => {
+    const telemetry: TwinTelemetryState = {
+      quakes: {
+        feed: 'quakes',
+        status: 'fallback',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'USGS',
+        sourceUrl: AGENCY_LINKS.USGS,
+        warning: 'PHIVOLCS unavailable',
+        data: [
+          {
+            id: 'usgs-1',
+            time: '2026-12-22T08:10:00.000Z',
+            magnitude: 4.2,
+            depthKm: 10,
+            lat: 9.6,
+            lng: 124.72,
+            place: '48 km N of Mambajao',
+            distanceKm: 48,
+            source: 'USGS',
+          },
+        ],
+      },
+      weather: {
+        feed: 'weather',
+        status: 'live',
+        fetchedAt: '2026-12-22T08:15:00.000Z',
+        source: 'Open-Meteo',
+        sourceUrl: AGENCY_LINKS.OPEN_METEO,
+        warning: null,
+        data: {
+          islandSummary: {
+            rainMmH: 2.4,
+            windSpeedKmh: 18.2,
+            windDirDeg: 45,
+            temperatureC: 28.5,
+            pressureHpa: 1011,
+            condition: 'Light rain',
+          },
+          points: [
+            {
+              lat: 9.17,
+              lng: 124.72,
+              rainMmH: 2.4,
+              windSpeedKmh: 18.2,
+              windDirDeg: 45,
+              temperatureC: 28.5,
+              pressureHpa: 1011,
+            },
+          ],
+        },
+      },
+      thermal: null,
+      volcano: makeVolcanoEnvelope('unavailable', null),
+    };
+
+    const items = buildTickerItems(telemetry);
+    const labels = items.map((item) => item.label);
+
+    expect(labels.some((l) => l.includes('M4.2') && l.includes('48 km N of Mambajao'))).toBe(
+      true,
+    );
+    expect(labels.some((l) => l.includes('FALLBACK'))).toBe(true);
+    expect(labels.some((l) => l.includes('Rain 2.4 mm/h') && l.includes('Wind 18 km/h'))).toBe(
+      true,
+    );
+    expect(labels.some((l) => l.includes('STATUS UNAVAILABLE'))).toBe(true);
+
+    const quakeItem = items.find((i) => i.category === 'quake');
+    expect(quakeItem?.action).toBe('fly_quake');
+    expect(quakeItem?.quake).toEqual({ id: 'usgs-1', lat: 9.6, lng: 124.72 });
+  });
+});
+
+describe('buildAlertFeedItems', () => {
+  it('sorts items newest-first and sanitizes non-http/https URLs to null', () => {
+    const telemetry: TwinTelemetryState = {
+      quakes: {
+        feed: 'quakes',
+        status: 'live',
+        fetchedAt: '2026-12-22T08:00:00.000Z',
+        source: 'DOST-PHIVOLCS',
+        sourceUrl: 'javascript:alert(1)',
+        warning: null,
+        data: [
+          {
+            id: 'q-old',
+            time: '2026-12-22T06:00:00.000Z',
+            magnitude: 2.8,
+            depthKm: 15,
+            lat: 9.3,
+            lng: 124.8,
+            place: 'Older event',
+            distanceKm: 17,
+            source: 'DOST-PHIVOLCS',
+            url: 'javascript:evil()',
+          },
+          {
+            id: 'q-new',
+            time: '2026-12-22T08:30:00.000Z',
+            magnitude: 4.5,
+            depthKm: 8,
+            lat: 9.4,
+            lng: 124.6,
+            place: 'Newest event',
+            distanceKm: 28,
+            source: 'USGS',
+            url: 'https://earthquake.usgs.gov/earthquakes/eventpage/q-new',
+          },
+        ],
+      },
+      weather: {
+        feed: 'weather',
+        status: 'live',
+        fetchedAt: '2026-12-22T07:30:00.000Z',
+        source: 'Open-Meteo',
+        sourceUrl: AGENCY_LINKS.OPEN_METEO,
+        warning: null,
+        data: {
+          islandSummary: {
+            rainMmH: 0,
+            windSpeedKmh: 12,
+            windDirDeg: 90,
+            temperatureC: 29,
+            pressureHpa: 1012,
+            condition: 'Calm & mostly dry',
+          },
+          points: [
+            {
+              lat: 9.17,
+              lng: 124.72,
+              rainMmH: 0,
+              windSpeedKmh: 12,
+              windDirDeg: 90,
+              temperatureC: 29,
+              pressureHpa: 1012,
+            },
+          ],
+        },
+      },
+      thermal: {
+        feed: 'thermal',
+        status: 'live',
+        fetchedAt: '2026-12-22T08:05:00.000Z',
+        source: 'NASA FIRMS',
+        sourceUrl: 'data:text/html,bad',
+        warning: null,
+        data: [
+          {
+            id: 't-1',
+            lat: 9.19,
+            lng: 124.69,
+            brightness: 332,
+            confidence: 'high',
+            acqDateTime: '2026-12-22T08:10:00.000Z',
+            satellite: 'N',
+            frp: 14.2,
+          },
+        ],
+      },
+      volcano: makeVolcanoEnvelope('stale', 0, 'https://www.phivolcs.dost.gov.ph/'),
+    };
+
+    const items = buildAlertFeedItems(telemetry);
+    expect(items.map((item) => item.id)).toEqual([
+      'quake-q-new',
+      'thermal-t-1',
+      'volcano-hibok-hibok',
+      'weather-summary',
+      'quake-q-old',
+    ]);
+
+    expect(items.find((i) => i.id === 'quake-q-new')?.sourceUrl).toBe(
+      'https://earthquake.usgs.gov/earthquakes/eventpage/q-new',
+    );
+    expect(items.find((i) => i.id === 'quake-q-old')?.sourceUrl).toBeNull();
+    expect(items.find((i) => i.id === 'thermal-t-1')?.sourceUrl).toBeNull();
+  });
+});
+
+describe('deriveFeedConnectivity', () => {
+  it('reflects syncing, live, fallback, stale, and offline states honestly', () => {
+    expect(deriveFeedConnectivity(EMPTY_TELEMETRY, null, true).label).toBe('SYNCING');
+    expect(deriveFeedConnectivity(EMPTY_TELEMETRY, 'load failed', false).label).toBe(
+      'OFFLINE',
+    );
+    expect(
+      deriveFeedConnectivity(
+        {
+          ...EMPTY_TELEMETRY,
+          quakes: {
+            feed: 'quakes',
+            status: 'fallback',
+            fetchedAt: '2026-12-22T08:00:00.000Z',
+            source: 'USGS',
+            sourceUrl: AGENCY_LINKS.USGS,
+            warning: null,
+            data: [],
+          },
+        },
+        null,
+        false,
+      ).label,
+    ).toBe('FALLBACK');
+    expect(
+      deriveFeedConnectivity(
+        {
+          ...EMPTY_TELEMETRY,
+          volcano: makeVolcanoEnvelope('stale', 0),
+        },
+        null,
+        false,
+      ).label,
+    ).toBe('STALE');
+    expect(
+      deriveFeedConnectivity(
+        {
+          ...EMPTY_TELEMETRY,
+          quakes: {
+            feed: 'quakes',
+            status: 'live',
+            fetchedAt: '2026-12-22T08:00:00.000Z',
+            source: 'DOST-PHIVOLCS',
+            sourceUrl: AGENCY_LINKS.PHIVOLCS,
+            warning: null,
+            data: [],
+          },
+          volcano: makeVolcanoEnvelope('live', 0),
+        },
+        null,
+        false,
+      ).label,
+    ).toBe('LIVE');
+  });
+});

@@ -1,6 +1,8 @@
 import { DEFAULT_DISCLAIMER } from '@lantaw/core';
 import {
   BellRing,
+  ChevronDown,
+  ChevronUp,
   History,
   Info,
   MapPin,
@@ -10,9 +12,10 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { DrawerId } from '../lib/urlState';
 import { useTwinStore } from '../state/useTwinStore';
+import { LiveAlertsDrawer } from './drawers/LiveAlertsDrawer';
 import { RiskInspectorDrawer } from './drawers/RiskInspectorDrawer';
 
 interface DockToolDef {
@@ -70,101 +73,160 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
   },
 ];
 
-function DrawerShell({ drawerId, onClose }: { drawerId: DrawerId; onClose: () => void }) {
-  const { datasets, surgeMeters, historicalEra } = useTwinStore();
+function DrawerShell({
+  drawerId,
+  onClose,
+  collapsed,
+  onToggleCollapse,
+}: {
+  drawerId: DrawerId;
+  onClose: () => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+}) {
+  const { datasets, surgeMeters, historicalEra, telemetry } = useTwinStore();
   const meta = DOCK_TOOLS.find((tool) => tool.id === drawerId) ?? DOCK_TOOLS[0];
   const isRiskInspector = drawerId === 'pin';
+  const isAlertsDrawer = drawerId === 'alerts';
+  const title = isRiskInspector
+    ? 'RISK INSPECTOR'
+    : isAlertsDrawer
+      ? 'LIVE ALERTS'
+      : meta.label;
+  const activeSignalCount =
+    (telemetry.quakes?.data.length ?? 0) + (telemetry.thermal?.data.length ?? 0);
 
   return (
     <aside
       aria-label={`${meta.label} drawer`}
-      className={`lantaw-glass-elevated fixed right-[66px] top-1/2 z-30 flex max-h-[calc(100vh-196px)] -translate-y-1/2 flex-col overflow-hidden rounded-xl ${
-        isRiskInspector ? 'w-[356px]' : 'w-[336px]'
+      className={`lantaw-glass-elevated fixed right-[66px] z-30 flex flex-col overflow-hidden rounded-xl transition-[max-height] ${
+        isAlertsDrawer && collapsed
+          ? 'top-[68px] w-[300px]'
+          : `top-1/2 max-h-[calc(100vh-196px)] -translate-y-1/2 ${
+              isRiskInspector || isAlertsDrawer ? 'w-[356px]' : 'w-[336px]'
+            }`
       }`}
     >
-      <div className="flex items-center justify-between border-b border-[rgba(212,175,55,0.22)] px-4 py-3">
+      <div
+        className={`flex items-center justify-between px-4 py-3 ${
+          isAlertsDrawer && collapsed ? '' : 'border-b border-[rgba(212,175,55,0.22)]'
+        }`}
+      >
         <div className="flex items-center gap-2">
           <meta.icon className="h-4 w-4 text-[#d4af37]" strokeWidth={1.8} />
           <h2 className="font-mono-hud text-[11px] font-semibold tracking-[0.2em] text-[#f5f0e0]">
-            {isRiskInspector ? 'RISK INSPECTOR' : meta.label}
+            {title}
           </h2>
+          {isAlertsDrawer && (
+            <span className="font-mono-hud rounded border border-[rgba(0,229,255,0.3)] bg-[rgba(0,229,255,0.1)] px-1.5 py-0.5 text-[8.5px] font-semibold text-[#00e5ff]">
+              {activeSignalCount}
+            </span>
+          )}
           {meta.shortcut && (
             <span className="font-mono-hud rounded border border-[rgba(212,175,55,0.24)] px-1.5 py-0.5 text-[8.5px] text-[#9b978e]">
               {meta.shortcut}
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={`Close ${meta.label} drawer`}
-          className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[#9b978e] transition-colors hover:bg-[rgba(245,240,224,0.08)] hover:text-[#f5f0e0]"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+        <div className="flex items-center gap-1">
+          {isAlertsDrawer && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label={collapsed ? 'Expand alerts drawer' : 'Collapse alerts drawer'}
+              title={collapsed ? 'Expand alerts drawer' : 'Collapse to slim header'}
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[#9b978e] transition-colors hover:bg-[rgba(245,240,224,0.08)] hover:text-[#f5f0e0]"
+            >
+              {collapsed ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronUp className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={`Close ${meta.label} drawer`}
+            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[#9b978e] transition-colors hover:bg-[rgba(245,240,224,0.08)] hover:text-[#f5f0e0]"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
 
-      <div className="lantaw-scroll flex-1 space-y-3 overflow-y-auto p-4 text-[12.5px] leading-relaxed text-[#e8e6e0]">
-        {isRiskInspector ? (
-          <RiskInspectorDrawer />
-        ) : (
-          <>
-            <p className="text-[#e8e6e0]/90">{meta.summary}</p>
+      {!(isAlertsDrawer && collapsed) && (
+        <div className="lantaw-scroll flex-1 space-y-3 overflow-y-auto p-4 text-[12.5px] leading-relaxed text-[#e8e6e0]">
+          {isRiskInspector ? (
+            <RiskInspectorDrawer />
+          ) : isAlertsDrawer ? (
+            <LiveAlertsDrawer />
+          ) : (
+            <>
+              <p className="text-[#e8e6e0]/90">{meta.summary}</p>
 
-            {drawerId === 'surge' && (
-              <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
-                <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
-                  CURRENT SURGE SCENARIO
+              {drawerId === 'surge' && (
+                <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
+                  <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
+                    CURRENT SURGE SCENARIO
+                  </div>
+                  <div className="font-mono-hud mt-1 text-[13px] text-[#f5f0e0]">
+                    +{surgeMeters.toFixed(1)} m above baseline
+                  </div>
                 </div>
-                <div className="font-mono-hud mt-1 text-[13px] text-[#f5f0e0]">
-                  +{surgeMeters.toFixed(1)} m above baseline
+              )}
+
+              {drawerId === 'history' && (
+                <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
+                  <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
+                    ACTIVE ERA
+                  </div>
+                  <div className="font-mono-hud mt-1 text-[12px] uppercase text-[#f5f0e0]">
+                    {historicalEra}
+                  </div>
                 </div>
+              )}
+
+              {drawerId === 'info' && datasets && (
+                <div className="space-y-2 rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
+                  <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
+                    DATASET PROVENANCE ({datasets.manifest.datasetMode.toUpperCase()})
+                  </div>
+                  <ul className="space-y-1 text-[11px] text-[#e8e6e0]/85">
+                    {Object.entries(datasets.manifest.categories).map(([key, cat]) => (
+                      <li key={key} className="flex items-center justify-between gap-2">
+                        <span className="font-mono-hud text-[10px] uppercase text-[#9b978e]">
+                          {key.replace('_', ' ')}
+                        </span>
+                        <span className="font-mono-hud text-[10px] text-[#f5f0e0]">
+                          {cat.status === 'available' ? cat.agencies.join(' · ') : 'UNAVAILABLE'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.42)] p-3 text-[11px] leading-relaxed text-[#9b978e]">
+                {DEFAULT_DISCLAIMER}
               </div>
-            )}
-
-            {drawerId === 'history' && (
-              <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
-                <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
-                  ACTIVE ERA
-                </div>
-                <div className="font-mono-hud mt-1 text-[12px] uppercase text-[#f5f0e0]">
-                  {historicalEra}
-                </div>
-              </div>
-            )}
-
-            {drawerId === 'info' && datasets && (
-              <div className="space-y-2 rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.5)] p-3">
-                <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#f0d060]">
-                  DATASET PROVENANCE ({datasets.manifest.datasetMode.toUpperCase()})
-                </div>
-                <ul className="space-y-1 text-[11px] text-[#e8e6e0]/85">
-                  {Object.entries(datasets.manifest.categories).map(([key, cat]) => (
-                    <li key={key} className="flex items-center justify-between gap-2">
-                      <span className="font-mono-hud text-[10px] uppercase text-[#9b978e]">
-                        {key.replace('_', ' ')}
-                      </span>
-                      <span className="font-mono-hud text-[10px] text-[#f5f0e0]">
-                        {cat.status === 'available' ? cat.agencies.join(' · ') : 'UNAVAILABLE'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div className="rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.42)] p-3 text-[11px] leading-relaxed text-[#9b978e]">
-              {DEFAULT_DISCLAIMER}
-            </div>
-          </>
-        )}
-      </div>
+            </>
+          )}
+        </div>
+      )}
     </aside>
   );
 }
 
 export function RightToolDock() {
   const { activeDrawer, toggleDrawer, setActiveDrawer } = useTwinStore();
+  const [alertsCollapsed, setAlertsCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (activeDrawer !== 'alerts') {
+      setAlertsCollapsed(false);
+    }
+  }, [activeDrawer]);
 
   useEffect(() => {
     if (!activeDrawer) return;
@@ -220,7 +282,12 @@ export function RightToolDock() {
       </nav>
 
       {activeDrawer && activeDrawer !== 'search' && (
-        <DrawerShell drawerId={activeDrawer} onClose={() => setActiveDrawer(null)} />
+        <DrawerShell
+          drawerId={activeDrawer}
+          onClose={() => setActiveDrawer(null)}
+          collapsed={activeDrawer === 'alerts' && alertsCollapsed}
+          onToggleCollapse={() => setAlertsCollapsed((prev) => !prev)}
+        />
       )}
     </>
   );

@@ -14,6 +14,7 @@ import maplibregl, {
   type RasterDEMSourceSpecification,
 } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
+import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
 import type { LoadedCamiguinDatasets } from '../lib/dataLoader';
 import {
   applyBasemapMode,
@@ -25,7 +26,7 @@ import {
   TERRAIN_SOURCE_ID,
 } from '../lib/mapStyles';
 import type { LayerId } from '../lib/urlState';
-import { useTwinStore, type MapController } from '../state/useTwinStore';
+import { useTwinStore, type MapController, type TelemetryState } from '../state/useTwinStore';
 
 const ISLAND_HOME_ZOOM = 11.4;
 const ISLAND_HOME_PITCH_3D = 52;
@@ -43,6 +44,11 @@ const SRC_ROADS = 'camiguin-roads-base';
 const SRC_HIBOK = 'hibok-zone';
 const SRC_HIBOK_LABELS = 'hibok-zone-labels';
 const SRC_POIS = 'camiguin-pois';
+const SRC_QUAKES = 'telemetry-quakes';
+const SRC_WEATHER_RAIN = 'telemetry-weather-rain';
+const SRC_WEATHER_WIND = 'telemetry-weather-wind';
+const SRC_THERMAL = 'telemetry-thermal';
+const WIND_ARROW_IMAGE_ID = 'lantaw-wind-arrow';
 
 const HAZARD_STYLES: ReadonlyArray<{
   category: HazardCategory;
@@ -73,6 +79,14 @@ const LAYER_IDS = {
   poisFacilitiesLabel: 'camiguin-pois-facilities-label',
   poisLifelinesCircle: 'camiguin-pois-lifelines-circle',
   poisLifelinesLabel: 'camiguin-pois-lifelines-label',
+  quakesPulse: 'telemetry-quakes-pulse',
+  quakesRing: 'telemetry-quakes-ring',
+  quakesCore: 'telemetry-quakes-core',
+  quakesLabel: 'telemetry-quakes-label',
+  weatherRainCircle: 'telemetry-weather-rain-circle',
+  weatherWindArrow: 'telemetry-weather-wind-arrow',
+  thermalGlow: 'telemetry-thermal-glow',
+  thermalCore: 'telemetry-thermal-core',
 } as const;
 
 function hazardFillLayerId(category: HazardCategory): string {
@@ -174,6 +188,425 @@ function upsertGeoJsonSource(
     return;
   }
   map.addSource(sourceId, { type: 'geojson', data });
+}
+
+function ensureWindArrowImage(map: MapLibreMap): void {
+  if (map.hasImage(WIND_ARROW_IMAGE_ID)) return;
+  const size = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  // North-pointing chevron arrow; rotated in MapLibre via icon-rotate to wind target bearing.
+  ctx.moveTo(16, 4);
+  ctx.lineTo(25, 25);
+  ctx.lineTo(16, 20);
+  ctx.lineTo(7, 25);
+  ctx.closePath();
+  ctx.fill();
+
+  const imgData = ctx.getImageData(0, 0, size, size);
+  map.addImage(
+    WIND_ARROW_IMAGE_ID,
+    { width: size, height: size, data: imgData.data },
+    { sdf: true },
+  );
+}
+
+function buildQuakesGeoJson(telemetry: TelemetryState): FeatureCollection<Point> {
+  const items = telemetry.quakes?.data ?? [];
+  return {
+    type: 'FeatureCollection',
+    features: items.map((q) => ({
+      type: 'Feature',
+      properties: {
+        id: q.id,
+        magnitude: q.magnitude,
+        magLabel: `M${q.magnitude.toFixed(1)}`,
+        depthKm: q.depthKm,
+        place: q.place,
+        distanceKm: q.distanceKm,
+        source: q.source,
+      },
+      geometry: { type: 'Point', coordinates: [q.lng, q.lat] },
+    })),
+  };
+}
+
+function buildWeatherRainGeoJson(telemetry: TelemetryState): FeatureCollection<Point> {
+  const points =
+    telemetry.weather && telemetry.weather.status !== 'unavailable'
+      ? telemetry.weather.data.points
+      : [];
+  return {
+    type: 'FeatureCollection',
+    features: points.map((p) => ({
+      type: 'Feature',
+      properties: {
+        rainMmH: p.rainMmH,
+        temperatureC: p.temperatureC,
+      },
+      geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
+    })),
+  };
+}
+
+function buildWeatherWindGeoJson(telemetry: TelemetryState): FeatureCollection<Point> {
+  const points =
+    telemetry.weather && telemetry.weather.status !== 'unavailable'
+      ? telemetry.weather.data.points
+      : [];
+  return {
+    type: 'FeatureCollection',
+    features: points.map((p) => ({
+      type: 'Feature',
+      properties: {
+        windSpeedKmh: p.windSpeedKmh,
+        windDirDeg: p.windDirDeg,
+        // Meteorological windDirDeg indicates origin; rotate 180 deg to point downwind.
+        arrowBearingDeg: (p.windDirDeg + 180) % 360,
+      },
+      geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
+    })),
+  };
+}
+
+function buildThermalGeoJson(telemetry: TelemetryState): FeatureCollection<Point> {
+  const hotspots =
+    telemetry.thermal && telemetry.thermal.status !== 'unavailable'
+      ? telemetry.thermal.data
+      : [];
+  return {
+    type: 'FeatureCollection',
+    features: hotspots.map((h) => ({
+      type: 'Feature',
+      properties: {
+        id: h.id,
+        frp: h.frp,
+        brightness: h.brightness,
+        satellite: h.satellite,
+      },
+      geometry: { type: 'Point', coordinates: [h.lng, h.lat] },
+    })),
+  };
+}
+
+function syncTelemetryOverlayLayers(
+  map: MapLibreMap,
+  telemetry: TelemetryState,
+  activeLayers: Set<LayerId>,
+): void {
+  upsertGeoJsonSource(map, SRC_WEATHER_RAIN, buildWeatherRainGeoJson(telemetry));
+  upsertGeoJsonSource(map, SRC_WEATHER_WIND, buildWeatherWindGeoJson(telemetry));
+  upsertGeoJsonSource(map, SRC_THERMAL, buildThermalGeoJson(telemetry));
+  upsertGeoJsonSource(map, SRC_QUAKES, buildQuakesGeoJson(telemetry));
+  ensureWindArrowImage(map);
+
+  const rainVisible = activeLayers.has('weather_rain') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.weatherRainCircle)) {
+    map.addLayer({
+      id: LAYER_IDS.weatherRainCircle,
+      type: 'circle',
+      source: SRC_WEATHER_RAIN,
+      layout: { visibility: rainVisible },
+      paint: {
+        'circle-radius': [
+          'interpolate',
+          ['linear'],
+          ['get', 'rainMmH'],
+          0,
+          4,
+          0.5,
+          16,
+          5,
+          28,
+          15,
+          40,
+        ],
+        'circle-color': [
+          'interpolate',
+          ['linear'],
+          ['get', 'rainMmH'],
+          0,
+          '#00e5ff',
+          2,
+          '#00b8d4',
+          10,
+          '#2979ff',
+          25,
+          '#e040fb',
+        ],
+        'circle-opacity': [
+          'interpolate',
+          ['linear'],
+          ['get', 'rainMmH'],
+          0,
+          0.14,
+          0.2,
+          0.28,
+          5,
+          0.42,
+          15,
+          0.56,
+        ],
+        'circle-blur': [
+          'case',
+          ['>', ['get', 'rainMmH'], 0],
+          0.8,
+          0.2,
+        ],
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.weatherRainCircle, 'visibility', rainVisible);
+  }
+
+  const windVisible = activeLayers.has('weather_wind') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.weatherWindArrow)) {
+    map.addLayer({
+      id: LAYER_IDS.weatherWindArrow,
+      type: 'symbol',
+      source: SRC_WEATHER_WIND,
+      layout: {
+        visibility: windVisible,
+        'icon-image': WIND_ARROW_IMAGE_ID,
+        'icon-size': [
+          'interpolate',
+          ['linear'],
+          ['get', 'windSpeedKmh'],
+          0,
+          0.48,
+          20,
+          0.62,
+          45,
+          0.82,
+        ],
+        'icon-rotate': ['get', 'arrowBearingDeg'],
+        'icon-rotation-alignment': 'map',
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+      },
+      paint: {
+        'icon-color': [
+          'step',
+          ['get', 'windSpeedKmh'],
+          '#66f5d6',
+          15,
+          '#00e5ff',
+          30,
+          '#f0d060',
+          50,
+          '#ff9500',
+        ],
+        'icon-opacity': 0.88,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.weatherWindArrow, 'visibility', windVisible);
+  }
+
+  const thermalVisible = activeLayers.has('thermal') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.thermalGlow)) {
+    map.addLayer({
+      id: LAYER_IDS.thermalGlow,
+      type: 'circle',
+      source: SRC_THERMAL,
+      layout: { visibility: thermalVisible },
+      paint: {
+        'circle-radius': [
+          'interpolate',
+          ['linear'],
+          ['get', 'frp'],
+          0,
+          12,
+          10,
+          18,
+          40,
+          28,
+        ],
+        'circle-color': '#ff6d00',
+        'circle-opacity': 0.36,
+        'circle-blur': 0.85,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.thermalGlow, 'visibility', thermalVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.thermalCore)) {
+    map.addLayer({
+      id: LAYER_IDS.thermalCore,
+      type: 'circle',
+      source: SRC_THERMAL,
+      layout: { visibility: thermalVisible },
+      paint: {
+        'circle-radius': 5.5,
+        'circle-color': '#ff3d00',
+        'circle-stroke-color': '#f0d060',
+        'circle-stroke-width': 1.5,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.thermalCore, 'visibility', thermalVisible);
+  }
+
+  const quakesVisible = activeLayers.has('quakes') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.quakesPulse)) {
+    map.addLayer({
+      id: LAYER_IDS.quakesPulse,
+      type: 'circle',
+      source: SRC_QUAKES,
+      layout: { visibility: quakesVisible },
+      paint: {
+        'circle-radius': [
+          'interpolate',
+          ['linear'],
+          ['get', 'magnitude'],
+          1,
+          14,
+          3,
+          22,
+          5,
+          34,
+          7,
+          50,
+        ],
+        'circle-color': [
+          'step',
+          ['get', 'magnitude'],
+          '#f0d060',
+          3.5,
+          '#ff6d00',
+          5,
+          '#ff3d3d',
+        ],
+        'circle-opacity': 0.24,
+        'circle-stroke-width': 1.2,
+        'circle-stroke-color': [
+          'step',
+          ['get', 'magnitude'],
+          '#f0d060',
+          3.5,
+          '#ff6d00',
+          5,
+          '#ff3d3d',
+        ],
+        'circle-stroke-opacity': 0.65,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.quakesPulse, 'visibility', quakesVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.quakesRing)) {
+    map.addLayer({
+      id: LAYER_IDS.quakesRing,
+      type: 'circle',
+      source: SRC_QUAKES,
+      layout: { visibility: quakesVisible },
+      paint: {
+        'circle-radius': [
+          'interpolate',
+          ['linear'],
+          ['get', 'magnitude'],
+          1,
+          9,
+          3,
+          14,
+          5,
+          22,
+          7,
+          32,
+        ],
+        'circle-color': [
+          'step',
+          ['get', 'magnitude'],
+          '#f0d060',
+          3.5,
+          '#ff6d00',
+          5,
+          '#ff3d3d',
+        ],
+        'circle-opacity': 0.22,
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': [
+          'step',
+          ['get', 'magnitude'],
+          '#f0d060',
+          3.5,
+          '#ff6d00',
+          5,
+          '#ff3d3d',
+        ],
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.quakesRing, 'visibility', quakesVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.quakesCore)) {
+    map.addLayer({
+      id: LAYER_IDS.quakesCore,
+      type: 'circle',
+      source: SRC_QUAKES,
+      layout: { visibility: quakesVisible },
+      paint: {
+        'circle-radius': [
+          'interpolate',
+          ['linear'],
+          ['get', 'magnitude'],
+          1,
+          4.5,
+          4,
+          7,
+          6,
+          10,
+        ],
+        'circle-color': [
+          'step',
+          ['get', 'magnitude'],
+          '#f0d060',
+          3.5,
+          '#ff6d00',
+          5,
+          '#ff3d3d',
+        ],
+        'circle-stroke-color': '#04040a',
+        'circle-stroke-width': 1.4,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.quakesCore, 'visibility', quakesVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.quakesLabel)) {
+    map.addLayer({
+      id: LAYER_IDS.quakesLabel,
+      type: 'symbol',
+      source: SRC_QUAKES,
+      layout: {
+        visibility: quakesVisible,
+        'text-field': ['get', 'magLabel'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': 9.5,
+        'text-offset': [0, 1.35],
+        'text-anchor': 'top',
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': '#f5f0e0',
+        'text-halo-color': '#04040a',
+        'text-halo-width': 1.5,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.quakesLabel, 'visibility', quakesVisible);
+  }
 }
 
 function mountCamiguinOverlayLayers(
@@ -523,6 +956,7 @@ export function MapViewport() {
     setActiveDrawer,
     setCursorInfo,
     registerMapController,
+    telemetry,
   } = useTwinStore();
 
   const boundariesRef = useRef(datasets?.boundaries ?? null);
@@ -714,6 +1148,16 @@ export function MapViewport() {
         Boolean(map.getLayer(id)),
       );
 
+    const getInteractiveQuakeLayers = () =>
+      [LAYER_IDS.quakesCore, LAYER_IDS.quakesRing, LAYER_IDS.quakesLabel].filter((id) =>
+        Boolean(map.getLayer(id)),
+      );
+
+    const getInteractiveThermalLayers = () =>
+      [LAYER_IDS.thermalCore, LAYER_IDS.thermalGlow].filter((id) =>
+        Boolean(map.getLayer(id)),
+      );
+
     const flushCursor = () => {
       rafId = null;
       if (!pendingPoint) return;
@@ -724,9 +1168,13 @@ export function MapViewport() {
     };
 
     map.on('mousemove', (event) => {
-      const poiLayers = getInteractivePoiLayers();
-      if (poiLayers.length > 0) {
-        const hits = map.queryRenderedFeatures(event.point, { layers: poiLayers });
+      const hoverLayers = [
+        ...getInteractiveQuakeLayers(),
+        ...getInteractiveThermalLayers(),
+        ...getInteractivePoiLayers(),
+      ];
+      if (hoverLayers.length > 0) {
+        const hits = map.queryRenderedFeatures(event.point, { layers: hoverLayers });
         map.getCanvas().style.cursor = hits.length > 0 ? 'pointer' : '';
       }
 
@@ -744,6 +1192,35 @@ export function MapViewport() {
     });
 
     map.on('click', (event) => {
+      const quakeLayers = getInteractiveQuakeLayers();
+      if (quakeLayers.length > 0) {
+        const quakeHits = map.queryRenderedFeatures(event.point, { layers: quakeLayers });
+        const hit = quakeHits[0];
+        if (hit && hit.geometry.type === 'Point') {
+          const [lng, lat] = hit.geometry.coordinates;
+          const quakeId =
+            typeof hit.properties?.id === 'string' ? hit.properties.id : null;
+          setFocusedQuakeId(quakeId);
+          controller.flyTo({ lat, lng, zoom: 10.6 });
+          setActiveDrawer('alerts');
+          return;
+        }
+      }
+
+      const thermalLayers = getInteractiveThermalLayers();
+      if (thermalLayers.length > 0) {
+        const thermalHits = map.queryRenderedFeatures(event.point, {
+          layers: thermalLayers,
+        });
+        const hit = thermalHits[0];
+        if (hit && hit.geometry.type === 'Point') {
+          const [lng, lat] = hit.geometry.coordinates;
+          controller.flyTo({ lat, lng, zoom: 13.0 });
+          setActiveDrawer('alerts');
+          return;
+        }
+      }
+
       const poiLayers = getInteractivePoiLayers();
       if (poiLayers.length > 0) {
         const poiHits = map.queryRenderedFeatures(event.point, { layers: poiLayers });
@@ -796,7 +1273,71 @@ export function MapViewport() {
       hazardOpacityRef.current,
       selectedBoundaryIdRef.current,
     );
+    // Keep live telemetry overlays above static hazard/road/POI layers regardless of load order.
+    for (const layerId of [
+      LAYER_IDS.weatherRainCircle,
+      LAYER_IDS.weatherWindArrow,
+      LAYER_IDS.thermalGlow,
+      LAYER_IDS.thermalCore,
+      LAYER_IDS.quakesPulse,
+      LAYER_IDS.quakesRing,
+      LAYER_IDS.quakesCore,
+      LAYER_IDS.quakesLabel,
+    ]) {
+      if (map.getLayer(layerId)) {
+        map.moveLayer(layerId);
+      }
+    }
   }, [mapReady, datasets]);
+
+  // Mount and update live telemetry overlays (quakes, rain, wind, thermal hotspots).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    syncTelemetryOverlayLayers(map, telemetry, activeLayers);
+  }, [mapReady, telemetry, activeLayers]);
+
+  // Animate pulsing concentric seismic rings smoothly when quakes are visible.
+  useEffect(() => {
+    const map = mapRef.current;
+    const hasQuakes = (telemetry.quakes?.data.length ?? 0) > 0;
+    if (!map || !mapReady || !activeLayers.has('quakes') || !hasQuakes || prefersReducedMotion()) {
+      return;
+    }
+
+    let rafId = 0;
+    const startMs = performance.now();
+    const periodMs = 2400;
+
+    const tick = (now: number) => {
+      if (map.getLayer(LAYER_IDS.quakesPulse)) {
+        const phase = ((now - startMs) % periodMs) / periodMs;
+        const scale = 1 + phase * 1.15;
+        const opacity = 0.55 * (1 - phase);
+        map.setPaintProperty(LAYER_IDS.quakesPulse, 'circle-radius', [
+          'interpolate',
+          ['linear'],
+          ['get', 'magnitude'],
+          1,
+          12 * scale,
+          3,
+          18 * scale,
+          5,
+          28 * scale,
+          7,
+          42 * scale,
+        ]);
+        map.setPaintProperty(LAYER_IDS.quakesPulse, 'circle-opacity', opacity * 0.45);
+        map.setPaintProperty(LAYER_IDS.quakesPulse, 'circle-stroke-opacity', opacity);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [mapReady, telemetry.quakes, activeLayers]);
 
   // Synchronize hazard, boundary, road, Hibok-Hibok ring, and POI layer visibility + opacity.
   useEffect(() => {

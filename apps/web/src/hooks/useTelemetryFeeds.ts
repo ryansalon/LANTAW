@@ -1,0 +1,617 @@
+import {
+  AGENCY_LINKS,
+  CAMIGUIN_CENTER,
+  SEISMIC_RADIUS_KM,
+  type QuakeItem,
+  type TelemetryEnvelope,
+  type TelemetryFeedName,
+  type ThermalHotspot,
+  type VolcanoStatus,
+  type WeatherGridData,
+  type WeatherGridPoint,
+} from '@lantaw/core';
+import { useCallback, useEffect, useState } from 'react';
+import { useTwinStore } from '../state/useTwinStore';
+
+const QUAKE_POLL_MS = 3 * 60 * 1000;
+const WEATHER_POLL_MS = 15 * 60 * 1000;
+const THERMAL_POLL_MS = 30 * 60 * 1000;
+const VOLCANO_POLL_MS = 30 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 8_000;
+
+const WORKER_OFFLINE_WARNING =
+  'Local Worker offline — start npm run dev:worker for PHIVOLCS & NASA FIRMS';
+
+const GRID_MIN_LAT = 9.09;
+const GRID_MAX_LAT = 9.26;
+const GRID_MIN_LNG = 124.62;
+const GRID_MAX_LNG = 124.8;
+const GRID_SIZE = 5;
+
+const apiBaseUrl = (() => {
+  const raw = import.meta.env.VITE_API_BASE_URL;
+  if (typeof raw === 'string' && raw.trim()) {
+    return raw.trim().replace(/\/+$/, '');
+  }
+  return '/api/v1';
+})();
+
+// Tiny module-level coordination so map clicks and LiveAlertsDrawer refresh stay decoupled.
+type Listener = () => void;
+const refreshListeners = new Set<Listener>();
+let focusedQuakeId: string | null = null;
+const focusedQuakeListeners = new Set<(id: string | null) => void>();
+
+export function triggerTelemetryRefresh(): void {
+  for (const listener of refreshListeners) {
+    listener();
+  }
+}
+
+export function setFocusedQuakeId(id: string | null): void {
+  focusedQuakeId = id;
+  for (const listener of focusedQuakeListeners) {
+    listener(id);
+  }
+}
+
+export function useFocusedQuakeId(): string | null {
+  const [id, setId] = useState<string | null>(focusedQuakeId);
+  useEffect(() => {
+    const handler = (next: string | null) => setId(next);
+    focusedQuakeListeners.add(handler);
+    setId(focusedQuakeId);
+    return () => {
+      focusedQuakeListeners.delete(handler);
+    };
+  }, []);
+  return id;
+}
+
+function roundOne(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function finiteNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : Number.NaN;
+}
+
+function haversineKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h =
+    sinLat * sinLat +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
+  return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
+}
+
+function circularMeanDeg(anglesDeg: number[]): number {
+  let sinSum = 0;
+  let cosSum = 0;
+  for (const angle of anglesDeg) {
+    const rad = (angle * Math.PI) / 180;
+    sinSum += Math.sin(rad);
+    cosSum += Math.cos(rad);
+  }
+  if (sinSum === 0 && cosSum === 0) return 0;
+  return Math.round((((Math.atan2(sinSum, cosSum) * 180) / Math.PI) + 360) % 360);
+}
+
+function describeCondition(maxRainMmH: number, maxWindKmh: number): string {
+  let rainLabel: string | null = null;
+  if (maxRainMmH >= 15) rainLabel = 'Heavy rain';
+  else if (maxRainMmH >= 5) rainLabel = 'Moderate rain';
+  else if (maxRainMmH >= 0.5) rainLabel = 'Light rain';
+  else if (maxRainMmH >= 0.1) rainLabel = 'Passing drizzle';
+
+  let windLabel: string | null = null;
+  if (maxWindKmh >= 50) windLabel = 'strong winds';
+  else if (maxWindKmh >= 30) windLabel = 'breezy winds';
+
+  if (rainLabel && windLabel) return `${rainLabel} with ${windLabel}`;
+  if (rainLabel) return rainLabel;
+  if (windLabel) return windLabel.charAt(0).toUpperCase() + windLabel.slice(1);
+  return 'Calm & mostly dry';
+}
+
+function buildGridCoords(): Array<{ lat: number; lng: number }> {
+  const coords: Array<{ lat: number; lng: number }> = [];
+  for (let i = 0; i < GRID_SIZE; i += 1) {
+    const lat = GRID_MIN_LAT + ((GRID_MAX_LAT - GRID_MIN_LAT) * i) / (GRID_SIZE - 1);
+    for (let j = 0; j < GRID_SIZE; j += 1) {
+      const lng = GRID_MIN_LNG + ((GRID_MAX_LNG - GRID_MIN_LNG) * j) / (GRID_SIZE - 1);
+      coords.push({ lat: Number(lat.toFixed(4)), lng: Number(lng.toFixed(4)) });
+    }
+  }
+  return coords;
+}
+
+async function fetchJsonWithTimeout(url: string, parentSignal?: AbortSignal): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  const onParentAbort = () => controller.abort();
+  parentSignal?.addEventListener('abort', onParentAbort, { once: true });
+
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      throw new Error('non-JSON response');
+    }
+    return await res.json();
+  } finally {
+    window.clearTimeout(timer);
+    parentSignal?.removeEventListener('abort', onParentAbort);
+  }
+}
+
+function isValidEnvelope<T>(raw: unknown, expectedFeed: TelemetryFeedName): raw is TelemetryEnvelope<T> {
+  if (typeof raw !== 'object' || raw === null) return false;
+  const candidate = raw as Partial<TelemetryEnvelope<T>>;
+  return (
+    candidate.feed === expectedFeed &&
+    (candidate.status === 'live' ||
+      candidate.status === 'stale' ||
+      candidate.status === 'fallback' ||
+      candidate.status === 'unavailable') &&
+    typeof candidate.fetchedAt === 'string' &&
+    'data' in candidate
+  );
+}
+
+async function fetchProxyEnvelope<T>(
+  feed: TelemetryFeedName,
+  signal: AbortSignal,
+): Promise<TelemetryEnvelope<T>> {
+  const payload = await fetchJsonWithTimeout(`${apiBaseUrl}/${feed}`, signal);
+  if (!isValidEnvelope<T>(payload, feed)) {
+    throw new Error(`invalid ${feed} envelope`);
+  }
+  return payload;
+}
+
+async function fetchUsgsQuakesFallback(
+  signal: AbortSignal,
+): Promise<TelemetryEnvelope<QuakeItem[]>> {
+  const fetchedAt = new Date().toISOString();
+  const params = new URLSearchParams({
+    format: 'geojson',
+    latitude: String(CAMIGUIN_CENTER.lat),
+    longitude: String(CAMIGUIN_CENTER.lng),
+    maxradiuskm: String(SEISMIC_RADIUS_KM),
+    orderby: 'time',
+    limit: '50',
+  });
+
+  try {
+    const payload = await fetchJsonWithTimeout(
+      `https://earthquake.usgs.gov/fdsnws/event/1/query?${params.toString()}`,
+      signal,
+    );
+    const features = (payload as { features?: unknown })?.features;
+    if (!Array.isArray(features)) {
+      throw new Error('missing USGS features');
+    }
+
+    const items: QuakeItem[] = [];
+    for (const rawFeature of features) {
+      if (typeof rawFeature !== 'object' || rawFeature === null) continue;
+      const feature = rawFeature as {
+        id?: unknown;
+        properties?: { mag?: unknown; time?: unknown; place?: unknown; url?: unknown };
+        geometry?: { coordinates?: unknown };
+      };
+      const coords = feature.geometry?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) continue;
+      const lng = coords[0];
+      const lat = coords[1];
+      const depthKm = typeof coords[2] === 'number' && Number.isFinite(coords[2]) ? coords[2] : 0;
+      const magnitude = feature.properties?.mag;
+      const timeMs = feature.properties?.time;
+      if (
+        typeof lng !== 'number' ||
+        typeof lat !== 'number' ||
+        typeof magnitude !== 'number' ||
+        typeof timeMs !== 'number' ||
+        !Number.isFinite(lng) ||
+        !Number.isFinite(lat) ||
+        !Number.isFinite(magnitude) ||
+        !Number.isFinite(timeMs)
+      ) {
+        continue;
+      }
+
+      const distanceKm = haversineKm(CAMIGUIN_CENTER, { lat, lng });
+      if (distanceKm > SEISMIC_RADIUS_KM) continue;
+
+      items.push({
+        id:
+          typeof feature.id === 'string' && feature.id.trim()
+            ? `usgs-${feature.id}`
+            : `usgs-${Math.round(timeMs / 1000)}-${lat.toFixed(2)}-${lng.toFixed(2)}`,
+        time: new Date(timeMs).toISOString(),
+        magnitude,
+        depthKm: roundOne(depthKm),
+        lat,
+        lng,
+        place:
+          typeof feature.properties?.place === 'string' && feature.properties.place.trim()
+            ? feature.properties.place.trim()
+            : `${lat.toFixed(2)}°N, ${lng.toFixed(2)}°E`,
+        distanceKm: roundOne(distanceKm),
+        source: 'USGS',
+        url:
+          typeof feature.properties?.url === 'string'
+            ? feature.properties.url
+            : AGENCY_LINKS.USGS,
+      });
+    }
+
+    items.sort((a, b) => Date.parse(b.time) - Date.parse(a.time));
+
+    return {
+      feed: 'quakes',
+      status: 'fallback',
+      fetchedAt,
+      source: 'USGS Earthquake Hazards Program',
+      sourceUrl: AGENCY_LINKS.USGS,
+      warning: WORKER_OFFLINE_WARNING,
+      data: items,
+    };
+  } catch {
+    return {
+      feed: 'quakes',
+      status: 'unavailable',
+      fetchedAt,
+      source: 'DOST-PHIVOLCS + USGS',
+      sourceUrl: AGENCY_LINKS.PHIVOLCS,
+      warning: WORKER_OFFLINE_WARNING,
+      data: [],
+    };
+  }
+}
+
+async function fetchOpenMeteoFallback(
+  signal: AbortSignal,
+): Promise<TelemetryEnvelope<WeatherGridData>> {
+  const fetchedAt = new Date().toISOString();
+  const coords = buildGridCoords();
+  const params = new URLSearchParams({
+    latitude: coords.map((c) => c.lat).join(','),
+    longitude: coords.map((c) => c.lng).join(','),
+    current:
+      'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,pressure_msl',
+    timezone: 'Asia/Manila',
+  });
+
+  try {
+    const raw = await fetchJsonWithTimeout(
+      `https://api.open-meteo.com/v1/forecast?${params.toString()}`,
+      signal,
+    );
+    const list = Array.isArray(raw) ? raw : [raw];
+    const points: WeatherGridPoint[] = [];
+
+    for (let i = 0; i < list.length; i += 1) {
+      const item = list[i] as {
+        latitude?: unknown;
+        longitude?: unknown;
+        current?: {
+          temperature_2m?: unknown;
+          precipitation?: unknown;
+          wind_speed_10m?: unknown;
+          wind_direction_10m?: unknown;
+          pressure_msl?: unknown;
+        };
+      } | null;
+      const c = item?.current;
+      if (!c) continue;
+      const fallbackCoord = coords[i];
+      const lat =
+        typeof item?.latitude === 'number' && Number.isFinite(item.latitude)
+          ? item.latitude
+          : fallbackCoord?.lat;
+      const lng =
+        typeof item?.longitude === 'number' && Number.isFinite(item.longitude)
+          ? item.longitude
+          : fallbackCoord?.lng;
+      const temperatureC = finiteNumber(c.temperature_2m);
+      const rainMmH = finiteNumber(c.precipitation);
+      const windSpeedKmh = finiteNumber(c.wind_speed_10m);
+      const windDirDeg = finiteNumber(c.wind_direction_10m);
+      const pressureHpa = finiteNumber(c.pressure_msl);
+
+      if (
+        lat === undefined ||
+        lng === undefined ||
+        !Number.isFinite(temperatureC) ||
+        !Number.isFinite(rainMmH) ||
+        !Number.isFinite(windSpeedKmh) ||
+        !Number.isFinite(windDirDeg) ||
+        !Number.isFinite(pressureHpa)
+      ) {
+        continue;
+      }
+
+      points.push({
+        lat,
+        lng,
+        rainMmH: roundOne(rainMmH),
+        windSpeedKmh: roundOne(windSpeedKmh),
+        windDirDeg: Math.round((windDirDeg + 360) % 360),
+        temperatureC: roundOne(temperatureC),
+        pressureHpa: roundOne(pressureHpa),
+      });
+    }
+
+    if (points.length === 0) {
+      throw new Error('empty Open-Meteo grid');
+    }
+
+    const maxRain = Math.max(...points.map((p) => p.rainMmH));
+    const maxWind = Math.max(...points.map((p) => p.windSpeedKmh));
+    const meanTemp = points.reduce((sum, p) => sum + p.temperatureC, 0) / points.length;
+    const meanPressure =
+      points.reduce((sum, p) => sum + p.pressureHpa, 0) / points.length;
+
+    return {
+      feed: 'weather',
+      status: 'fallback',
+      fetchedAt,
+      source: 'Open-Meteo',
+      sourceUrl: AGENCY_LINKS.OPEN_METEO,
+      warning: WORKER_OFFLINE_WARNING,
+      data: {
+        islandSummary: {
+          rainMmH: roundOne(maxRain),
+          windSpeedKmh: roundOne(maxWind),
+          windDirDeg: circularMeanDeg(points.map((p) => p.windDirDeg)),
+          temperatureC: roundOne(meanTemp),
+          pressureHpa: roundOne(meanPressure),
+          condition: describeCondition(maxRain, maxWind),
+        },
+        points,
+      },
+    };
+  } catch {
+    return {
+      feed: 'weather',
+      status: 'unavailable',
+      fetchedAt,
+      source: 'Open-Meteo',
+      sourceUrl: AGENCY_LINKS.OPEN_METEO,
+      warning: WORKER_OFFLINE_WARNING,
+      data: {
+        islandSummary: {
+          rainMmH: 0,
+          windSpeedKmh: 0,
+          windDirDeg: 0,
+          temperatureC: 0,
+          pressureHpa: 0,
+          condition: 'Weather data unavailable',
+        },
+        points: [],
+      },
+    };
+  }
+}
+
+function makeUnavailableThermal(warning: string): TelemetryEnvelope<ThermalHotspot[]> {
+  return {
+    feed: 'thermal',
+    status: 'unavailable',
+    fetchedAt: new Date().toISOString(),
+    source: 'NASA FIRMS',
+    sourceUrl: AGENCY_LINKS.NASA_FIRMS,
+    warning,
+    data: [],
+  };
+}
+
+function makeUnavailableVolcano(warning: string): TelemetryEnvelope<VolcanoStatus> {
+  return {
+    feed: 'volcano',
+    status: 'unavailable',
+    fetchedAt: new Date().toISOString(),
+    source: 'DOST-PHIVOLCS',
+    sourceUrl: AGENCY_LINKS.PHIVOLCS,
+    warning,
+    data: {
+      volcano: 'Mt. Hibok-Hibok',
+      alertLevel: null,
+      label: 'Status unavailable — verify on PHIVOLCS',
+      summary: warning,
+      updatedAt: null,
+    },
+  };
+}
+
+export function useTelemetryFeeds(): { refreshAll: () => void } {
+  const { setTelemetry } = useTwinStore();
+
+  const runQuakes = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const envelope = await fetchProxyEnvelope<QuakeItem[]>('quakes', signal);
+        if (!signal.aborted) setTelemetry({ quakes: envelope });
+      } catch {
+        if (signal.aborted) return;
+        const envelope = import.meta.env.DEV
+          ? await fetchUsgsQuakesFallback(signal)
+          : {
+              feed: 'quakes' as const,
+              status: 'unavailable' as const,
+              fetchedAt: new Date().toISOString(),
+              source: 'DOST-PHIVOLCS + USGS',
+              sourceUrl: AGENCY_LINKS.PHIVOLCS,
+              warning: 'Seismic telemetry proxy unreachable. Verify directly on PHIVOLCS.',
+              data: [],
+            };
+        if (signal.aborted) return;
+        setTelemetry((prev) => {
+          if (
+            envelope.status === 'unavailable' &&
+            prev.quakes &&
+            prev.quakes.status !== 'unavailable'
+          ) {
+            return {
+              ...prev,
+              quakes: {
+                ...prev.quakes,
+                status: 'stale',
+                warning: envelope.warning,
+              },
+            };
+          }
+          return { ...prev, quakes: envelope };
+        });
+      }
+    },
+    [setTelemetry],
+  );
+
+  const runWeather = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const envelope = await fetchProxyEnvelope<WeatherGridData>('weather', signal);
+        if (!signal.aborted) setTelemetry({ weather: envelope });
+      } catch {
+        if (signal.aborted) return;
+        const envelope = import.meta.env.DEV
+          ? await fetchOpenMeteoFallback(signal)
+          : {
+              feed: 'weather' as const,
+              status: 'unavailable' as const,
+              fetchedAt: new Date().toISOString(),
+              source: 'Open-Meteo',
+              sourceUrl: AGENCY_LINKS.OPEN_METEO,
+              warning: 'Weather telemetry proxy unreachable.',
+              data: {
+                islandSummary: {
+                  rainMmH: 0,
+                  windSpeedKmh: 0,
+                  windDirDeg: 0,
+                  temperatureC: 0,
+                  pressureHpa: 0,
+                  condition: 'Weather data unavailable',
+                },
+                points: [],
+              },
+            };
+        if (signal.aborted) return;
+        setTelemetry((prev) => {
+          if (
+            envelope.status === 'unavailable' &&
+            prev.weather &&
+            prev.weather.status !== 'unavailable'
+          ) {
+            return {
+              ...prev,
+              weather: {
+                ...prev.weather,
+                status: 'stale',
+                warning: envelope.warning,
+              },
+            };
+          }
+          return { ...prev, weather: envelope };
+        });
+      }
+    },
+    [setTelemetry],
+  );
+
+  const runThermal = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const envelope = await fetchProxyEnvelope<ThermalHotspot[]>('thermal', signal);
+        if (!signal.aborted) setTelemetry({ thermal: envelope });
+      } catch {
+        if (signal.aborted) return;
+        const warning = import.meta.env.DEV
+          ? WORKER_OFFLINE_WARNING
+          : 'Thermal hotspot telemetry proxy unreachable.';
+        setTelemetry({ thermal: makeUnavailableThermal(warning) });
+      }
+    },
+    [setTelemetry],
+  );
+
+  const runVolcano = useCallback(
+    async (signal: AbortSignal) => {
+      try {
+        const envelope = await fetchProxyEnvelope<VolcanoStatus>('volcano', signal);
+        if (!signal.aborted) setTelemetry({ volcano: envelope });
+      } catch {
+        if (signal.aborted) return;
+        const warning = import.meta.env.DEV
+          ? WORKER_OFFLINE_WARNING
+          : 'Volcano status telemetry proxy unreachable. Verify directly on PHIVOLCS.';
+        setTelemetry({ volcano: makeUnavailableVolcano(warning) });
+      }
+    },
+    [setTelemetry],
+  );
+
+  const refreshAll = useCallback(() => {
+    const controller = new AbortController();
+    void runQuakes(controller.signal);
+    void runWeather(controller.signal);
+    void runThermal(controller.signal);
+    void runVolcano(controller.signal);
+  }, [runQuakes, runThermal, runVolcano, runWeather]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+
+    void runQuakes(signal);
+    void runWeather(signal);
+    void runThermal(signal);
+    void runVolcano(signal);
+
+    const quakeTimer = window.setInterval(() => {
+      void runQuakes(signal);
+    }, QUAKE_POLL_MS);
+    const weatherTimer = window.setInterval(() => {
+      void runWeather(signal);
+    }, WEATHER_POLL_MS);
+    const thermalTimer = window.setInterval(() => {
+      void runThermal(signal);
+    }, THERMAL_POLL_MS);
+    const volcanoTimer = window.setInterval(() => {
+      void runVolcano(signal);
+    }, VOLCANO_POLL_MS);
+
+    const handleManualRefresh = () => {
+      void runQuakes(signal);
+      void runWeather(signal);
+      void runThermal(signal);
+      void runVolcano(signal);
+    };
+    refreshListeners.add(handleManualRefresh);
+
+    return () => {
+      controller.abort();
+      window.clearInterval(quakeTimer);
+      window.clearInterval(weatherTimer);
+      window.clearInterval(thermalTimer);
+      window.clearInterval(volcanoTimer);
+      refreshListeners.delete(handleManualRefresh);
+    };
+  }, [runQuakes, runThermal, runVolcano, runWeather]);
+
+  return { refreshAll };
+}
