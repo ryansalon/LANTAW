@@ -157,14 +157,16 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   const [terrainExaggeration, setTerrainExaggerationState] = useState<number>(1.3);
 
   const [activeDrawer, setActiveDrawer] = useState<DrawerId | null>(
-    initialUrl.pin ? 'pin' : null,
+    initialUrl.pin || initialUrl.boundaryId ? 'pin' : null,
   );
   const [selectedPin, setSelectedPin] = useState<SelectedPin | null>(
     initialUrl.pin
       ? { lat: initialUrl.pin.lat, lng: initialUrl.pin.lng, elevationM: null }
       : null,
   );
-  const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(null);
+  const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(
+    initialUrl.pin ? null : (initialUrl.boundaryId ?? null),
+  );
 
   const [blockedEdgeIds, setBlockedEdgeIds] = useState<string[]>([]);
   const [preferHazardFree, setPreferHazardFree] = useState<boolean>(false);
@@ -211,13 +213,14 @@ export function TwinProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return;
     const query = serializeUrlState({
       pin: selectedPin ? { lat: selectedPin.lat, lng: selectedPin.lng } : null,
+      boundaryId: selectedPin ? null : selectedBoundaryId,
       layers: [...activeLayers],
       basemap,
       viewMode,
     });
     const nextUrl = `${window.location.pathname}${query}${window.location.hash}`;
     window.history.replaceState(null, '', nextUrl);
-  }, [selectedPin, activeLayers, basemap, viewMode]);
+  }, [selectedPin, selectedBoundaryId, activeLayers, basemap, viewMode]);
 
   const toggleLayer = useCallback((id: LayerId) => {
     setActiveLayers((prev) => {

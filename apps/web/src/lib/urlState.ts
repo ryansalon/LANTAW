@@ -59,9 +59,11 @@ export const DEFAULT_ACTIVE_LAYERS: readonly LayerId[] = [
 const LAYER_ID_SET: ReadonlySet<string> = new Set<string>(ALL_LAYER_IDS);
 const VALID_BASEMAPS: ReadonlySet<string> = new Set<BasemapMode>(['night', 'sat', 'civic']);
 const VALID_VIEWS: ReadonlySet<string> = new Set<ViewMode>(['3d', '2d']);
+const BOUNDARY_ID_RE = /^[a-z0-9-]+$/i;
 
 export interface TwinUrlState {
   pin: { lat: number; lng: number } | null;
+  boundaryId?: string | null;
   /** `null` when the `layers` query parameter is omitted (use app defaults). */
   layers: LayerId[] | null;
   basemap: BasemapMode;
@@ -87,6 +89,9 @@ export function parseUrlState(search: string): TwinUrlState {
       ? { lat, lng }
       : null;
 
+  const rawBoundary = params.get('boundary')?.trim() ?? '';
+  const boundaryId = BOUNDARY_ID_RE.test(rawBoundary) ? rawBoundary : null;
+
   let layers: LayerId[] | null = null;
   if (params.has('layers')) {
     const rawLayers = params.get('layers') ?? '';
@@ -110,6 +115,7 @@ export function parseUrlState(search: string): TwinUrlState {
 
   return {
     pin,
+    boundaryId,
     layers,
     basemap,
     viewMode,
@@ -127,6 +133,11 @@ export function serializeUrlState(state: TwinUrlState): string {
   ) {
     params.set('lat', state.pin.lat.toFixed(4));
     params.set('lng', state.pin.lng.toFixed(4));
+  } else if (
+    typeof state.boundaryId === 'string' &&
+    BOUNDARY_ID_RE.test(state.boundaryId.trim())
+  ) {
+    params.set('boundary', state.boundaryId.trim());
   }
 
   if (state.layers !== null) {

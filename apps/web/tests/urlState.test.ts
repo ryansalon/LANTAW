@@ -14,6 +14,7 @@ describe('urlState', () => {
 
     expect(state).toEqual({
       pin: { lat: 9.2504, lng: 124.7219 },
+      boundaryId: null,
       layers: ['flood', 'volcanic'],
       basemap: 'sat',
       viewMode: '3d',
@@ -27,6 +28,7 @@ describe('urlState', () => {
 
     expect(state).toEqual({
       pin: null,
+      boundaryId: null,
       layers: ['flood'],
       basemap: 'night',
       viewMode: '3d',
@@ -45,6 +47,7 @@ describe('urlState', () => {
   it('uses safe defaults when parameters are omitted and deduplicates layers', () => {
     expect(parseUrlState('')).toEqual({
       pin: null,
+      boundaryId: null,
       layers: null,
       basemap: 'night',
       viewMode: '3d',
@@ -64,6 +67,7 @@ describe('urlState', () => {
   it('round-trips valid TwinUrlState through serializeUrlState and parseUrlState', () => {
     const original: TwinUrlState = {
       pin: { lat: 9.203, lng: 124.673 },
+      boundaryId: null,
       layers: ['flood', 'volcanic', 'quakes', 'terrain_3d'],
       basemap: 'sat',
       viewMode: '2d',
@@ -74,6 +78,7 @@ describe('urlState', () => {
 
     const noPin: TwinUrlState = {
       pin: null,
+      boundaryId: null,
       layers: [...ALL_LAYER_IDS],
       basemap: 'night',
       viewMode: '3d',
@@ -82,6 +87,7 @@ describe('urlState', () => {
 
     const defaultLayers: TwinUrlState = {
       pin: null,
+      boundaryId: null,
       layers: null,
       basemap: 'civic',
       viewMode: '3d',
@@ -90,11 +96,50 @@ describe('urlState', () => {
 
     const emptyLayers: TwinUrlState = {
       pin: null,
+      boundaryId: null,
       layers: [],
       basemap: 'night',
       viewMode: '2d',
     };
     expect(parseUrlState(serializeUrlState(emptyLayers))).toEqual(emptyLayers);
+  });
+
+  it('parses, sanitizes, and round-trips boundary query parameter for area overview mode', () => {
+    const parsed = parseUrlState('?boundary=brgy-mambajao-agoho&basemap=night&view=3d');
+    expect(parsed.boundaryId).toBe('brgy-mambajao-agoho');
+    expect(parsed.pin).toBeNull();
+
+    const roundTrip = serializeUrlState({
+      pin: null,
+      boundaryId: 'brgy-mambajao-agoho',
+      layers: ['flood', 'storm_surge'],
+      basemap: 'sat',
+      viewMode: '3d',
+    });
+    expect(roundTrip).toContain('boundary=brgy-mambajao-agoho');
+    expect(parseUrlState(roundTrip)).toEqual({
+      pin: null,
+      boundaryId: 'brgy-mambajao-agoho',
+      layers: ['flood', 'storm_surge'],
+      basemap: 'sat',
+      viewMode: '3d',
+    });
+
+    // Rejects malformed / adversarial boundary IDs
+    expect(parseUrlState('?boundary=../../evil').boundaryId).toBeNull();
+    expect(parseUrlState('?boundary=agoho<script>').boundaryId).toBeNull();
+    expect(parseUrlState('?boundary=brgy_invalid_underscore').boundaryId).toBeNull();
+    expect(parseUrlState('?boundary=').boundaryId).toBeNull();
+
+    const sanitizedQuery = serializeUrlState({
+      pin: null,
+      boundaryId: '../../evil',
+      layers: null,
+      basemap: 'night',
+      viewMode: '3d',
+    });
+    expect(sanitizedQuery).not.toContain('boundary=');
+    expect(parseUrlState(sanitizedQuery).boundaryId).toBeNull();
   });
 
   it('drops out-of-bounds pin and invalid layers during serialization', () => {
@@ -106,6 +151,7 @@ describe('urlState', () => {
     });
     expect(parseUrlState(query)).toEqual({
       pin: null,
+      boundaryId: null,
       layers: ['flood'],
       basemap: 'night',
       viewMode: '3d',

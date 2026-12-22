@@ -47,11 +47,24 @@ function formatSubType(raw: string): string {
   return raw.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-function overallBannerClass(headline: string, hasPresent: boolean, hasUnavailable: boolean): string {
-  if (headline.includes('Very High') || headline.includes('High ')) {
+function overallBannerClass(categories: readonly HazardCategoryAssessment[]): string {
+  let maxSeverity: HazardSeverityLevel | null = null;
+  let hasUnavailable = false;
+
+  for (const item of categories) {
+    if (item.status === 'present' && item.highestSeverityLevel !== null) {
+      if (maxSeverity === null || item.highestSeverityLevel > maxSeverity) {
+        maxSeverity = item.highestSeverityLevel;
+      }
+    } else if (item.status === 'unavailable') {
+      hasUnavailable = true;
+    }
+  }
+
+  if (maxSeverity !== null && maxSeverity >= 3) {
     return 'border-[rgba(255,61,61,0.42)] bg-[rgba(255,61,61,0.1)] text-[#f5f0e0]';
   }
-  if (hasPresent) {
+  if (maxSeverity !== null) {
     return 'border-[rgba(255,149,0,0.42)] bg-[rgba(255,149,0,0.1)] text-[#f5f0e0]';
   }
   if (hasUnavailable) {
@@ -267,9 +280,10 @@ export function RiskInspectorDrawer() {
 
   const handleCopyShareLink = async () => {
     let url = typeof window !== 'undefined' ? window.location.href : '';
-    if (typeof window !== 'undefined' && selectedPin) {
+    if (typeof window !== 'undefined' && (selectedPin || selectedBoundaryId)) {
       const query = serializeUrlState({
-        pin: { lat: selectedPin.lat, lng: selectedPin.lng },
+        pin: selectedPin ? { lat: selectedPin.lat, lng: selectedPin.lng } : null,
+        boundaryId: selectedPin ? null : selectedBoundaryId,
         layers: [...activeLayers],
         basemap,
         viewMode,
@@ -328,8 +342,6 @@ export function RiskInspectorDrawer() {
     const isOnIsland = pointReport.locationStatus === 'on_island';
     const isOffshore = pointReport.locationStatus === 'offshore';
     const isOutOfBounds = pointReport.locationStatus === 'out_of_bounds';
-    const hasPresent = pointReport.categories.some((c) => c.status === 'present');
-    const hasUnavailable = pointReport.categories.some((c) => c.status === 'unavailable');
 
     const title = isOutOfBounds
       ? 'OUTSIDE CAMIGUIN'
@@ -455,7 +467,7 @@ export function RiskInspectorDrawer() {
         {isOnIsland && (
           <>
             <div
-              className={`rounded-lg border p-3 text-[12px] font-medium leading-snug ${overallBannerClass(pointReport.overallHeadline, hasPresent, hasUnavailable)}`}
+              className={`rounded-lg border p-3 text-[12px] font-medium leading-snug ${overallBannerClass(pointReport.categories)}`}
             >
               {pointReport.overallHeadline}
             </div>
@@ -503,9 +515,6 @@ export function RiskInspectorDrawer() {
 
   // Area Overview Mode
   if (areaReport) {
-    const hasPresent = areaReport.categories.some((c) => c.status === 'present');
-    const hasUnavailable = areaReport.categories.some((c) => c.status === 'unavailable');
-
     return (
       <div className="space-y-3">
         <div className="rounded-lg border border-[rgba(212,175,55,0.4)] bg-[rgba(212,175,55,0.08)] p-3">
@@ -554,7 +563,7 @@ export function RiskInspectorDrawer() {
         </button>
 
         <div
-          className={`rounded-lg border p-3 text-[12px] font-medium leading-snug ${overallBannerClass(areaReport.overallHeadline, hasPresent, hasUnavailable)}`}
+          className={`rounded-lg border p-3 text-[12px] font-medium leading-snug ${overallBannerClass(areaReport.categories)}`}
         >
           {areaReport.overallHeadline}
         </div>
