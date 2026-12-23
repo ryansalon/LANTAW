@@ -296,7 +296,7 @@ export function RiskInspectorDrawer() {
         lat: selectedPin.lat,
         lng: selectedPin.lng,
         elevationM: selectedPin.elevationM,
-        slopeDeg: null,
+        slopeDeg: selectedPin.slopeDeg,
       },
       datasets,
       lang,
@@ -450,13 +450,23 @@ export function RiskInspectorDrawer() {
               </div>
               <div className="font-mono-hud mt-0.5 text-[11.5px] font-medium text-[#f5f0e0]">
                 {pointReport.slopeDeg !== null
-                  ? `${pointReport.slopeDeg.toFixed(0)}°`
+                  ? `${pointReport.slopeDeg.toFixed(1)}°`
                   : slopeInfo.label}
               </div>
               {pointReport.slopeDeg !== null && (
-                <div className="text-[9px] leading-tight text-[#9b978e]">
+                <span
+                  className={`font-mono-hud mt-1 inline-block rounded border px-1 py-0.5 text-[7.5px] font-semibold leading-tight tracking-[0.06em] ${
+                    slopeInfo.band === 'very_steep'
+                      ? 'border-[rgba(255,61,61,0.5)] bg-[rgba(255,61,61,0.16)] text-[#ff6b6b]'
+                      : slopeInfo.band === 'steep'
+                        ? 'border-[rgba(255,149,0,0.45)] bg-[rgba(255,149,0,0.14)] text-[#ffb347]'
+                        : slopeInfo.band === 'moderate'
+                          ? 'border-[rgba(240,208,96,0.4)] bg-[rgba(240,208,96,0.12)] text-[#f0d060]'
+                          : 'border-[rgba(0,230,118,0.34)] bg-[rgba(0,230,118,0.1)] text-[#00e676]'
+                  }`}
+                >
                   {slopeInfo.label}
-                </div>
+                </span>
               )}
             </div>
             <div className="rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.7)] px-2 py-1.5">

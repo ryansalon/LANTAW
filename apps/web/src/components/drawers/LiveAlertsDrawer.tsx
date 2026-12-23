@@ -126,7 +126,11 @@ export function LiveAlertsDrawer() {
 
   const handleFlyToItem = (item: AlertFeedItem) => {
     if (item.lat === undefined || item.lng === undefined) return;
-    const zoom = item.category === 'quake' ? 10.6 : item.category === 'fire' ? 13.0 : 11.4;
+    if (item.category === 'quake') {
+      mapControllerRef.current?.flyToRegional(item.lat, item.lng, 10.6);
+      return;
+    }
+    const zoom = item.category === 'fire' ? 13.0 : 11.4;
     mapControllerRef.current?.flyTo({
       lat: item.lat,
       lng: item.lng,

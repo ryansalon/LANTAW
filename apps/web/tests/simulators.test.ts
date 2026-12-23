@@ -132,30 +132,35 @@ describe('simulators helpers', () => {
       expect(buildSurgeWaterGeoJson(Number.NaN, boundaries, hazards).features).toEqual([]);
     });
 
-    it('returns valid closed Polygon features inside Camiguin with height_m proportional to surgeMeters', () => {
+    it('returns progressive multi-band closed Polygon features inside Camiguin scaled by surgeMeters', () => {
       const collection = buildSurgeWaterGeoJson(3.5, boundaries, hazards);
       expect(collection.type).toBe('FeatureCollection');
-      expect(collection.features.length).toBeGreaterThanOrEqual(2);
+      expect(collection.features.length).toBe(6);
 
-      const zoneTypes = new Set(
-        collection.features.map((f) => f.properties?.zone_type as string),
+      const coastalFeatures = collection.features.filter(
+        (f) => f.properties?.zone_type === 'coastal_buffer',
       );
-      expect(zoneTypes.has('surge_zone')).toBe(true);
-      expect(zoneTypes.has('coastal_buffer')).toBe(true);
-
-      const expectedSurgeCount = hazards.features.filter(
-        (f) => f.properties.hazard_category === 'storm_surge',
-      ).length;
       const surgeZoneFeatures = collection.features.filter(
         (f) => f.properties?.zone_type === 'surge_zone',
       );
-      expect(surgeZoneFeatures).toHaveLength(expectedSurgeCount);
+      expect(coastalFeatures).toHaveLength(3);
+      expect(surgeZoneFeatures).toHaveLength(3);
+      expect(
+        coastalFeatures.map((f) => f.properties?.severity_level).sort(),
+      ).toEqual([1, 2, 3]);
+      expect(
+        surgeZoneFeatures.map((f) => f.properties?.severity_level).sort(),
+      ).toEqual([1, 2, 3]);
 
       for (const feature of collection.features) {
         expect(feature.geometry.type === 'Polygon' || feature.geometry.type === 'MultiPolygon').toBe(true);
         const heightM = feature.properties?.height_m;
+        const surgeM = feature.properties?.surge_m;
         expect(typeof heightM).toBe('number');
-        expect(heightM).toBe(3.5);
+        expect(heightM).toBeGreaterThan(0);
+        expect(heightM).toBeLessThanOrEqual(3.5);
+        expect(surgeM).toBe(3.5);
+        expect(typeof feature.properties?.band_code).toBe('string');
 
         let rings;
         if (feature.geometry.type === 'Polygon') {
@@ -178,7 +183,16 @@ describe('simulators helpers', () => {
       }
 
       const higher = buildSurgeWaterGeoJson(6, boundaries, hazards);
-      expect(higher.features[0].properties?.height_m).toBe(6);
+      expect(higher.features.length).toBe(8);
+      expect(higher.features.every((f) => f.properties?.surge_m === 6)).toBe(true);
+      const band1At6 = higher.features.find(
+        (f) => f.properties?.zone_type === 'coastal_buffer' && f.properties?.severity_level === 1,
+      );
+      expect(band1At6?.properties?.height_m).toBe(6);
+
+      const band1Only = buildSurgeWaterGeoJson(1, boundaries, hazards);
+      expect(band1Only.features.length).toBe(2);
+      expect(band1Only.features.every((f) => f.properties?.severity_level === 1)).toBe(true);
     });
 
     it('returns empty features when both boundaries and hazards are null', () => {

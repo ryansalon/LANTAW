@@ -84,11 +84,11 @@ export function BottomHud() {
   const handleTickerClick = (item: TickerItem) => {
     if (item.action === 'fly_quake' && item.quake) {
       setFocusedQuakeId(item.quake.id);
-      mapControllerRef.current?.flyTo({
-        lat: item.quake.lat,
-        lng: item.quake.lng,
-        zoom: 10.6,
-      });
+      mapControllerRef.current?.flyToRegional(
+        item.quake.lat,
+        item.quake.lng,
+        10.6,
+      );
     }
     setActiveDrawer('alerts');
   };

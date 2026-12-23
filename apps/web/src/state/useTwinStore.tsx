@@ -44,6 +44,7 @@ export interface SelectedPin {
   lat: number;
   lng: number;
   elevationM: number | null;
+  slopeDeg: number | null;
 }
 
 export interface CursorInfo {
@@ -66,11 +67,13 @@ export interface FlyToOptions {
 
 export interface MapController {
   flyTo: (opts: FlyToOptions) => void;
+  flyToRegional: (lat: number, lng: number, zoom?: number) => void;
   resetIslandView: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   panBy: (dx: number, dy: number) => void;
   queryElevation: (lat: number, lng: number) => number | null;
+  querySlope: (lat: number, lng: number) => number | null;
 }
 
 export interface TelemetryState {
@@ -175,7 +178,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   );
   const [selectedPin, setSelectedPin] = useState<SelectedPin | null>(
     initialUrl.pin
-      ? { lat: initialUrl.pin.lat, lng: initialUrl.pin.lng, elevationM: null }
+      ? { lat: initialUrl.pin.lat, lng: initialUrl.pin.lng, elevationM: null, slopeDeg: null }
       : null,
   );
   const [selectedBoundaryId, setSelectedBoundaryId] = useState<string | null>(

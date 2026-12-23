@@ -225,10 +225,50 @@ function computeConvexHull(rawPoints: readonly [number, number][]): [number, num
   return [...lower, ...upper];
 }
 
-function buildCoastalBufferPolygon(
+const COASTAL_BAND_OFFSETS: ReadonlyArray<{
+  level: 1 | 2 | 3 | 4;
+  outerOffsetDeg: number;
+  innerOffsetDeg: number;
+}> = [
+  { level: 1, outerOffsetDeg: 0.0035, innerOffsetDeg: -0.0015 },
+  { level: 2, outerOffsetDeg: -0.0015, innerOffsetDeg: -0.0038 },
+  { level: 3, outerOffsetDeg: -0.0038, innerOffsetDeg: -0.0062 },
+  { level: 4, outerOffsetDeg: -0.0062, innerOffsetDeg: -0.009 },
+] as const;
+
+function getActiveSurgeBandLevel(clampedMeters: number): 0 | 1 | 2 | 3 | 4 {
+  if (clampedMeters <= 0) return 0;
+  const idx = SURGE_ADVISORY_BANDS.findIndex((entry) => clampedMeters <= entry.maxMeters);
+  if (idx === -1) return 4;
+  return (idx + 1) as 1 | 2 | 3 | 4;
+}
+
+function computeBandHeightMeters(clampedMeters: number, bandLevel: 1 | 2 | 3 | 4): number {
+  const stepped = Math.max(0.5, clampedMeters - (bandLevel - 1) * 0.35);
+  return Math.round(Math.min(clampedMeters, stepped) * 100) / 100;
+}
+
+function offsetHullRadially(
+  hull: readonly [number, number][],
+  cx: number,
+  cy: number,
+  offsetDeg: number,
+): [number, number][] {
+  return hull.map(([lng, lat]) => {
+    const dx = lng - cx;
+    const dy = lat - cy;
+    const dist = Math.hypot(dx, dy) || 1;
+    const nextDist = Math.max(dist * 0.25, dist + offsetDeg);
+    const scale = nextDist / dist;
+    return [cx + dx * scale, cy + dy * scale];
+  });
+}
+
+function buildCoastalBandPolygons(
   boundaries: BoundaryFeatureCollection,
   surgeMeters: number,
-): Feature<Polygon> | null {
+  maxActiveLevel: 1 | 2 | 3 | 4,
+): Feature<Polygon>[] {
   const muniFeatures = boundaries.features.filter((f) => f.properties.level === 'municipality');
   const sourceFeatures = muniFeatures.length > 0 ? muniFeatures : boundaries.features;
 
@@ -249,7 +289,7 @@ function buildCoastalBufferPolygon(
   }
 
   const hull = computeConvexHull(coords);
-  if (hull.length < 3) return null;
+  if (hull.length < 3) return [];
 
   let sumLng = 0;
   let sumLat = 0;
@@ -259,33 +299,42 @@ function buildCoastalBufferPolygon(
   }
   const cx = sumLng / hull.length;
   const cy = sumLat / hull.length;
-  const expansionDeg = 0.005 + surgeMeters * 0.0014;
 
-  const expandedPoints: [number, number][] = hull.map(([lng, lat]) => {
-    const dx = lng - cx;
-    const dy = lat - cy;
-    const dist = Math.hypot(dx, dy) || 1;
-    return [lng + (dx / dist) * expansionDeg, lat + (dy / dist) * expansionDeg];
-  });
+  const features: Feature<Polygon>[] = [];
+  for (const spec of COASTAL_BAND_OFFSETS) {
+    if (spec.level > maxActiveLevel) break;
+    const bandMeta = SURGE_ADVISORY_BANDS[spec.level - 1];
+    // Gently swell the seaward edge with surge height while keeping inland contour steps contiguous.
+    const outerOffset =
+      spec.level === 1 ? spec.outerOffsetDeg + surgeMeters * 0.0008 : spec.outerOffsetDeg;
+    const outerRing = ensureClosedRing(
+      offsetHullRadially(hull, cx, cy, outerOffset),
+      true,
+    );
+    const innerHole = ensureClosedRing(
+      offsetHullRadially(hull, cx, cy, spec.innerOffsetDeg),
+      false,
+    );
 
-  // Ring apron (outer expanded hull CCW, inner island hull CW) keeps water off the volcanic summit.
-  const outerRing = ensureClosedRing(expandedPoints, true);
-  const innerHole = ensureClosedRing(hull, false);
+    features.push({
+      type: 'Feature',
+      properties: {
+        zone_type: 'coastal_buffer',
+        sub_type: `coastal_apron_ssa${spec.level}`,
+        band_code: bandMeta.code,
+        band_level: spec.level,
+        severity_level: spec.level,
+        height_m: computeBandHeightMeters(surgeMeters, spec.level),
+        surge_m: surgeMeters,
+      },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [outerRing, innerHole],
+      },
+    });
+  }
 
-  return {
-    type: 'Feature',
-    properties: {
-      zone_type: 'coastal_buffer',
-      sub_type: 'coastal_apron',
-      severity_level: 1,
-      height_m: surgeMeters,
-      surge_m: surgeMeters,
-    },
-    geometry: {
-      type: 'Polygon',
-      coordinates: [outerRing, innerHole],
-    },
-  };
+  return features;
 }
 
 function normalizeSurgeRings(rings: readonly Position[][]): Position[][] {
@@ -301,22 +350,26 @@ export function buildSurgeWaterGeoJson(
   hazards: HazardFeatureCollection | null,
 ): FeatureCollection {
   const clamped = clampSurgeMeters(surgeMeters);
-  if (clamped <= 0) {
+  const maxActiveLevel = getActiveSurgeBandLevel(clamped);
+  if (maxActiveLevel === 0) {
     return { type: 'FeatureCollection', features: [] };
   }
 
   const features: Feature[] = [];
 
   if (boundaries) {
-    const apron = buildCoastalBufferPolygon(boundaries, clamped);
-    if (apron) {
-      features.push(apron);
-    }
+    features.push(...buildCoastalBandPolygons(boundaries, clamped, maxActiveLevel));
   }
 
   if (hazards) {
     for (const feature of hazards.features) {
       if (feature.properties.hazard_category !== 'storm_surge') continue;
+      const severityLevel = Math.min(
+        4,
+        Math.max(1, Math.round(feature.properties.severity_level)),
+      ) as 1 | 2 | 3 | 4;
+      if (severityLevel > maxActiveLevel) continue;
+      const bandMeta = SURGE_ADVISORY_BANDS[severityLevel - 1];
       const geom = feature.geometry;
       const normalizedGeometry =
         geom.type === 'Polygon'
@@ -330,10 +383,12 @@ export function buildSurgeWaterGeoJson(
         properties: {
           zone_type: 'surge_zone',
           sub_type: feature.properties.sub_type,
-          severity_level: feature.properties.severity_level,
+          band_code: bandMeta.code,
+          band_level: severityLevel,
+          severity_level: severityLevel,
           severity_label: feature.properties.severity_label,
           source_agency: feature.properties.source_agency,
-          height_m: clamped,
+          height_m: computeBandHeightMeters(clamped, severityLevel),
           surge_m: clamped,
         },
         geometry: normalizedGeometry,

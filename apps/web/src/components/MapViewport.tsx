@@ -30,6 +30,11 @@ import {
   buildSurgeWaterGeoJson,
   type HistoricalEraSelection,
 } from '../lib/simulators';
+import {
+  computeSlopeDegrees,
+  DEFAULT_SLOPE_STEP_METERS,
+  offsetPointMeters,
+} from '../lib/terrainSlope';
 import type { DrawerId, LayerId } from '../lib/urlState';
 import { useTwinStore, type MapController, type TelemetryState } from '../state/useTwinStore';
 
@@ -38,10 +43,55 @@ const ISLAND_HOME_PITCH_3D = 52;
 const ISLAND_HOME_BEARING_3D = -18;
 const INTRO_START_ZOOM = 8.5;
 const INTRO_START_PITCH = 25;
+const ISLAND_MIN_ZOOM = 7.5;
+const REGIONAL_MIN_ZOOM = 6.2;
 const REGION_MAX_BOUNDS: [[number, number], [number, number]] = [
   [123.7, 8.3],
   [125.7, 10.1],
 ];
+const SEISMIC_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [121.8, 6.2],
+  [127.6, 12.1],
+];
+
+function isInsideBounds(
+  lng: number,
+  lat: number,
+  bounds: [[number, number], [number, number]],
+): boolean {
+  return (
+    lng >= bounds[0][0] &&
+    lng <= bounds[1][0] &&
+    lat >= bounds[0][1] &&
+    lat <= bounds[1][1]
+  );
+}
+
+function isIgnorableMapTileError(event: unknown): boolean {
+  if (!event || typeof event !== 'object') return false;
+  const ev = event as { error?: unknown };
+  const err =
+    ev.error && typeof ev.error === 'object'
+      ? (ev.error as { message?: unknown; name?: unknown; status?: unknown })
+      : null;
+  const status = typeof err?.status === 'number' ? err.status : null;
+  if (status !== null && (status === 0 || status >= 400)) {
+    return true;
+  }
+  const name = typeof err?.name === 'string' ? err.name : '';
+  if (name === 'AbortError' || name === 'AJAXError') {
+    return true;
+  }
+  const message =
+    typeof err?.message === 'string'
+      ? err.message
+      : typeof ev.error === 'string'
+        ? ev.error
+        : '';
+  return /failed to fetch|networkerror|load failed|abort(?:ed)?|timed?\s*out|pmtiles|glyphs?|sprites?|tiles?|\.pbf|\.png|\.jpg|\.webp|\b(?:403|404|429|5\d\d)\b|ajaxerror/i.test(
+    message,
+  );
+}
 
 const SRC_HAZARDS = 'camiguin-hazards';
 const SRC_BOUNDARIES = 'camiguin-boundaries';
@@ -91,7 +141,10 @@ const LAYER_IDS = {
   history1871Fill: 'camiguin-history-1871-fill',
   history1871Glow: 'camiguin-history-1871-glow',
   history1871Line: 'camiguin-history-1871-line',
-  surgeWaterExtrusion: 'camiguin-surge-water-extrusion',
+  surgeWaterBand1: 'camiguin-surge-water-band-1',
+  surgeWaterBand2: 'camiguin-surge-water-band-2',
+  surgeWaterBand3: 'camiguin-surge-water-band-3',
+  surgeWaterBand4: 'camiguin-surge-water-band-4',
   routeNetworkHit: 'camiguin-route-network-hit',
   routeNetworkPassable: 'camiguin-route-network-passable',
   routeNetworkBlockedGlow: 'camiguin-route-network-blocked-glow',
@@ -994,7 +1047,10 @@ const OVERLAY_STACK_ORDER: readonly string[] = [
   LAYER_IDS.history1871Fill,
   LAYER_IDS.history1871Glow,
   LAYER_IDS.history1871Line,
-  LAYER_IDS.surgeWaterExtrusion,
+  LAYER_IDS.surgeWaterBand1,
+  LAYER_IDS.surgeWaterBand2,
+  LAYER_IDS.surgeWaterBand3,
+  LAYER_IDS.surgeWaterBand4,
   LAYER_IDS.routeNetworkHit,
   LAYER_IDS.routeNetworkPassable,
   LAYER_IDS.routeNetworkBlockedGlow,
@@ -1131,6 +1187,18 @@ function syncHistoryOverlayLayers(
   return created;
 }
 
+const SURGE_BAND_LAYERS: ReadonlyArray<{
+  level: 1 | 2 | 3 | 4;
+  layerId: string;
+  color: string;
+  opacity: number;
+}> = [
+  { level: 1, layerId: LAYER_IDS.surgeWaterBand1, color: '#0097a7', opacity: 0.36 },
+  { level: 2, layerId: LAYER_IDS.surgeWaterBand2, color: '#0288d1', opacity: 0.46 },
+  { level: 3, layerId: LAYER_IDS.surgeWaterBand3, color: '#00b8d4', opacity: 0.56 },
+  { level: 4, layerId: LAYER_IDS.surgeWaterBand4, color: '#00e5ff', opacity: 0.66 },
+];
+
 function syncSurgeWaterLayer(
   map: MapLibreMap,
   datasets: LoadedCamiguinDatasets | null,
@@ -1146,33 +1214,31 @@ function syncSurgeWaterLayer(
   const visible = surgeMeters > 0 && data.features.length > 0 ? 'visible' : 'none';
   const heightFactor = Math.round(16 * terrainExaggeration);
 
-  if (!map.getLayer(LAYER_IDS.surgeWaterExtrusion)) {
-    created = true;
-    map.addLayer({
-      id: LAYER_IDS.surgeWaterExtrusion,
-      type: 'fill-extrusion',
-      source: SRC_SURGE_WATER,
-      layout: { visibility: visible },
-      paint: {
-        'fill-extrusion-color': [
-          'case',
-          ['==', ['get', 'zone_type'], 'coastal_buffer'],
-          '#0288d1',
-          '#00b8d4',
-        ],
-        'fill-extrusion-base': 0,
-        'fill-extrusion-height': ['*', ['get', 'height_m'], heightFactor],
-        'fill-extrusion-opacity': 0.45,
-        'fill-extrusion-vertical-gradient': true,
-      },
-    });
-  } else {
-    map.setLayoutProperty(LAYER_IDS.surgeWaterExtrusion, 'visibility', visible);
-    map.setPaintProperty(LAYER_IDS.surgeWaterExtrusion, 'fill-extrusion-height', [
-      '*',
-      ['get', 'height_m'],
-      heightFactor,
-    ]);
+  for (const band of SURGE_BAND_LAYERS) {
+    if (!map.getLayer(band.layerId)) {
+      created = true;
+      map.addLayer({
+        id: band.layerId,
+        type: 'fill-extrusion',
+        source: SRC_SURGE_WATER,
+        filter: ['==', ['get', 'severity_level'], band.level],
+        layout: { visibility: visible },
+        paint: {
+          'fill-extrusion-color': band.color,
+          'fill-extrusion-base': 0,
+          'fill-extrusion-height': ['*', ['get', 'height_m'], heightFactor],
+          'fill-extrusion-opacity': band.opacity,
+          'fill-extrusion-vertical-gradient': true,
+        },
+      });
+    } else {
+      map.setLayoutProperty(band.layerId, 'visibility', visible);
+      map.setPaintProperty(band.layerId, 'fill-extrusion-height', [
+        '*',
+        ['get', 'height_m'],
+        heightFactor,
+      ]);
+    }
   }
   return created;
 }
@@ -1417,7 +1483,12 @@ export function MapViewport() {
   const terrainEnabledRef = useRef(activeLayers.has('terrain_3d'));
   const exaggerationRef = useRef(terrainExaggeration);
   const initialPinRef = useRef(selectedPin);
+  const selectedPinRef = useRef(selectedPin);
   const terrainUrlRef = useRef(DEFAULT_TERRAIN_PMTILES_URL);
+
+  useEffect(() => {
+    selectedPinRef.current = selectedPin;
+  }, [selectedPin]);
 
   useEffect(() => {
     boundariesRef.current = datasets?.boundaries ?? null;
@@ -1476,7 +1547,7 @@ export function MapViewport() {
         zoom: INTRO_START_ZOOM,
         pitch: INTRO_START_PITCH,
         bearing: 0,
-        minZoom: 7.5,
+        minZoom: ISLAND_MIN_ZOOM,
         maxZoom: 18,
         maxPitch: 75,
         maxBounds: REGION_MAX_BOUNDS,
@@ -1497,20 +1568,66 @@ export function MapViewport() {
     map.addControl(new ScaleControl({ maxWidth: 108, unit: 'metric' }), 'bottom-left');
     map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
 
-    const queryElevationSafe = (lat: number, lng: number): number | null => {
+    const queryElevationRawSafe = (lat: number, lng: number): number | null => {
       try {
         const value = map.queryTerrainElevation({ lng, lat });
-        return typeof value === 'number' && Number.isFinite(value)
-          ? Math.round(value)
-          : null;
+        return typeof value === 'number' && Number.isFinite(value) ? value : null;
       } catch {
         return null;
       }
     };
 
+    const queryElevationSafe = (lat: number, lng: number): number | null => {
+      const raw = queryElevationRawSafe(lat, lng);
+      return raw !== null ? Math.round(raw) : null;
+    };
+
+    const querySlopeSafe = (lat: number, lng: number): number | null => {
+      const north = offsetPointMeters(lat, lng, DEFAULT_SLOPE_STEP_METERS, 0);
+      const south = offsetPointMeters(lat, lng, -DEFAULT_SLOPE_STEP_METERS, 0);
+      const east = offsetPointMeters(lat, lng, 0, DEFAULT_SLOPE_STEP_METERS);
+      const west = offsetPointMeters(lat, lng, 0, -DEFAULT_SLOPE_STEP_METERS);
+      return computeSlopeDegrees({
+        northM: queryElevationRawSafe(north.lat, north.lng),
+        southM: queryElevationRawSafe(south.lat, south.lng),
+        eastM: queryElevationRawSafe(east.lat, east.lng),
+        westM: queryElevationRawSafe(west.lat, west.lng),
+        stepMeters: DEFAULT_SLOPE_STEP_METERS,
+      });
+    };
+
+    const enrichPinFromTerrain = () => {
+      const pin = selectedPinRef.current;
+      if (!pin || (pin.elevationM !== null && pin.slopeDeg !== null)) return;
+      const nextElev = pin.elevationM ?? queryElevationSafe(pin.lat, pin.lng);
+      const nextSlope = pin.slopeDeg ?? querySlopeSafe(pin.lat, pin.lng);
+      if (nextElev !== pin.elevationM || nextSlope !== pin.slopeDeg) {
+        const updated = { ...pin, elevationM: nextElev, slopeDeg: nextSlope };
+        selectedPinRef.current = updated;
+        setSelectedPin(updated);
+      }
+    };
+
+    let isBoundsWidened = false;
+
+    const applyIslandBounds = () => {
+      if (!isBoundsWidened) return;
+      map.setMaxBounds(REGION_MAX_BOUNDS);
+      map.setMinZoom(ISLAND_MIN_ZOOM);
+      isBoundsWidened = false;
+    };
+
+    const ensureRegionalBounds = () => {
+      if (isBoundsWidened) return;
+      map.setMaxBounds(SEISMIC_MAX_BOUNDS);
+      map.setMinZoom(REGIONAL_MIN_ZOOM);
+      isBoundsWidened = true;
+    };
+
     const flyToHome = () => {
       const reduced = prefersReducedMotion();
       const targetView = viewModeRef.current;
+      applyIslandBounds();
       map.flyTo({
         center: [CAMIGUIN_CENTER.lng, CAMIGUIN_CENTER.lat],
         zoom: ISLAND_HOME_ZOOM,
@@ -1524,12 +1641,32 @@ export function MapViewport() {
     const controller: MapController = {
       flyTo: ({ lat, lng, zoom, pitch, bearing, duration }) => {
         const reduced = prefersReducedMotion();
+        if (isInsideBounds(lng, lat, REGION_MAX_BOUNDS)) {
+          applyIslandBounds();
+        }
         map.flyTo({
           center: [lng, lat],
           zoom: zoom ?? Math.max(map.getZoom(), 13.2),
           pitch: pitch ?? (viewModeRef.current === '3d' ? 52 : 0),
           bearing: bearing ?? map.getBearing(),
           duration: reduced ? 0 : (duration ?? 1100),
+          essential: true,
+        });
+      },
+      flyToRegional: (lat, lng, zoom) => {
+        const reduced = prefersReducedMotion();
+        const insideIslandRegion = isInsideBounds(lng, lat, REGION_MAX_BOUNDS);
+        if (insideIslandRegion) {
+          applyIslandBounds();
+        } else {
+          ensureRegionalBounds();
+        }
+        map.flyTo({
+          center: [lng, lat],
+          zoom: zoom ?? 9.2,
+          pitch: viewModeRef.current === '3d' && insideIslandRegion ? 52 : 0,
+          bearing: map.getBearing(),
+          duration: reduced ? 0 : 1100,
           essential: true,
         });
       },
@@ -1544,14 +1681,27 @@ export function MapViewport() {
         map.panBy([dx, dy], { duration: prefersReducedMotion() ? 0 : 260 });
       },
       queryElevation: queryElevationSafe,
+      querySlope: querySlopeSafe,
     };
 
     registerMapController(controller);
 
-    // Swallow remote tile / DEM / glyph fetch failures gracefully so vector overlays remain usable offline.
-    map.on('error', () => {
-      // Intentionally quiet to avoid spamming console when offline or DEM tiles are unreachable.
+    // Swallow remote tile / DEM / glyph / pmtiles fetch failures so overlays stay usable offline,
+    // while surfacing real style or expression errors in development.
+    map.on('error', (event) => {
+      if (isIgnorableMapTileError(event)) return;
+      if (import.meta.env.DEV) {
+        console.warn('[LANTAW MapLibre error]', event?.error ?? event);
+      }
     });
+
+    map.on('sourcedata', (event) => {
+      if (event.sourceId === TERRAIN_SOURCE_ID && event.isSourceLoaded) {
+        enrichPinFromTerrain();
+      }
+    });
+
+    map.on('idle', enrichPinFromTerrain);
 
     map.on('load', () => {
       setMapReady(true);
@@ -1682,8 +1832,9 @@ export function MapViewport() {
           if (poiGeom && poiGeom.type === 'Point') {
             const [lng, lat] = poiGeom.coordinates;
             const elevationM = queryElevationSafe(lat, lng);
+            const slopeDeg = querySlopeSafe(lat, lng);
             setSelectedBoundaryId(null);
-            setSelectedPin({ lat, lng, elevationM });
+            setSelectedPin({ lat, lng, elevationM, slopeDeg });
             return;
           }
         }
@@ -1691,8 +1842,9 @@ export function MapViewport() {
         const lat = event.lngLat.lat;
         const lng = event.lngLat.lng;
         const elevationM = queryElevationSafe(lat, lng);
+        const slopeDeg = querySlopeSafe(lat, lng);
         setSelectedBoundaryId(null);
-        setSelectedPin({ lat, lng, elevationM });
+        setSelectedPin({ lat, lng, elevationM, slopeDeg });
         return;
       }
 
@@ -1705,7 +1857,7 @@ export function MapViewport() {
           const quakeId =
             typeof hit.properties?.id === 'string' ? hit.properties.id : null;
           setFocusedQuakeId(quakeId);
-          controller.flyTo({ lat, lng, zoom: 10.6 });
+          controller.flyToRegional(lat, lng, 10.6);
           setActiveDrawer('alerts');
           return;
         }
@@ -1732,8 +1884,9 @@ export function MapViewport() {
         if (poiGeom && poiGeom.type === 'Point') {
           const [lng, lat] = poiGeom.coordinates;
           const elevationM = queryElevationSafe(lat, lng);
+          const slopeDeg = querySlopeSafe(lat, lng);
           setSelectedBoundaryId(null);
-          setSelectedPin({ lat, lng, elevationM });
+          setSelectedPin({ lat, lng, elevationM, slopeDeg });
           setActiveDrawer('pin');
           return;
         }
@@ -1742,8 +1895,9 @@ export function MapViewport() {
       const lat = event.lngLat.lat;
       const lng = event.lngLat.lng;
       const elevationM = queryElevationSafe(lat, lng);
+      const slopeDeg = querySlopeSafe(lat, lng);
       setSelectedBoundaryId(null);
-      setSelectedPin({ lat, lng, elevationM });
+      setSelectedPin({ lat, lng, elevationM, slopeDeg });
       setActiveDrawer('pin');
     });
 

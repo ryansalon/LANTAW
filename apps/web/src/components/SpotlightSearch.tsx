@@ -115,8 +115,10 @@ export function SpotlightSearch() {
   }) => {
     const elevationM =
       mapControllerRef.current?.queryElevation(opts.lat, opts.lng) ?? null;
+    const slopeDeg =
+      mapControllerRef.current?.querySlope(opts.lat, opts.lng) ?? null;
     setSelectedBoundaryId(null);
-    setSelectedPin({ lat: opts.lat, lng: opts.lng, elevationM });
+    setSelectedPin({ lat: opts.lat, lng: opts.lng, elevationM, slopeDeg });
     mapControllerRef.current?.flyTo({
       lat: opts.lat,
       lng: opts.lng,
