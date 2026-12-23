@@ -675,8 +675,21 @@ export function renderRiskCardToCanvas(
     ctx.font = `600 12px ${MONO}`;
     ctx.fillText(m.label, mx + 18, y + 16);
     ctx.fillStyle = idx === 2 ? '#f0d060' : '#f5f0e0';
+    const maxMetricTextW = cardW - 36;
     ctx.font = `700 21px ${MONO}`;
-    ctx.fillText(m.value, mx + 18, y + 38, cardW - 36);
+    if (ctx.measureText(m.value).width <= maxMetricTextW) {
+      ctx.fillText(m.value, mx + 18, y + 38);
+    } else {
+      ctx.font = `600 14px ${SANS}`;
+      const lines = wrapText(ctx, m.value, maxMetricTextW).slice(
+        0,
+        m.badge ? 1 : 2,
+      );
+      const startY = lines.length === 1 ? y + 43 : y + 38;
+      lines.forEach((line, lineIdx) => {
+        ctx.fillText(line, mx + 18, startY + lineIdx * 18, maxMetricTextW);
+      });
+    }
     if (m.badge) {
       const badgeColor =
         m.tone === 'very_steep'
@@ -1181,6 +1194,7 @@ export function buildPrintableRiskHtml(model: RiskCardSummaryModel): string {
       .heading, .brand, .section-title, .hazard-agency { color: #6e5500; }
       .loc-title, .metric-value, .facility-name, .credits, .disclaimer, .hazard-guidance, .loc-sub { color: #111111; }
       .coords, .facility-dist, .mode-pill { color: #005b66; border-color: #005b66; background: #eef9fb; }
+      .badge { color: #92400e; background: #fef3c7; border-color: #d97706; }
       .osm-note, .badge-unavailable { color: #7a4100; border-color: #7a4100; background: #fff6ea; }
       .badge-clear { color: #005f31; border-color: #005f31; background: #eefbf4; }
     }

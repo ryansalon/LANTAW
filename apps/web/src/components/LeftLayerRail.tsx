@@ -217,53 +217,55 @@ export function LeftLayerRail() {
   const currentCategory = LAYER_CATEGORIES.find((cat) => cat.id === openCategory) ?? null;
 
   return (
-    <nav
-      aria-label="Map layer categories"
-      className="fixed left-3.5 top-1/2 z-30 flex items-center md:-translate-y-1/2 max-md:left-2 max-md:top-[104px]"
-    >
-      {/* Vertical ~44px floating rail */}
-      <div className="lantaw-glass flex w-[44px] flex-col items-center gap-1 rounded-xl py-1.5 max-md:w-[40px] max-md:py-1">
-        {LAYER_CATEGORIES.map((category) => {
-          const Icon = category.icon;
-          const activeCount = category.layers.filter((l) => activeLayers.has(l.id)).length;
-          const isOpen = openCategory === category.id;
+    <>
+      <nav
+        aria-label="Map layer categories"
+        className="fixed left-3.5 top-1/2 z-30 flex items-center md:-translate-y-1/2 max-md:left-2 max-md:top-[104px]"
+      >
+        {/* Vertical ~44px floating rail */}
+        <div className="lantaw-glass flex w-[44px] flex-col items-center gap-1 rounded-xl py-1.5 max-md:w-[40px] max-md:py-1">
+          {LAYER_CATEGORIES.map((category) => {
+            const Icon = category.icon;
+            const activeCount = category.layers.filter((l) => activeLayers.has(l.id)).length;
+            const isOpen = openCategory === category.id;
 
-          return (
-            <button
-              key={category.id}
-              type="button"
-              onClick={() => setOpenCategory((prev) => (prev === category.id ? null : category.id))}
-              aria-label={`${category.shortLabel} (${activeCount} active)`}
-              aria-expanded={isOpen}
-              title={category.title}
-              className={`group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors max-md:h-9 max-md:w-8 ${
-                isOpen
-                  ? 'bg-[rgba(212,175,55,0.16)] text-[#f0d060]'
-                  : 'text-[#e8e6e0]/80 hover:bg-[rgba(245,240,224,0.08)] hover:text-[#f5f0e0]'
-              }`}
-            >
-              {isOpen && (
-                <span
-                  className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-[#d4af37] shadow-[0_0_8px_#d4af37]"
-                  aria-hidden="true"
-                />
-              )}
-              <Icon className="h-[17px] w-[17px]" strokeWidth={1.75} />
-              {activeCount > 0 && (
-                <span className="font-mono-hud pointer-events-none absolute -right-0.5 -top-0.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full border border-[#04040a] bg-[#00e5ff] px-1 text-[8px] font-bold leading-none text-[#04040a]">
-                  {activeCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
+            return (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() => setOpenCategory((prev) => (prev === category.id ? null : category.id))}
+                aria-label={`${category.shortLabel} (${activeCount} active)`}
+                aria-expanded={isOpen}
+                title={category.title}
+                className={`group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors max-md:h-9 max-md:w-8 ${
+                  isOpen
+                    ? 'bg-[rgba(212,175,55,0.16)] text-[#f0d060]'
+                    : 'text-[#e8e6e0]/80 hover:bg-[rgba(245,240,224,0.08)] hover:text-[#f5f0e0]'
+                }`}
+              >
+                {isOpen && (
+                  <span
+                    className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-[#d4af37] shadow-[0_0_8px_#d4af37]"
+                    aria-hidden="true"
+                  />
+                )}
+                <Icon className="h-[17px] w-[17px]" strokeWidth={1.75} />
+                {activeCount > 0 && (
+                  <span className="font-mono-hud pointer-events-none absolute -right-0.5 -top-0.5 flex h-[14px] min-w-[14px] items-center justify-center rounded-full border border-[#04040a] bg-[#00e5ff] px-1 text-[8px] font-bold leading-none text-[#04040a]">
+                    {activeCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Floating glass flyout popover (bottom sheet on mobile <768px) */}
       {currentCategory && (
         <aside
           aria-label={currentCategory.title}
-          className="lantaw-glass-elevated absolute rounded-xl p-3.5 md:left-[54px] md:top-1/2 md:w-[274px] md:-translate-y-1/2 max-md:fixed max-md:inset-x-2 max-md:bottom-9 max-md:top-auto max-md:z-40 max-md:flex max-md:max-h-[60vh] max-md:flex-col"
+          className="lantaw-glass-elevated fixed z-30 rounded-xl p-3.5 md:left-[64px] md:top-1/2 md:-translate-y-1/2 md:w-[300px] max-md:fixed max-md:inset-x-2 max-md:bottom-9 max-md:top-auto max-md:z-40 max-md:flex max-md:max-h-[62vh] max-md:flex-col"
         >
           <div className="flex items-center justify-between border-b border-[rgba(212,175,55,0.2)] pb-2.5">
             <div className="flex items-center gap-2">
@@ -427,6 +429,6 @@ export function LeftLayerRail() {
           )}
         </aside>
       )}
-    </nav>
+    </>
   );
 }

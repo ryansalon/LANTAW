@@ -25,7 +25,7 @@ async function precacheList(cacheName, urls) {
   await Promise.allSettled(
     urls.map(async (url) => {
       const response = await fetch(url, { cache: 'reload' });
-      if (response.ok) {
+      if (response.ok && response.type === 'basic') {
         await cache.put(url, response.clone());
       }
     }),
@@ -97,7 +97,7 @@ async function networkFirstWithCacheFallback(request, cacheName) {
   const cache = await caches.open(cacheName);
   try {
     const response = await fetch(request);
-    if (response && response.ok) {
+    if (response && response.ok && response.type === 'basic') {
       await cache.put(request, response.clone());
     }
     return response;

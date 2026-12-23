@@ -15,12 +15,19 @@ import {
   type PointRiskReport,
   type RoadEdgeFeatureCollection,
 } from '@lantaw/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { LoadedCamiguinDatasets } from '../src/lib/dataLoader';
+import {
+  LANTAW_DATA_CACHE_NAME,
+  LANTAW_DATA_FILENAMES,
+  LANTAW_STATIC_CACHE_NAME,
+  precacheIslandData,
+} from '../src/lib/pwa';
 import {
   buildPrintableRiskHtml,
   buildRiskCardFilename,
   buildRiskCardSummaryModel,
+  renderRiskCardToCanvas,
 } from '../src/lib/riskCardExport';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -253,6 +260,165 @@ describe('buildPrintableRiskHtml', () => {
     expect(html).toMatch(/OSM/i);
     expect(html).toMatch(/PDRRMO/i);
     expect(html).toContain('DOST-PHIVOLCS');
+    expect(html).toMatch(
+      /@media print\s*\{[\s\S]*\.badge\s*\{[^}]*color:\s*#92400e;[^}]*background:\s*#fef3c7;[^}]*border-color:\s*#d97706;/,
+    );
+  });
+});
+
+describe('renderRiskCardToCanvas (Area Mode metric typography)', () => {
+  const datasets = loadFixtureDatasets();
+  const generatedAt = '2026-12-23T02:15:00.000Z';
+
+  it('shrinks and wraps long non-numeric Area Mode metric values in en and ceb instead of squishing at 21px', () => {
+    for (const lang of ['en', 'ceb'] as const) {
+      const report = evaluateAreaRisk('brgy-mambajao-agoho', datasets, lang);
+      expect(report).not.toBeNull();
+      const model = buildRiskCardSummaryModel(
+        { mode: 'area', report: report as AreaRiskReport, generatedAt },
+        lang,
+      );
+
+      const fillTextCalls: Array<{ text: string; font: string }> = [];
+      let currentFont = '';
+      const mockCtx = {
+        get font() {
+          return currentFont;
+        },
+        set font(val: string) {
+          currentFont = val;
+        },
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        textBaseline: 'top',
+        fillRect: vi.fn(),
+        beginPath: vi.fn(),
+        moveTo: vi.fn(),
+        lineTo: vi.fn(),
+        arcTo: vi.fn(),
+        arc: vi.fn(),
+        quadraticCurveTo: vi.fn(),
+        closePath: vi.fn(),
+        fill: vi.fn(),
+        stroke: vi.fn(),
+        save: vi.fn(),
+        restore: vi.fn(),
+        createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+        measureText: (text: string) => {
+          const match = currentFont.match(/(\d+(?:\.\d+)?)px/);
+          const px = match ? Number(match[1]) : 16;
+          return { width: text.length * px * 0.6 };
+        },
+        fillText: (text: string) => {
+          fillTextCalls.push({ text, font: currentFont });
+        },
+      };
+      const fakeCanvas = {
+        width: 0,
+        height: 0,
+        getContext: () => mockCtx,
+      } as unknown as HTMLCanvasElement;
+
+      renderRiskCardToCanvas(model, fakeCanvas);
+
+      const expectedFirstWord = lang === 'ceb' ? 'Nagkalain-lain' : 'Varies';
+      const metricCalls = fillTextCalls.filter((c) => c.text.includes(expectedFirstWord));
+      expect(metricCalls.length).toBeGreaterThanOrEqual(1);
+      for (const call of metricCalls) {
+        expect(call.font).toContain('14px');
+        expect(call.font).not.toContain('21px');
+      }
+    }
+  });
+});
+
+describe('precacheIslandData (offline cold-boot resilience)', () => {
+  it('caches shell and same-origin script/style assets into lantaw-static-v1 and fetches each /data/* file once without PRECACHE_DATA postMessage', async () => {
+    const origin = 'https://lantaw.local';
+    const staticStore = new Map<string, Response>();
+    const dataStore = new Map<string, Response>();
+    const postMessageSpy = vi.fn();
+    const fetchCalls: string[] = [];
+
+    const makeCache = (store: Map<string, Response>) => ({
+      put: vi.fn(async (key: string, res: Response) => {
+        store.set(key, res);
+      }),
+      match: vi.fn(async (key: string) => store.get(key)),
+    });
+
+    const staticCache = makeCache(staticStore);
+    const dataCache = makeCache(dataStore);
+
+    vi.stubGlobal('window', {
+      location: { origin },
+      caches: {
+        open: vi.fn(async (name: string) =>
+          name === LANTAW_STATIC_CACHE_NAME ? staticCache : dataCache,
+        ),
+      },
+    });
+    vi.stubGlobal('document', {
+      querySelectorAll: (selector: string) => {
+        if (selector.includes('script')) {
+          return [
+            { src: `${origin}/assets/index-abc.js`, getAttribute: () => '/assets/index-abc.js' },
+            { src: 'https://cdn.example.com/external.js', getAttribute: () => 'https://cdn.example.com/external.js' },
+          ];
+        }
+        if (selector.includes('link')) {
+          return [
+            { href: `${origin}/assets/index-def.css`, getAttribute: () => '/assets/index-def.css' },
+            { href: 'https://fonts.example.com/font.css', getAttribute: () => 'https://fonts.example.com/font.css' },
+          ];
+        }
+        return [];
+      },
+    });
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        controller: { postMessage: postMessageSpy },
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        fetchCalls.push(url);
+        return {
+          ok: true,
+          type: 'basic',
+          clone() {
+            return this;
+          },
+        } as unknown as Response;
+      }),
+    );
+
+    try {
+      const result = await precacheIslandData('/data');
+      expect(result.failedUrls).toEqual([]);
+      expect(result.cachedCount).toBe(LANTAW_DATA_FILENAMES.length);
+      expect(result.totalCount).toBe(LANTAW_DATA_FILENAMES.length);
+      expect(LANTAW_DATA_CACHE_NAME).toBe('lantaw-data-v1');
+      expect(LANTAW_STATIC_CACHE_NAME).toBe('lantaw-static-v1');
+
+      expect([...staticStore.keys()].sort()).toEqual([
+        '/',
+        '/index.html',
+        `${origin}/assets/index-abc.js`,
+        `${origin}/assets/index-def.css`,
+      ]);
+      expect(dataStore.size).toBe(LANTAW_DATA_FILENAMES.length);
+
+      for (const filename of LANTAW_DATA_FILENAMES) {
+        const count = fetchCalls.filter((u) => u === `/data/${filename}`).length;
+        expect(count).toBe(1);
+      }
+      expect(postMessageSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

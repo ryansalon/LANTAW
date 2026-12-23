@@ -1,5 +1,6 @@
 import { getAssetBaseUrl } from './dataLoader';
 
+export const LANTAW_STATIC_CACHE_NAME = 'lantaw-static-v1';
 export const LANTAW_DATA_CACHE_NAME = 'lantaw-data-v1';
 
 export const LANTAW_DATA_FILENAMES = [
@@ -117,42 +118,91 @@ export async function getOfflineCacheStatus(
   };
 }
 
+function getCurrentShellAndBundleUrls(): string[] {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return [];
+  }
+
+  const origin = window.location.origin;
+  const urls = new Set<string>(['/', '/index.html']);
+
+  const addIfSameOrigin = (rawUrl: string | null | undefined) => {
+    if (!rawUrl) return;
+    try {
+      const parsed = new URL(rawUrl, origin);
+      if (
+        (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+        parsed.origin === origin
+      ) {
+        urls.add(parsed.href);
+      }
+    } catch {
+      // Ignore malformed URLs
+    }
+  };
+
+  document
+    .querySelectorAll<HTMLScriptElement>('script[src]')
+    .forEach((script) => addIfSameOrigin(script.src || script.getAttribute('src')));
+
+  document
+    .querySelectorAll<HTMLLinkElement>('link[rel~="stylesheet"][href]')
+    .forEach((link) => addIfSameOrigin(link.href || link.getAttribute('href')));
+
+  return [...urls];
+}
+
 export async function precacheIslandData(
   assetBaseUrl?: string,
 ): Promise<PrecacheResult> {
-  const urls = getDataUrlsForBase(assetBaseUrl);
+  const dataUrls = getDataUrlsForBase(assetBaseUrl);
   if (typeof window === 'undefined' || !('caches' in window)) {
-    return { cachedCount: 0, totalCount: urls.length, failedUrls: [...urls] };
+    return {
+      cachedCount: 0,
+      totalCount: dataUrls.length,
+      failedUrls: [...dataUrls],
+    };
   }
 
-  const cache = await window.caches.open(LANTAW_DATA_CACHE_NAME);
+  const staticUrls = getCurrentShellAndBundleUrls();
+  const [dataCache, staticCache] = await Promise.all([
+    window.caches.open(LANTAW_DATA_CACHE_NAME),
+    window.caches.open(LANTAW_STATIC_CACHE_NAME),
+  ]);
   const failedUrls: string[] = [];
   let cachedCount = 0;
 
-  await Promise.all(
-    urls.map(async (url) => {
+  await Promise.all([
+    ...dataUrls.map(async (url) => {
       try {
         const response = await fetch(url, { cache: 'reload' });
-        if (!response.ok) {
+        if (!response.ok || (response.type && response.type !== 'basic')) {
           failedUrls.push(url);
           return;
         }
-        await cache.put(url, response.clone());
+        await dataCache.put(url, response.clone());
         cachedCount += 1;
       } catch {
         failedUrls.push(url);
       }
     }),
-  );
-
-  // Ask active service worker to keep its precache warm if registered.
-  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-    navigator.serviceWorker.controller.postMessage({ type: 'PRECACHE_DATA' });
-  }
+    ...staticUrls.map(async (url) => {
+      try {
+        const response = await fetch(url);
+        if (!response.ok || response.type !== 'basic') {
+          failedUrls.push(url);
+          return;
+        }
+        await staticCache.put(url, response.clone());
+      } catch {
+        failedUrls.push(url);
+      }
+    }),
+  ]);
 
   return {
     cachedCount,
-    totalCount: urls.length,
+    totalCount: dataUrls.length,
     failedUrls,
   };
 }
