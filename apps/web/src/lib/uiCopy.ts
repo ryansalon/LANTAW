@@ -385,6 +385,17 @@ export interface UiCopy {
     riskInspectorButton: string;
     facilityStreetLink: string;
   };
+  placePhotos: {
+    loadingLabel: string;
+    placePhotoBadge: string;
+    nearbyBadge: string;
+    areaReferenceBadge: string;
+    expandAria: string;
+    prevPhotoAria: string;
+    nextPhotoAria: string;
+    closeLightboxAria: string;
+    openSourceLabel: string;
+  };
 }
 
 export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
@@ -814,6 +825,17 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       riskInspectorButton: 'STREET VIEW',
       facilityStreetLink: 'Street View',
     },
+    placePhotos: {
+      loadingLabel: 'LOADING PLACE PHOTO…',
+      placePhotoBadge: 'PLACE PHOTO',
+      nearbyBadge: 'NEARBY',
+      areaReferenceBadge: 'AREA REFERENCE',
+      expandAria: 'Expand place photo',
+      prevPhotoAria: 'Previous photo',
+      nextPhotoAria: 'Next photo',
+      closeLightboxAria: 'Close photo preview',
+      openSourceLabel: 'VIEW ON WIKIMEDIA',
+    },
   },
   ceb: {
     hud: {
@@ -1241,6 +1263,17 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       curatedFlyHint: 'Adto sa dalan nga lokasyon',
       riskInspectorButton: 'STREET VIEW',
       facilityStreetLink: 'Street View',
+    },
+    placePhotos: {
+      loadingLabel: 'GIKUHA ANG LITRATO…',
+      placePhotoBadge: 'LITRATO SA LUGAR',
+      nearbyBadge: 'DUOL NGA LITRATO',
+      areaReferenceBadge: 'REPERENSYA SA LUNGSOD',
+      expandAria: 'Padak-a ang litrato',
+      prevPhotoAria: 'Miaging litrato',
+      nextPhotoAria: 'Sunod nga litrato',
+      closeLightboxAria: 'Isira ang litrato',
+      openSourceLabel: 'TAN-AWA SA WIKIMEDIA',
     },
   },
 };

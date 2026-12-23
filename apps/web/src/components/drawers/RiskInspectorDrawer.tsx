@@ -36,6 +36,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { PlacePhotoCard } from '../PlacePhotoCard';
+import { matchCamiguinLandmark } from '../../lib/placePhotos';
 import { mergeLiveNoahHazards } from '../../lib/noahLive';
 import {
   buildRiskCardSummaryModel,
@@ -668,6 +670,7 @@ export function RiskInspectorDrawer() {
       setPlaceLabelInput('');
     };
 
+    const matchedLandmark = matchCamiguinLandmark(pointReport.lat, pointReport.lng);
     const title = isOutOfBounds
       ? copy.risk.outOfBoundsTitle
       : isOffshore
@@ -693,8 +696,13 @@ export function RiskInspectorDrawer() {
             </span>
           </div>
           <h3 className="font-mono-hud mt-2 text-[13px] font-semibold tracking-[0.06em] text-[#f5f0e0]">
-            {title}
+            {matchedLandmark ? matchedLandmark.name.toUpperCase() : title}
           </h3>
+          {matchedLandmark && (
+            <div className="font-mono-hud mt-0.5 text-[9.5px] tracking-[0.08em] text-[#00e5ff]">
+              {title}
+            </div>
+          )}
 
           <div className="mt-2.5 grid grid-cols-3 gap-1.5">
             <div className="rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.7)] px-2 py-1.5">
@@ -748,6 +756,16 @@ export function RiskInspectorDrawer() {
             </div>
           </div>
         </div>
+
+        {/* Place photo preview (landmark / nearby Commons / municipality fallback) */}
+        {!isOutOfBounds && (
+          <PlacePhotoCard
+            lat={pointReport.lat}
+            lng={pointReport.lng}
+            municipality={pointReport.municipality ?? matchedLandmark?.municipality ?? null}
+            barangay={pointReport.barangay}
+          />
+        )}
 
         {/* Save Place / Home Watch bookmarking (on-island only) */}
         {isOnIsland && (
@@ -1054,6 +1072,14 @@ export function RiskInspectorDrawer() {
             </div>
           )}
         </div>
+
+        {/* Place photo preview for selected barangay or municipality */}
+        <PlacePhotoCard
+          lat={areaReport.center[1]}
+          lng={areaReport.center[0]}
+          municipality={areaReport.municipality}
+          barangay={areaReport.locationType === 'barangay' ? areaReport.name : null}
+        />
 
         {/* Full-boundary callout */}
         <div className="rounded-lg border border-[rgba(0,229,255,0.34)] bg-[rgba(0,229,255,0.08)] p-3 text-[11.5px] leading-relaxed text-[#e8e6e0]">
