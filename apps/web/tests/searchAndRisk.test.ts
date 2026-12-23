@@ -80,7 +80,7 @@ describe('searchCamiguin and area risk integration', () => {
     expect(agoho?.subtitle).toContain('Mambajao');
   });
 
-  it('finds the Mt. Hibok-Hibok preset', () => {
+  it('finds the Mt. Hibok-Hibok, Mantigue Island, and White Island presets', () => {
     const results = searchCamiguin('Hibok', datasets);
     const preset = results.find(
       (item) => item.kind === 'preset' && item.title === 'Mt. Hibok-Hibok',
@@ -88,6 +88,20 @@ describe('searchCamiguin and area risk integration', () => {
     expect(preset).toBeDefined();
     expect(preset?.lat).toBeCloseTo(9.203, 3);
     expect(preset?.lng).toBeCloseTo(124.673, 3);
+
+    const mantigue = searchCamiguin('Mantigue', datasets).find(
+      (item) => item.kind === 'preset' && item.title === 'Mantigue Island',
+    );
+    expect(mantigue).toBeDefined();
+    expect(mantigue?.lat).toBeCloseTo(9.1717, 3);
+    expect(mantigue?.lng).toBeCloseTo(124.8253, 3);
+
+    const whiteIsland = searchCamiguin('White Island', datasets).find(
+      (item) => item.kind === 'preset' && item.title === 'White Island',
+    );
+    expect(whiteIsland).toBeDefined();
+    expect(whiteIsland?.lat).toBeCloseTo(9.2578, 3);
+    expect(whiteIsland?.lng).toBeCloseTo(124.6558, 3);
   });
 
   it('finds facility matches for Hospital query', () => {

@@ -329,12 +329,21 @@ export function RainMonitorDrawer() {
   const radarOn = activeLayers.has('weather_rain');
 
   const handleFlyToMunicipality = (station: MunicipalityRainStatus) => {
+    const isOffshoreIslet =
+      station.id === 'mantigue' || station.id === 'white_island';
     mapControllerRef.current?.flyTo({
       lat: station.lat,
       lng: station.lng,
-      zoom: station.id === 'mahinog' ? 13.4 : 13.0,
-      pitch: 54,
-      bearing: station.id === 'mahinog' ? -105 : -20,
+      zoom: isOffshoreIslet ? 14.5 : station.id === 'mahinog' ? 13.4 : 13.0,
+      pitch: isOffshoreIslet ? 50 : 54,
+      bearing:
+        station.id === 'mahinog'
+          ? -105
+          : station.id === 'mantigue'
+            ? -45
+            : station.id === 'white_island'
+              ? 20
+              : -20,
     });
   };
 

@@ -85,6 +85,74 @@ export function buildBoundaryLabelPointsGeoJson(
   };
 }
 
+export interface OffshoreIsletLabelProperties {
+  id: string;
+  name: string;
+  displayName: string;
+  municipality: string;
+  subtitle: string;
+}
+
+export const CAMIGUIN_OFFSHORE_ISLETS = [
+  {
+    id: 'islet-mantigue-island',
+    name: 'Mantigue Island',
+    displayName: '◆ Mantigue Island',
+    municipality: 'Mahinog',
+    subtitle: 'Offshore marine sanctuary · Mahinog',
+    lat: 9.1717,
+    lng: 124.8253,
+  },
+  {
+    id: 'islet-white-island',
+    name: 'White Island',
+    displayName: '◆ White Island',
+    municipality: 'Mambajao',
+    subtitle: 'Offshore tidal sandbar · Mambajao',
+    lat: 9.2578,
+    lng: 124.6558,
+  },
+] as const;
+
+export function buildOffshoreIsletsGeoJson(): FeatureCollection<
+  Point,
+  OffshoreIsletLabelProperties
+> {
+  return {
+    type: 'FeatureCollection',
+    features: CAMIGUIN_OFFSHORE_ISLETS.map((islet) => ({
+      type: 'Feature',
+      properties: {
+        id: islet.id,
+        name: islet.name,
+        displayName: islet.displayName,
+        municipality: islet.municipality,
+        subtitle: islet.subtitle,
+      },
+      geometry: {
+        type: 'Point',
+        coordinates: [islet.lng, islet.lat],
+      },
+    })),
+  };
+}
+
+export function getOffshoreIsletLabelPaint(basemap: BasemapMode): {
+  textColor: string;
+  haloColor: string;
+} {
+  if (basemap === 'civic') {
+    return {
+      textColor: '#0e7490',
+      haloColor: '#ffffff',
+    };
+  }
+  return {
+    textColor: '#80f2ff',
+    haloColor: '#04040a',
+  };
+}
+
 export function getBoundaryLabelPaint(basemap: BasemapMode): BoundaryLabelPaint {
   if (basemap === 'civic') {
     return {

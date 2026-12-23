@@ -210,7 +210,14 @@ export interface RainHourlyPoint {
 }
 
 export interface MunicipalityRainStatus {
-  id: 'mambajao' | 'mahinog' | 'catarman' | 'sagay' | 'guinsiliban';
+  id:
+    | 'mambajao'
+    | 'mahinog'
+    | 'catarman'
+    | 'sagay'
+    | 'guinsiliban'
+    | 'mantigue'
+    | 'white_island';
   name: string;
   municipality: string;
   basinHint: string;

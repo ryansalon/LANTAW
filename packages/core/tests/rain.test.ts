@@ -111,11 +111,18 @@ describe('buildRainMonitorFromOpenMeteo', () => {
     expect(summary.hourly.filter((h) => h.isForecast)).toHaveLength(24);
 
     expect(summary.municipalities).toHaveLength(CAMIGUIN_RAIN_STATIONS.length);
+    expect(CAMIGUIN_RAIN_STATIONS).toHaveLength(7);
     const mahinog = summary.municipalities.find((m) => m.id === 'mahinog');
     const mambajao = summary.municipalities.find((m) => m.id === 'mambajao');
+    const mantigue = summary.municipalities.find((m) => m.id === 'mantigue');
+    const whiteIsland = summary.municipalities.find(
+      (m) => m.id === 'white_island',
+    );
     expect(mahinog?.advisoryLevel).toBe('yellow');
     expect(mahinog?.past3hMm).toBe(36.0);
     expect(mambajao?.advisoryLevel).toBe('light');
+    expect(mantigue?.name).toBe('Mantigue Island');
+    expect(whiteIsland?.name).toBe('White Island');
   });
 
   it('gracefully builds a summary from instantaneous points when hourly data is omitted', () => {
@@ -133,7 +140,7 @@ describe('buildRainMonitorFromOpenMeteo', () => {
     expect(summary.advisoryLevel).toBe('orange');
     expect(summary.currentMaxMmH).toBe(16.2);
     expect(summary.hourly).toEqual([]);
-    expect(summary.municipalities).toHaveLength(5);
+    expect(summary.municipalities).toHaveLength(7);
   });
 
   it('produces clearly tagged simulated summaries for yellow, orange, and red previews', () => {
@@ -148,6 +155,6 @@ describe('buildRainMonitorFromOpenMeteo', () => {
     expect(red.isSimulated).toBe(true);
     expect(red.advisoryLevel).toBe('red');
     expect(red.hourly).toHaveLength(48);
-    expect(red.municipalities).toHaveLength(5);
+    expect(red.municipalities).toHaveLength(7);
   });
 });

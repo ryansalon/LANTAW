@@ -21,7 +21,9 @@ import { useEffect, useRef, useState } from 'react';
 import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
 import {
   buildBoundaryLabelPointsGeoJson,
+  buildOffshoreIsletsGeoJson,
   getBoundaryLabelPaint,
+  getOffshoreIsletLabelPaint,
 } from '../lib/boundaryLabels';
 import {
   getAssetBaseUrl,
@@ -144,6 +146,7 @@ const SRC_BUILDINGS = 'camiguin-buildings';
 const SRC_HIBOK = 'hibok-zone';
 const SRC_HIBOK_LABELS = 'hibok-zone-labels';
 const SRC_VOLCANIC_PEAKS = 'camiguin-volcanic-peaks';
+const SRC_OFFSHORE_ISLETS = 'camiguin-offshore-islets';
 const SRC_POIS = 'camiguin-pois';
 const SRC_HISTORY_ZONES = 'camiguin-history-zones';
 const SRC_SURGE_WATER = 'camiguin-surge-water';
@@ -180,6 +183,7 @@ const LAYER_IDS = {
   lguLabels: 'camiguin-lgu-labels-layer',
   barangayLabels: 'camiguin-barangay-labels-layer',
   volcanicPeaks: 'camiguin-volcanic-peaks-label',
+  offshoreIslets: 'camiguin-offshore-islets-label',
   boundarySelectedFill: 'camiguin-boundary-selected-fill',
   boundarySelectedGlow: 'camiguin-boundary-selected-glow',
   boundarySelectedLine: 'camiguin-boundary-selected-line',
@@ -1255,6 +1259,38 @@ function mountCamiguinOverlayLayers(
     });
   }
 
+  // 2d. Camiguin offshore islets (Mantigue Island & White Island)
+  upsertGeoJsonSource(map, SRC_OFFSHORE_ISLETS, buildOffshoreIsletsGeoJson());
+  const isletsVisible =
+    activeLayers.has('lgu_labels') || activeLayers.has('barangay_labels')
+      ? 'visible'
+      : 'none';
+  const isletPaint = getOffshoreIsletLabelPaint(basemap);
+  if (!map.getLayer(LAYER_IDS.offshoreIslets)) {
+    map.addLayer({
+      id: LAYER_IDS.offshoreIslets,
+      type: 'symbol',
+      source: SRC_OFFSHORE_ISLETS,
+      layout: {
+        visibility: isletsVisible,
+        'text-field': ['get', 'displayName'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 9.5, 9.5, 12.2, 11.2, 14.5, 12.6],
+        'text-letter-spacing': 0.06,
+        'text-anchor': 'bottom',
+        'text-offset': [0, -0.35],
+        'text-padding': 3,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': isletPaint.textColor,
+        'text-halo-color': isletPaint.haloColor,
+        'text-halo-width': 1.8,
+        'text-opacity': 0.96,
+      },
+    });
+  }
+
   // 3. Mt. Hibok-Hibok concentric reference rings (4 km PDZ / 6 km)
   const hibokVisible = activeLayers.has('hibok_zone') ? 'visible' : 'none';
   if (!map.getLayer(LAYER_IDS.hibokFill)) {
@@ -1644,6 +1680,7 @@ const OVERLAY_STACK_ORDER: readonly string[] = [
   LAYER_IDS.poisLifelinesLabel,
   LAYER_IDS.barangayLabels,
   LAYER_IDS.lguLabels,
+  LAYER_IDS.offshoreIslets,
   LAYER_IDS.volcanicPeaks,
   LAYER_IDS.routeDestHalo,
   LAYER_IDS.routeDestCore,
@@ -3332,6 +3369,11 @@ export function MapViewport() {
     setLayerVisibility(map, LAYER_IDS.buildings3d, activeLayers.has('buildings_3d'));
     setLayerVisibility(map, TERRAIN_HILLSHADE_LAYER_ID, activeLayers.has('terrain_3d'));
     setLayerVisibility(map, LAYER_IDS.volcanicPeaks, activeLayers.has('terrain_3d'));
+    setLayerVisibility(
+      map,
+      LAYER_IDS.offshoreIslets,
+      activeLayers.has('lgu_labels') || activeLayers.has('barangay_labels'),
+    );
 
     const facilitiesVisible = activeLayers.has('facilities');
     setLayerVisibility(map, LAYER_IDS.poisFacilitiesCircle, facilitiesVisible);
@@ -3412,6 +3454,11 @@ export function MapViewport() {
         const peakPaint = getVolcanicPeakLabelPaint(basemap);
         map.setPaintProperty(LAYER_IDS.volcanicPeaks, 'text-color', peakPaint.textColor);
         map.setPaintProperty(LAYER_IDS.volcanicPeaks, 'text-halo-color', peakPaint.haloColor);
+      }
+      if (map.getLayer(LAYER_IDS.offshoreIslets)) {
+        const isletPaint = getOffshoreIsletLabelPaint(basemap);
+        map.setPaintProperty(LAYER_IDS.offshoreIslets, 'text-color', isletPaint.textColor);
+        map.setPaintProperty(LAYER_IDS.offshoreIslets, 'text-halo-color', isletPaint.haloColor);
       }
     };
     if (map.isStyleLoaded() || map.getLayer(BASEMAP_BACKGROUND_ID)) {

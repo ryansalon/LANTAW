@@ -56,7 +56,7 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
     id: 'rain',
     label: 'RAIN',
     icon: CloudRain,
-    summary: 'PAGASA-scale rain advisory, 48h past/forecast timeline, and 5-municipality rainfall monitor.',
+    summary: 'PAGASA-scale rain advisory, 48h past/forecast timeline, and rainfall monitor for all 5 municipalities plus Mantigue & White Island.',
   },
   {
     id: 'route',

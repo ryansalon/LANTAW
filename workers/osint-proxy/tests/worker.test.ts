@@ -441,7 +441,7 @@ describe('osint-proxy worker', () => {
     expect(body.data.islandSummary.condition.length).toBeGreaterThan(0);
     expect(body.data.rainMonitor).toBeDefined();
     expect(body.data.rainMonitor?.advisoryLevel).toBe('light');
-    expect(body.data.rainMonitor?.municipalities).toHaveLength(5);
+    expect(body.data.rainMonitor?.municipalities).toHaveLength(7);
     expect(kv.store.has('feed:weather')).toBe(true);
   });
 

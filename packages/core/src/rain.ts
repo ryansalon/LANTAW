@@ -18,7 +18,8 @@ export interface RainStationRef {
 }
 
 /**
- * Five municipal rain monitoring reference points across Camiguin Island.
+ * Seven rain monitoring reference points across Camiguin Island: the five
+ * municipalities plus Mantigue Island (Mahinog) and White Island (Mambajao).
  * Mahinog anchors near the Hubangon River basin (site of the Nov 2001 flash flood).
  */
 export const CAMIGUIN_RAIN_STATIONS: readonly RainStationRef[] = [
@@ -61,6 +62,22 @@ export const CAMIGUIN_RAIN_STATIONS: readonly RainStationRef[] = [
     basinHint: 'Southeast coast & port basin',
     lat: 9.099,
     lng: 124.773,
+  },
+  {
+    id: 'mantigue',
+    name: 'Mantigue Island',
+    municipality: 'Mahinog',
+    basinHint: 'Offshore islet · San Roque boat crossing',
+    lat: 9.1717,
+    lng: 124.8253,
+  },
+  {
+    id: 'white_island',
+    name: 'White Island',
+    municipality: 'Mambajao',
+    basinHint: 'Exposed offshore sandbar · Yumbing / Agoho',
+    lat: 9.2578,
+    lng: 124.6558,
   },
 ] as const;
 
@@ -478,7 +495,9 @@ export function buildSimulatedRainMonitor(
 
   const stationFactors: Record<MunicipalityRainStatus['id'], number> = {
     mahinog: 1.0,
+    mantigue: 0.9,
     mambajao: 0.84,
+    white_island: 0.78,
     sagay: 0.72,
     guinsiliban: 0.68,
     catarman: 0.56,

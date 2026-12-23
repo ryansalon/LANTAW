@@ -5,7 +5,9 @@ import { isWithinCamiguinBounds, type BoundaryFeatureCollection } from '@lantaw/
 import { describe, expect, it } from 'vitest';
 import {
   buildBoundaryLabelPointsGeoJson,
+  buildOffshoreIsletsGeoJson,
   getBoundaryLabelPaint,
+  getOffshoreIsletLabelPaint,
 } from '../src/lib/boundaryLabels';
 import { ALL_LAYER_IDS, DEFAULT_ACTIVE_LAYERS, parseUrlState } from '../src/lib/urlState';
 
@@ -63,5 +65,18 @@ describe('buildBoundaryLabelPointsGeoJson', () => {
 
     const parsed = parseUrlState('?layers=lgu_labels,barangay_labels');
     expect(parsed.layers).toEqual(['lgu_labels', 'barangay_labels']);
+  });
+
+  it('builds offshore islet labels for Mantigue Island and White Island inside Camiguin bounds', () => {
+    const islets = buildOffshoreIsletsGeoJson();
+    expect(islets.features).toHaveLength(2);
+    const names = islets.features.map((f) => f.properties.name);
+    expect(names).toEqual(['Mantigue Island', 'White Island']);
+    for (const feature of islets.features) {
+      const [lng, lat] = feature.geometry.coordinates;
+      expect(isWithinCamiguinBounds({ lat, lng })).toBe(true);
+    }
+    expect(getOffshoreIsletLabelPaint('night').textColor).toBe('#80f2ff');
+    expect(getOffshoreIsletLabelPaint('civic').haloColor).toBe('#ffffff');
   });
 });
