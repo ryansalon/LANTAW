@@ -272,7 +272,7 @@ export function SpotlightSearch() {
       <div
         onClick={(event) => event.stopPropagation()}
         onKeyDown={handleKeyDown}
-        className="lantaw-glass-elevated flex max-h-[76vh] w-full max-w-[580px] flex-col overflow-hidden rounded-2xl border border-[rgba(212,175,55,0.42)]"
+        className="lantaw-glass-elevated lantaw-enter-modal flex max-h-[76vh] w-full max-w-[580px] flex-col overflow-hidden rounded-2xl border border-[rgba(212,175,55,0.42)]"
       >
         {/* Header bar */}
         <div className="flex items-center justify-between border-b border-[rgba(212,175,55,0.18)] px-4 py-2.5">

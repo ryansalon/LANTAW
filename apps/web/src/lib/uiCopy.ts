@@ -335,6 +335,41 @@ export interface UiCopy {
     unavailableBody: string;
     updatedPrefix: string;
   };
+  polish: {
+    searchTriggerPlaceholder: string;
+    searchTriggerAria: string;
+    gpsLocateTitle: string;
+    gpsLocating: string;
+    gpsOutOfCamiguin: string;
+    gpsDenied: string;
+    presetsHeading: string;
+    presetAll: string;
+    presetTyphoon: string;
+    presetVolcano: string;
+    presetClean: string;
+    legendToggleLabel: string;
+    legendFlood: string;
+    legendLandslide: string;
+    legendStormSurge: string;
+    legendVolcanic: string;
+    legendFacilities: string;
+    legendRoads: string;
+    legendHistory2001: string;
+    legendHistory1951: string;
+    legendHistory1871: string;
+    welcomeTitle: string;
+    welcomeBody: string;
+    welcomeCheckBarangay: string;
+    welcomePlanRoute: string;
+    welcomeRainStatus: string;
+    welcomeDismiss: string;
+    severityBarClear: string;
+    severityBarUnavailable: string;
+    severityBarLow: string;
+    severityBarModerate: string;
+    severityBarHigh: string;
+    severityBarVeryHigh: string;
+  };
 }
 
 export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
@@ -712,6 +747,42 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
         'Live Open-Meteo rainfall telemetry could not be reached. Verify current rainfall advisories directly with DOST-PAGASA Mindanao PRSD and Camiguin PDRRMO.',
       updatedPrefix: 'Grid updated:',
     },
+    polish: {
+      searchTriggerPlaceholder: 'Search barangay, Mantigue, White Island…',
+      searchTriggerAria: 'Search Camiguin locations (Ctrl+F)',
+      gpsLocateTitle: 'Check hazard risk at my current GPS location',
+      gpsLocating: 'Locating…',
+      gpsOutOfCamiguin: 'Your GPS is outside Camiguin Island.',
+      gpsDenied: 'Location access unavailable.',
+      presetsHeading: 'QUICK FOCUS',
+      presetAll: 'ALL',
+      presetTyphoon: 'TYPHOON',
+      presetVolcano: 'VOLCANO',
+      presetClean: 'CLEAN',
+      legendToggleLabel: 'LEGEND',
+      legendFlood: 'Flood',
+      legendLandslide: 'Landslide',
+      legendStormSurge: 'Surge',
+      legendVolcanic: 'Volcanic',
+      legendFacilities: 'Shelters',
+      legendRoads: 'Evac Roads',
+      legendHistory2001: '2001 Hubangon',
+      legendHistory1951: '1951 Eruption',
+      legendHistory1871: '1871 Vulcan',
+      welcomeTitle: 'Welcome to LANTAW Camiguin',
+      welcomeBody:
+        'Click anywhere on the island to check flood, landslide, storm surge, and volcanic exposure—or start with one of these:',
+      welcomeCheckBarangay: 'Check My Barangay',
+      welcomePlanRoute: 'Evacuation Route',
+      welcomeRainStatus: 'Rain & Volcano Watch',
+      welcomeDismiss: 'Dismiss welcome guide',
+      severityBarClear: 'Clear',
+      severityBarUnavailable: 'No data',
+      severityBarLow: 'Low',
+      severityBarModerate: 'Moderate',
+      severityBarHigh: 'High',
+      severityBarVeryHigh: 'Very High',
+    },
   },
   ceb: {
     hud: {
@@ -1087,6 +1158,42 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       unavailableBody:
         'Wala makuha ang live nga datos sa ulan gikan sa Open-Meteo karon. Palihug susiha direkta ang DOST-PAGASA Mindanao PRSD ug Camiguin PDRRMO.',
       updatedPrefix: 'Katapusang update:',
+    },
+    polish: {
+      searchTriggerPlaceholder: 'Pangitaa ang barangay, Mantigue, White Island…',
+      searchTriggerAria: 'Pangitaa ang lugar sa Camiguin (Ctrl+F)',
+      gpsLocateTitle: 'Susiha ang peligro sa akong GPS nga lokasyon',
+      gpsLocating: 'Gipangita…',
+      gpsOutOfCamiguin: 'Ang imong GPS naa sa gawas sa Isla sa Camiguin.',
+      gpsDenied: 'Dili makuha ang lokasyon karon.',
+      presetsHeading: 'DALI NGA FOCUS',
+      presetAll: 'TANAN',
+      presetTyphoon: 'BAGYO',
+      presetVolcano: 'BULKAN',
+      presetClean: 'LIMPYO',
+      legendToggleLabel: 'LEYENDA',
+      legendFlood: 'Baha',
+      legendLandslide: 'Pagdahili',
+      legendStormSurge: 'Balod',
+      legendVolcanic: 'Bulkan',
+      legendFacilities: 'Bakwitanan',
+      legendRoads: 'Dalan Bakwit',
+      legendHistory2001: '2001 Hubangon',
+      legendHistory1951: '1951 Pagbuto',
+      legendHistory1871: '1871 Vulcan',
+      welcomeTitle: 'Maayong Pag-abot sa LANTAW Camiguin',
+      welcomeBody:
+        'Pindota bisan asa sa isla aron makita ang peligro sa baha, pagdahili, storm surge, ug bulkan—o sugdi dinhi:',
+      welcomeCheckBarangay: 'Susiha Akong Barangay',
+      welcomePlanRoute: 'Ruta sa Pagbakwit',
+      welcomeRainStatus: 'Ulan ug Bulkan',
+      welcomeDismiss: 'Isira ang giya',
+      severityBarClear: 'Luwas',
+      severityBarUnavailable: 'Walay datos',
+      severityBarLow: 'Ubos',
+      severityBarModerate: 'Kasarangan',
+      severityBarHigh: 'Taas',
+      severityBarVeryHigh: 'Grabe',
     },
   },
 };

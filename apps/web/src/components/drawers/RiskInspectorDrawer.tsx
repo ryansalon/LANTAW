@@ -94,6 +94,129 @@ function overallBannerClass(categories: readonly HazardCategoryAssessment[]): st
   return 'border-[rgba(0,230,118,0.35)] bg-[rgba(0,230,118,0.08)] text-[#f5f0e0]';
 }
 
+function SeverityMeterBars({
+  assessment,
+  accent,
+}: {
+  assessment: HazardCategoryAssessment;
+  accent: string;
+}) {
+  const filledCount =
+    assessment.status === 'present'
+      ? Math.max(1, Math.min(4, assessment.highestSeverityLevel ?? 2))
+      : 0;
+  const barColor =
+    assessment.status === 'clear'
+      ? '#00e676'
+      : assessment.status === 'unavailable'
+        ? '#ff9500'
+        : accent;
+
+  return (
+    <div
+      className="flex items-center gap-1"
+      aria-hidden="true"
+    >
+      {[1, 2, 3, 4].map((step) => {
+        const active = step <= filledCount;
+        return (
+          <span
+            key={step}
+            className="h-1.5 flex-1 rounded-full transition-colors"
+            style={{
+              backgroundColor: active
+                ? barColor
+                : assessment.status === 'clear'
+                  ? 'rgba(0, 230, 118, 0.22)'
+                  : 'rgba(245, 240, 224, 0.12)',
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function RiskSummaryMatrix({
+  categories,
+  copy,
+}: {
+  categories: readonly HazardCategoryAssessment[];
+  copy: UiCopy;
+}) {
+  const statusShortLabel = (item: HazardCategoryAssessment): string => {
+    if (item.status === 'clear') return copy.polish.severityBarClear;
+    if (item.status === 'unavailable') return copy.polish.severityBarUnavailable;
+    switch (item.highestSeverityLevel) {
+      case 1:
+        return copy.polish.severityBarLow;
+      case 2:
+        return copy.polish.severityBarModerate;
+      case 3:
+        return copy.polish.severityBarHigh;
+      case 4:
+        return copy.polish.severityBarVeryHigh;
+      default:
+        return copy.risk.mappedBadge;
+    }
+  };
+
+  const categoryShort = (cat: HazardCategory): string => {
+    switch (cat) {
+      case 'flood':
+        return copy.categories.floodShort;
+      case 'landslide':
+        return copy.categories.landslideShort;
+      case 'storm_surge':
+        return copy.categories.stormSurgeShort;
+      case 'volcanic':
+        return copy.categories.volcanicShort;
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      {categories.map((item) => {
+        const meta = CATEGORY_META[item.category];
+        const Icon = meta.icon;
+        const label = statusShortLabel(item);
+        const valueColor =
+          item.status === 'clear'
+            ? 'text-[#00e676]'
+            : item.status === 'unavailable'
+              ? 'text-[#ffb347]'
+              : item.highestSeverityLevel !== null && item.highestSeverityLevel >= 3
+                ? 'text-[#ff8a5b]'
+                : 'text-[#f0d060]';
+
+        return (
+          <div
+            key={item.category}
+            className="rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.56)] px-2.5 py-2"
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="inline-flex min-w-0 items-center gap-1 text-[10.5px] font-medium text-[#e8e6e0]">
+                <Icon
+                  className="h-3 w-3 shrink-0"
+                  style={{ color: item.status === 'clear' ? '#00e676' : meta.accent }}
+                  strokeWidth={1.85}
+                />
+                <span className="truncate">{categoryShort(item.category)}</span>
+              </span>
+              <span className={`font-mono-hud shrink-0 text-[8.5px] font-semibold uppercase tracking-[0.06em] ${valueColor}`}>
+                {label}
+              </span>
+            </div>
+            <div className="mt-1.5">
+              <SeverityMeterBars assessment={item} accent={meta.accent} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function HazardCard({
   assessment,
   copy,
@@ -179,7 +302,10 @@ function HazardCard({
       <div className="mt-1.5 text-[12px] font-medium text-[#f5f0e0]">
         {assessment.headline}
       </div>
-      <p className="mt-1 text-[11.5px] leading-relaxed text-[#e8e6e0]/85">
+      <div className="mt-1.5 max-w-[110px]">
+        <SeverityMeterBars assessment={assessment} accent={meta.accent} />
+      </div>
+      <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#e8e6e0]/85">
         {assessment.guidance}
       </p>
 
@@ -826,6 +952,8 @@ export function RiskInspectorDrawer() {
             >
               {pointReport.overallHeadline}
             </div>
+
+            <RiskSummaryMatrix categories={pointReport.categories} copy={copy} />
 
             <div className="space-y-2">
               <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#d4af37]">

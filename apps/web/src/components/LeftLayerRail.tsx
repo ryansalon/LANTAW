@@ -9,6 +9,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { getUiCopy } from '../lib/uiCopy';
+import {
+  detectActiveSituationPreset,
+  SITUATION_PRESETS,
+  type SituationPresetId,
+} from '../lib/uiPresets';
 import type { LayerId } from '../lib/urlState';
 import { useTwinStore } from '../state/useTwinStore';
 
@@ -213,6 +219,7 @@ export function LeftLayerRail() {
     activeLayers,
     toggleLayer,
     setLayerGroup,
+    applyLayerPreset,
     hazardOpacity,
     setHazardOpacity,
     liveNoahEnabled,
@@ -220,7 +227,23 @@ export function LeftLayerRail() {
     liveNoahStatus,
     terrainExaggeration,
     setTerrainExaggeration,
+    lang,
   } = useTwinStore();
+
+  const polishCopy = getUiCopy(lang).polish;
+  const activePreset = detectActiveSituationPreset(activeLayers);
+  const presetLabel = (id: SituationPresetId): string => {
+    switch (id) {
+      case 'typhoon':
+        return polishCopy.presetTyphoon;
+      case 'volcano':
+        return polishCopy.presetVolcano;
+      case 'clean':
+        return polishCopy.presetClean;
+      default:
+        return polishCopy.presetAll;
+    }
+  };
 
   const [openCategory, setOpenCategory] = useState<CategoryId | null>(null);
 
@@ -285,9 +308,37 @@ export function LeftLayerRail() {
       {/* Floating glass flyout popover (bottom sheet on mobile <768px) */}
       {currentCategory && (
         <aside
+          key={currentCategory.id}
           aria-label={currentCategory.title}
-          className="lantaw-glass-elevated fixed z-30 rounded-xl p-3.5 md:left-[64px] md:top-1/2 md:-translate-y-1/2 md:w-[300px] max-md:fixed max-md:inset-x-2 max-md:bottom-9 max-md:top-auto max-md:z-40 max-md:flex max-md:max-h-[62vh] max-md:flex-col"
+          className="lantaw-glass-elevated lantaw-enter-left fixed z-30 rounded-xl p-3.5 md:left-[64px] md:top-1/2 md:-translate-y-1/2 md:w-[304px] max-md:fixed max-md:inset-x-2 max-md:bottom-9 max-md:top-auto max-md:z-40 max-md:flex max-md:max-h-[62vh] max-md:flex-col"
         >
+          {/* 1-click Situation Presets */}
+          <div className="mb-2.5 flex items-center justify-between gap-1.5 border-b border-[rgba(212,175,55,0.16)] pb-2">
+            <span className="font-mono-hud shrink-0 text-[8px] font-semibold tracking-[0.14em] text-[#9b978e]">
+              {polishCopy.presetsHeading}
+            </span>
+            <div className="flex items-center gap-1">
+              {SITUATION_PRESETS.map((preset) => {
+                const isActive = activePreset === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => applyLayerPreset(preset.layers)}
+                    className={`font-mono-hud cursor-pointer rounded border px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.08em] transition-colors ${
+                      isActive
+                        ? 'border-[#d4af37] bg-[rgba(212,175,55,0.22)] text-[#f0d060]'
+                        : 'border-[rgba(245,240,224,0.12)] text-[#9b978e] hover:border-[rgba(212,175,55,0.4)] hover:text-[#f5f0e0]'
+                    }`}
+                  >
+                    {presetLabel(preset.id)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex items-center justify-between border-b border-[rgba(212,175,55,0.2)] pb-2.5">
             <div className="flex items-center gap-2">
               <span className="font-mono-hud text-[10px] font-semibold tracking-[0.18em] text-[#f0d060]">

@@ -123,11 +123,12 @@ function DrawerShell({
 
   return (
     <aside
+      key={drawerId}
       aria-label={`${meta.label} drawer`}
-      className={`lantaw-glass-elevated fixed z-30 flex flex-col overflow-hidden rounded-xl transition-[max-height] md:right-[66px] max-md:inset-x-2 max-md:bottom-9 max-md:top-auto max-md:z-40 ${
+      className={`lantaw-glass-elevated lantaw-enter-right fixed z-30 flex flex-col overflow-hidden rounded-xl transition-[max-height] md:right-[66px] max-md:inset-x-2 max-md:bottom-9 max-md:top-auto max-md:z-40 ${
         isAlertsDrawer && collapsed
           ? 'md:top-[68px] md:w-[300px]'
-          : 'md:top-1/2 md:max-h-[calc(100vh-196px)] md:w-[356px] md:-translate-y-1/2 max-md:max-h-[62vh]'
+          : 'md:top-1/2 md:max-h-[calc(100vh-188px)] md:w-[356px] md:-translate-y-1/2 max-md:max-h-[62vh]'
       }`}
     >
       <div

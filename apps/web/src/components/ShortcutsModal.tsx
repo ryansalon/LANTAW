@@ -62,7 +62,7 @@ export function ShortcutsModal() {
     >
       <div
         onClick={(event) => event.stopPropagation()}
-        className="lantaw-glass-elevated flex w-full max-w-[490px] flex-col overflow-hidden rounded-2xl border border-[rgba(212,175,55,0.44)]"
+        className="lantaw-glass-elevated lantaw-enter-modal flex w-full max-w-[490px] flex-col overflow-hidden rounded-2xl border border-[rgba(212,175,55,0.44)]"
       >
         <div className="flex items-center justify-between border-b border-[rgba(212,175,55,0.2)] px-4 py-3">
           <div className="flex items-center gap-2">

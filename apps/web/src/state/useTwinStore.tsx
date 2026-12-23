@@ -110,6 +110,7 @@ export interface TwinStoreValue {
   activeLayers: Set<LayerId>;
   toggleLayer: (id: LayerId) => void;
   setLayerGroup: (ids: readonly LayerId[], enabled: boolean) => void;
+  applyLayerPreset: (ids: readonly LayerId[]) => void;
   hazardOpacity: number;
   setHazardOpacity: (opacity: number) => void;
   liveNoahEnabled: boolean;
@@ -321,6 +322,10 @@ export function TwinProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const applyLayerPreset = useCallback((ids: readonly LayerId[]) => {
+    setActiveLayers(new Set(ids));
+  }, []);
+
   const setHazardOpacity = useCallback((opacity: number) => {
     const clamped = Math.min(1, Math.max(0, opacity));
     setHazardOpacityState(clamped);
@@ -412,6 +417,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       activeLayers,
       toggleLayer,
       setLayerGroup,
+      applyLayerPreset,
       hazardOpacity,
       setHazardOpacity,
       liveNoahEnabled,
@@ -480,6 +486,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       activeLayers,
       toggleLayer,
       setLayerGroup,
+      applyLayerPreset,
       hazardOpacity,
       setHazardOpacity,
       liveNoahEnabled,

@@ -3,11 +3,13 @@ import { useEffect } from 'react';
 import { BottomHud } from './components/BottomHud';
 import { LeftLayerRail } from './components/LeftLayerRail';
 import { LiveWeatherHudControls } from './components/LiveWeatherHudControls';
+import { MapLegendStrip } from './components/MapLegendStrip';
 import { MapViewport } from './components/MapViewport';
 import { RightToolDock } from './components/RightToolDock';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { SpotlightSearch } from './components/SpotlightSearch';
 import { TopHudBar } from './components/TopHudBar';
+import { WelcomeQuickStart } from './components/WelcomeQuickStart';
 import { useTelemetryFeeds } from './hooks/useTelemetryFeeds';
 import { matchGlobalShortcut } from './lib/shortcuts';
 import { TwinProvider, useTwinStore } from './state/useTwinStore';
@@ -108,6 +110,8 @@ function AppShell() {
           <TopHudBar />
           <LeftLayerRail />
           <RightToolDock />
+          <MapLegendStrip />
+          <WelcomeQuickStart />
           <LiveWeatherHudControls />
           <BottomHud />
         </>
