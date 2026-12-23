@@ -106,5 +106,7 @@ After any data change, run `npm run verify:assets` and `npm test`.
 
 ### 3. Optional Cloudflare R2 (Only if Assets Exceed 25 MiB)
 - [ ] Upload `*.pmtiles`, `*.geojson`, and `dataset-manifest.json` to an R2 bucket with CORS enabled for your app origin and `Range` header support (required for PMTiles).
+- [ ] Build `@lantaw/web` with `VITE_ASSET_BASE_URL=https://<your-r2-domain>` (both GeoJSON loading and local `.pmtiles` terrain URLs read `VITE_ASSET_BASE_URL` automatically).
+
 ### 4. Optional PHIVOLCS GitHub Actions Backup (`sync-phivolcs-kv.yml`)
 - [ ] If PHIVOLCS ever blocks Cloudflare Worker IPs/TLS, add repository secrets `CF_ACCOUNT_ID`, `CF_KV_NAMESPACE_ID`, and `CF_API_TOKEN` in GitHub Settings → Secrets and Variables → Actions. The workflow automatically refreshes `backup:phivolcs:quakes` and `backup:phivolcs:volcano` every 30 minutes (and safely skips with exit 0 if secrets are unset).
