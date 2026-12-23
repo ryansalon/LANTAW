@@ -208,6 +208,12 @@ const LAYER_CATEGORIES: readonly LayerCategoryDef[] = [
         description: 'Every barangay name on map',
         swatch: '#e8f6ff',
       },
+      {
+        id: 'street_labels',
+        label: 'Street & Place Names',
+        description: 'All OSM streets, sitios & places',
+        swatch: '#f5e6b3',
+      },
     ],
   },
 ];

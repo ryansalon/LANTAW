@@ -7,6 +7,7 @@ import {
   LocateFixed,
   Map as MapIcon,
   MapPin,
+  Route,
   Search,
   Sparkles,
   Star,
@@ -58,6 +59,18 @@ const KIND_META: Record<
     icon: Building2,
     badgeClass:
       'border-[rgba(0,230,118,0.36)] bg-[rgba(0,230,118,0.1)] text-[#00e676]',
+  },
+  street: {
+    label: 'STREET',
+    icon: Route,
+    badgeClass:
+      'border-[rgba(245,230,179,0.42)] bg-[rgba(245,230,179,0.1)] text-[#f5e6b3]',
+  },
+  place: {
+    label: 'PLACE',
+    icon: MapPin,
+    badgeClass:
+      'border-[rgba(0,229,255,0.36)] bg-[rgba(0,229,255,0.08)] text-[#80f2ff]',
   },
 };
 

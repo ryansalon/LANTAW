@@ -6,6 +6,7 @@ import type {
   PoiFeatureCollection,
   RoadEdgeFeatureCollection,
 } from '@lantaw/core';
+import type { CamiguinPlacesFeatureCollection } from './placeLabels';
 
 export interface LoadedCamiguinDatasets {
   manifest: DatasetManifest;
@@ -14,6 +15,7 @@ export interface LoadedCamiguinDatasets {
   pois: PoiFeatureCollection;
   roads: RoadEdgeFeatureCollection;
   history: HistoricalZoneFeatureCollection;
+  places?: CamiguinPlacesFeatureCollection;
 }
 
 function normalizeBaseUrl(baseUrl: string): string {
@@ -68,7 +70,7 @@ export async function loadCamiguinDatasets(
     return resolveDatasetUrl(base, entry ?? fallbackFile);
   };
 
-  const [boundaries, hazards, pois, roads, history] = await Promise.all([
+  const [boundaries, hazards, pois, roads, history, places] = await Promise.all([
     fetchJson<BoundaryFeatureCollection>(
       resolve('boundaries', 'camiguin-boundaries.geojson'),
       'boundaries dataset',
@@ -89,6 +91,15 @@ export async function loadCamiguinDatasets(
       resolve('history', 'camiguin-history.geojson'),
       'historical overlays dataset',
     ),
+    fetchJson<CamiguinPlacesFeatureCollection>(
+      resolve('places', 'camiguin-places.geojson'),
+      'places and streets dataset',
+    ).catch(
+      (): CamiguinPlacesFeatureCollection => ({
+        type: 'FeatureCollection',
+        features: [],
+      }),
+    ),
   ]);
 
   return {
@@ -98,5 +109,6 @@ export async function loadCamiguinDatasets(
     pois,
     roads,
     history,
+    places,
   };
 }

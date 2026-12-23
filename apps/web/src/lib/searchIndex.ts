@@ -7,7 +7,7 @@ import type { LoadedCamiguinDatasets } from './dataLoader';
 
 export interface SearchResultItem {
   id: string;
-  kind: 'preset' | 'municipality' | 'barangay' | 'facility' | 'coordinate';
+  kind: 'preset' | 'municipality' | 'barangay' | 'facility' | 'street' | 'place' | 'coordinate';
   title: string;
   subtitle: string;
   lat: number;
@@ -36,6 +36,8 @@ const KIND_PRIORITY: Record<SearchResultItem['kind'], number> = {
   municipality: 2,
   preset: 3,
   facility: 4,
+  street: 5,
+  place: 6,
 };
 
 /**
@@ -156,6 +158,64 @@ function buildCandidates(datasets: LoadedCamiguinDatasets | null): Candidate[] {
       },
       searchText: `${props.name} ${categoryLabel} ${props.category.replace('_', ' ')} ${props.barangay} ${props.municipality} ${props.notes ?? ''}`.toLowerCase(),
     });
+  }
+
+  // Index all named OSM streets and places across Camiguin
+  if (datasets.places?.features?.length) {
+    const seenStreets = new Set<string>();
+    const seenFacilityNames = new Set(
+      datasets.pois.features.map((f) => f.properties.name.trim().toLowerCase()),
+    );
+
+    for (const feature of datasets.places.features) {
+      const props = feature.properties;
+      if (!props?.name) continue;
+
+      if (props.kind === 'street' && feature.geometry.type === 'LineString') {
+        const key = `${props.name.toLowerCase()}::${props.municipality.toLowerCase()}`;
+        if (seenStreets.has(key)) continue;
+        seenStreets.add(key);
+
+        const coords = feature.geometry.coordinates;
+        if (coords.length === 0) continue;
+        const mid = coords[Math.floor(coords.length / 2)];
+        const [lng, lat] = mid;
+
+        candidates.push({
+          item: {
+            id: `street-${props.id}`,
+            kind: 'street',
+            title: props.name,
+            subtitle: `Street · ${props.municipality}`,
+            lat,
+            lng,
+            zoom: 15.6,
+            municipality: props.municipality,
+          },
+          searchText: `${props.name} street road ${props.category} ${props.municipality}`.toLowerCase(),
+        });
+      } else if (props.kind === 'place' && feature.geometry.type === 'Point') {
+        if (seenFacilityNames.has(props.name.trim().toLowerCase())) continue;
+        const [lng, lat] = feature.geometry.coordinates;
+        const prettyCategory =
+          props.category.charAt(0).toUpperCase() +
+          props.category.slice(1).replace(/_/g, ' ');
+
+        candidates.push({
+          item: {
+            id: `place-${props.id}`,
+            kind: 'place',
+            title: props.name,
+            subtitle: `${prettyCategory} · ${props.municipality}`,
+            lat,
+            lng,
+            zoom: 15.2,
+            municipality: props.municipality,
+          },
+          searchText: `${props.name} ${prettyCategory} ${props.municipality}`.toLowerCase(),
+        });
+      }
+    }
   }
 
   return candidates;

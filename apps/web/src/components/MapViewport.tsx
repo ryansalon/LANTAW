@@ -26,6 +26,10 @@ import {
   getOffshoreIsletLabelPaint,
 } from '../lib/boundaryLabels';
 import {
+  getStreetAndPlaceLabelPaint,
+  splitPlacesAndStreets,
+} from '../lib/placeLabels';
+import {
   getAssetBaseUrl,
   resolveDatasetUrl,
   type LoadedCamiguinDatasets,
@@ -155,6 +159,9 @@ const SRC_HIBOK = 'hibok-zone';
 const SRC_HIBOK_LABELS = 'hibok-zone-labels';
 const SRC_VOLCANIC_PEAKS = 'camiguin-volcanic-peaks';
 const SRC_OFFSHORE_ISLETS = 'camiguin-offshore-islets';
+const SRC_STREET_LABELS = 'camiguin-street-labels';
+const SRC_MAJOR_PLACE_LABELS = 'camiguin-major-place-labels';
+const SRC_LOCAL_PLACE_LABELS = 'camiguin-local-place-labels';
 const SRC_INTRO_BEACON = 'lantaw-intro-beacon';
 const SRC_POIS = 'camiguin-pois';
 const SRC_HISTORY_ZONES = 'camiguin-history-zones';
@@ -193,6 +200,9 @@ const LAYER_IDS = {
   barangayLabels: 'camiguin-barangay-labels-layer',
   volcanicPeaks: 'camiguin-volcanic-peaks-label',
   offshoreIslets: 'camiguin-offshore-islets-label',
+  streetLabels: 'camiguin-street-labels-layer',
+  majorPlaceLabels: 'camiguin-major-place-labels-layer',
+  localPlaceLabels: 'camiguin-local-place-labels-layer',
   introBeaconGlow: 'lantaw-intro-beacon-glow',
   introBeaconRing: 'lantaw-intro-beacon-ring',
   introBeaconCore: 'lantaw-intro-beacon-core',
@@ -1303,6 +1313,90 @@ function mountCamiguinOverlayLayers(
     });
   }
 
+  // 2e. All OSM Camiguin street names (curved along roads) & named places
+  const { streets, majorPlaces, localPlaces } = splitPlacesAndStreets(datasets.places);
+  upsertGeoJsonSource(map, SRC_STREET_LABELS, streets);
+  upsertGeoJsonSource(map, SRC_MAJOR_PLACE_LABELS, majorPlaces);
+  upsertGeoJsonSource(map, SRC_LOCAL_PLACE_LABELS, localPlaces);
+  const streetLabelsVis = activeLayers.has('street_labels') ? 'visible' : 'none';
+  const placePaint = getStreetAndPlaceLabelPaint(basemap);
+
+  if (!map.getLayer(LAYER_IDS.streetLabels)) {
+    map.addLayer({
+      id: LAYER_IDS.streetLabels,
+      type: 'symbol',
+      source: SRC_STREET_LABELS,
+      minzoom: 12.0,
+      layout: {
+        visibility: streetLabelsVis,
+        'symbol-placement': 'line',
+        'symbol-spacing': 260,
+        'text-field': ['get', 'name'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 12.0, 9.5, 14.5, 11, 16.5, 12.5],
+        'text-max-angle': 35,
+        'text-padding': 4,
+        'text-keep-upright': true,
+      },
+      paint: {
+        'text-color': placePaint.streetTextColor,
+        'text-halo-color': placePaint.streetHaloColor,
+        'text-halo-width': 1.6,
+        'text-opacity': 0.94,
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.majorPlaceLabels)) {
+    map.addLayer({
+      id: LAYER_IDS.majorPlaceLabels,
+      type: 'symbol',
+      source: SRC_MAJOR_PLACE_LABELS,
+      minzoom: 12.4,
+      layout: {
+        visibility: streetLabelsVis,
+        'text-field': ['get', 'name'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 12.4, 9, 14.5, 10.5, 16.5, 12],
+        'text-anchor': 'center',
+        'text-max-width': 11,
+        'text-padding': 4,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': placePaint.majorPlaceTextColor,
+        'text-halo-color': placePaint.majorPlaceHaloColor,
+        'text-halo-width': 1.5,
+        'text-opacity': 0.92,
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.localPlaceLabels)) {
+    map.addLayer({
+      id: LAYER_IDS.localPlaceLabels,
+      type: 'symbol',
+      source: SRC_LOCAL_PLACE_LABELS,
+      minzoom: 14.2,
+      layout: {
+        visibility: streetLabelsVis,
+        'text-field': ['get', 'name'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 14.2, 9, 16.5, 11],
+        'text-anchor': 'center',
+        'text-max-width': 10,
+        'text-padding': 4,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': placePaint.localPlaceTextColor,
+        'text-halo-color': placePaint.localPlaceHaloColor,
+        'text-halo-width': 1.4,
+        'text-opacity': 0.88,
+      },
+    });
+  }
+
   // 3. Mt. Hibok-Hibok concentric reference rings (4 km PDZ / 6 km)
   const hibokVisible = activeLayers.has('hibok_zone') ? 'visible' : 'none';
   if (!map.getLayer(LAYER_IDS.hibokFill)) {
@@ -1690,6 +1784,9 @@ const OVERLAY_STACK_ORDER: readonly string[] = [
   LAYER_IDS.poisFacilitiesLabel,
   LAYER_IDS.poisLifelinesCircle,
   LAYER_IDS.poisLifelinesLabel,
+  LAYER_IDS.streetLabels,
+  LAYER_IDS.localPlaceLabels,
+  LAYER_IDS.majorPlaceLabels,
   LAYER_IDS.barangayLabels,
   LAYER_IDS.lguLabels,
   LAYER_IDS.offshoreIslets,
@@ -3583,6 +3680,10 @@ export function MapViewport() {
       LAYER_IDS.offshoreIslets,
       activeLayers.has('lgu_labels') || activeLayers.has('barangay_labels'),
     );
+    const streetLabelsVisible = activeLayers.has('street_labels');
+    setLayerVisibility(map, LAYER_IDS.streetLabels, streetLabelsVisible);
+    setLayerVisibility(map, LAYER_IDS.majorPlaceLabels, streetLabelsVisible);
+    setLayerVisibility(map, LAYER_IDS.localPlaceLabels, streetLabelsVisible);
 
     const facilitiesVisible = activeLayers.has('facilities');
     setLayerVisibility(map, LAYER_IDS.poisFacilitiesCircle, facilitiesVisible);
@@ -3668,6 +3769,19 @@ export function MapViewport() {
         const isletPaint = getOffshoreIsletLabelPaint(basemap);
         map.setPaintProperty(LAYER_IDS.offshoreIslets, 'text-color', isletPaint.textColor);
         map.setPaintProperty(LAYER_IDS.offshoreIslets, 'text-halo-color', isletPaint.haloColor);
+      }
+      const placePaint = getStreetAndPlaceLabelPaint(basemap);
+      if (map.getLayer(LAYER_IDS.streetLabels)) {
+        map.setPaintProperty(LAYER_IDS.streetLabels, 'text-color', placePaint.streetTextColor);
+        map.setPaintProperty(LAYER_IDS.streetLabels, 'text-halo-color', placePaint.streetHaloColor);
+      }
+      if (map.getLayer(LAYER_IDS.majorPlaceLabels)) {
+        map.setPaintProperty(LAYER_IDS.majorPlaceLabels, 'text-color', placePaint.majorPlaceTextColor);
+        map.setPaintProperty(LAYER_IDS.majorPlaceLabels, 'text-halo-color', placePaint.majorPlaceHaloColor);
+      }
+      if (map.getLayer(LAYER_IDS.localPlaceLabels)) {
+        map.setPaintProperty(LAYER_IDS.localPlaceLabels, 'text-color', placePaint.localPlaceTextColor);
+        map.setPaintProperty(LAYER_IDS.localPlaceLabels, 'text-halo-color', placePaint.localPlaceHaloColor);
       }
     };
     if (map.isStyleLoaded() || map.getLayer(BASEMAP_BACKGROUND_ID)) {

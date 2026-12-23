@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { PlacePhotoCard } from '../PlacePhotoCard';
+import { findNearestNamedPlaceOrStreet } from '../../lib/placeLabels';
 import { matchCamiguinLandmark } from '../../lib/placePhotos';
 import { mergeLiveNoahHazards } from '../../lib/noahLive';
 import {
@@ -670,7 +671,6 @@ export function RiskInspectorDrawer() {
       setPlaceLabelInput('');
     };
 
-    const matchedLandmark = matchCamiguinLandmark(pointReport.lat, pointReport.lng);
     const title = isOutOfBounds
       ? copy.risk.outOfBoundsTitle
       : isOffshore
@@ -678,6 +678,16 @@ export function RiskInspectorDrawer() {
         : pointReport.barangay && pointReport.municipality
           ? `${pointReport.barangay.toUpperCase()}, ${pointReport.municipality.toUpperCase()}`
           : (pointReport.municipality?.toUpperCase() ?? copy.risk.camiguinFallbackTitle);
+    const matchedLandmark = matchCamiguinLandmark(pointReport.lat, pointReport.lng);
+    const nearbyOsmPlace = !matchedLandmark
+      ? findNearestNamedPlaceOrStreet(pointReport.lat, pointReport.lng, datasets?.places)
+      : null;
+    const primaryHeaderTitle = matchedLandmark
+      ? matchedLandmark.name.toUpperCase()
+      : nearbyOsmPlace
+        ? nearbyOsmPlace.name.toUpperCase()
+        : title;
+    const hasSpecificPlaceTitle = Boolean(matchedLandmark || nearbyOsmPlace);
 
     return (
       <div className="space-y-3">
@@ -696,9 +706,9 @@ export function RiskInspectorDrawer() {
             </span>
           </div>
           <h3 className="font-mono-hud mt-2 text-[13px] font-semibold tracking-[0.06em] text-[#f5f0e0]">
-            {matchedLandmark ? matchedLandmark.name.toUpperCase() : title}
+            {primaryHeaderTitle}
           </h3>
-          {matchedLandmark && (
+          {hasSpecificPlaceTitle && (
             <div className="font-mono-hud mt-0.5 text-[9.5px] tracking-[0.08em] text-[#00e5ff]">
               {title}
             </div>

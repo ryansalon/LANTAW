@@ -30,6 +30,7 @@ export const SITUATION_PRESETS: readonly SituationPreset[] = [
       'boundaries',
       'lgu_labels',
       'barangay_labels',
+      'street_labels',
     ],
   },
   {
@@ -45,11 +46,12 @@ export const SITUATION_PRESETS: readonly SituationPreset[] = [
       'boundaries',
       'lgu_labels',
       'barangay_labels',
+      'street_labels',
     ],
   },
   {
     id: 'clean',
-    layers: ['terrain_3d', 'boundaries', 'lgu_labels', 'barangay_labels'],
+    layers: ['terrain_3d', 'boundaries', 'lgu_labels', 'barangay_labels', 'street_labels'],
   },
 ] as const;
 
