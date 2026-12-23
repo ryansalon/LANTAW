@@ -74,23 +74,25 @@ select:focus-visible {
 }
 
 .lantaw-glass {
-  background: var(--glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(8, 10, 20, 0.9);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--border-gold);
   box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.56),
+    0 10px 28px rgba(0, 0, 0, 0.52),
     inset 0 1px 0 rgba(240, 208, 96, 0.07);
+  contain: layout style;
 }
 
 .lantaw-glass-elevated {
-  background: var(--glass-elevated);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(10, 13, 25, 0.95);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(212, 175, 55, 0.34);
   box-shadow:
-    0 18px 48px rgba(0, 0, 0, 0.68),
+    0 16px 42px rgba(0, 0, 0, 0.64),
     inset 0 1px 0 rgba(240, 208, 96, 0.1);
+  contain: layout style;
 }
 
 .lantaw-gold-glow {
@@ -257,6 +259,14 @@ select:focus-visible {
 
 /* Mobile-responsive HUD adjustments (<768px) */
 @media (max-width: 767px) {
+  /* Disable heavy WebGL backdrop blur on mobile GPUs for smooth 60fps panning */
+  .lantaw-glass,
+  .lantaw-glass-elevated {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(8, 10, 20, 0.95);
+  }
+
   .maplibregl-ctrl-bottom-left {
     bottom: 98px !important;
     left: 8px !important;

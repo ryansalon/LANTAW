@@ -21,6 +21,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type MutableRefObject,
   type ReactNode,
 } from 'react';
@@ -149,7 +150,6 @@ export interface TwinStoreValue {
   setSurgeMeters: (meters: number) => void;
   historicalEra: 'present' | '2001' | '1951' | '1871';
   setHistoricalEra: (era: 'present' | '2001' | '1951' | '1871') => void;
-  cursorInfo: CursorInfo;
   setCursorInfo: (info: CursorInfo) => void;
   mapInstanceRef: MutableRefObject<MapLibreMap | null>;
   mapControllerRef: MutableRefObject<MapController | null>;
@@ -207,6 +207,47 @@ const INITIAL_CURSOR: CursorInfo = {
   zoom: 11.4,
 };
 
+// Isolated high-frequency cursor telemetry store so mousemove events only
+// re-render the slim cursor readout strip instead of the entire React app tree.
+let currentCursorInfo: CursorInfo = INITIAL_CURSOR;
+const cursorListeners = new Set<() => void>();
+
+function subscribeCursorInfo(listener: () => void): () => void {
+  cursorListeners.add(listener);
+  return () => {
+    cursorListeners.delete(listener);
+  };
+}
+
+function getCursorInfoSnapshot(): CursorInfo {
+  return currentCursorInfo;
+}
+
+export function publishCursorInfo(next: CursorInfo): void {
+  if (
+    Math.abs(currentCursorInfo.lat - next.lat) < 0.00005 &&
+    Math.abs(currentCursorInfo.lng - next.lng) < 0.00005 &&
+    currentCursorInfo.barangay === next.barangay &&
+    currentCursorInfo.municipality === next.municipality &&
+    currentCursorInfo.elevationM === next.elevationM &&
+    Math.abs(currentCursorInfo.zoom - next.zoom) < 0.05
+  ) {
+    return;
+  }
+  currentCursorInfo = next;
+  for (const listener of cursorListeners) {
+    listener();
+  }
+}
+
+export function useCursorInfo(): CursorInfo {
+  return useSyncExternalStore(
+    subscribeCursorInfo,
+    getCursorInfoSnapshot,
+    getCursorInfoSnapshot,
+  );
+}
+
 export function TwinProvider({ children }: { children: ReactNode }) {
   const initialUrl = useMemo(() => readInitialUrlState(), []);
 
@@ -245,7 +286,6 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   const [surgeMeters, setSurgeMetersState] = useState<number>(0);
   const [historicalEra, setHistoricalEra] = useState<'present' | '2001' | '1951' | '1871'>('present');
 
-  const [cursorInfo, setCursorInfo] = useState<CursorInfo>(INITIAL_CURSOR);
   const [thermalDemoMode, setThermalDemoMode] = useState<boolean>(false);
   const [rainRadarPlaying, setRainRadarPlaying] = useState<boolean>(true);
   const [rainRadarFrames, setRainRadarFrames] = useState<RainViewerFrame[]>([]);
@@ -478,8 +518,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setSurgeMeters,
       historicalEra,
       setHistoricalEra,
-      cursorInfo,
-      setCursorInfo,
+      setCursorInfo: publishCursorInfo,
       mapInstanceRef,
       mapControllerRef,
       registerMapController,
@@ -543,7 +582,6 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       surgeMeters,
       setSurgeMeters,
       historicalEra,
-      cursorInfo,
       registerMapController,
       thermalDemoMode,
       rainRadarPlaying,
@@ -554,6 +592,9 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setTelemetry,
       shortcutsOpen,
       hudHidden,
+      introPhase,
+      introSkipToken,
+      requestSkipIntro,
       orbitActive,
       savedPlaces,
       addSavedPlace,

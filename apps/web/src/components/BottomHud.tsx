@@ -8,7 +8,7 @@ import {
   Plus,
   RotateCcw,
 } from 'lucide-react';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
 import {
   buildTickerItems,
@@ -17,7 +17,7 @@ import {
   type TickerItem,
 } from '../lib/telemetryFormat';
 import type { BasemapMode, ViewMode } from '../lib/urlState';
-import { useTwinStore } from '../state/useTwinStore';
+import { useCursorInfo, useTwinStore } from '../state/useTwinStore';
 
 const BASEMAP_OPTIONS: readonly { id: BasemapMode; label: string }[] = [
   { id: 'night', label: 'NIGHT' },
@@ -49,13 +49,52 @@ const CONNECTIVITY_PILL_CLASS: Record<FeedConnectivity['tone'], { text: string; 
 
 const PAN_STEP_PX = 160;
 
-export function BottomHud() {
+const CursorTelemetryReadout = memo(function CursorTelemetryReadout() {
+  const cursorInfo = useCursorInfo();
+  const locationLabel =
+    cursorInfo.barangay && cursorInfo.municipality
+      ? `${cursorInfo.barangay.toUpperCase()}, ${cursorInfo.municipality.toUpperCase()}`
+      : cursorInfo.municipality
+        ? cursorInfo.municipality.toUpperCase()
+        : 'OFFSHORE / CAMIGUIN';
+
+  return (
+    <div className="flex min-w-0 items-center gap-2.5 max-md:gap-1.5">
+      <span className="hidden text-[#9b978e] sm:inline">
+        CURSOR{' '}
+        <span className="text-[#e8e6e0]">
+          {cursorInfo.lat.toFixed(4)}, {cursorInfo.lng.toFixed(4)}
+        </span>
+      </span>
+      <span className="hidden text-[#d4af37]/40 sm:inline" aria-hidden="true">
+        ·
+      </span>
+      <span className="truncate font-semibold text-[#00e5ff]">{locationLabel}</span>
+      <span className="text-[#d4af37]/40" aria-hidden="true">
+        ·
+      </span>
+      <span className="shrink-0 text-[#9b978e]">
+        ELEV{' '}
+        <span className="text-[#e8e6e0]">
+          {cursorInfo.elevationM !== null ? `${cursorInfo.elevationM}m` : '—'}
+        </span>
+      </span>
+      <span className="hidden text-[#d4af37]/40 sm:inline" aria-hidden="true">
+        ·
+      </span>
+      <span className="hidden shrink-0 text-[#9b978e] sm:inline">
+        ZOOM <span className="text-[#e8e6e0]">{cursorInfo.zoom.toFixed(1)}</span>
+      </span>
+    </div>
+  );
+});
+
+export const BottomHud = memo(function BottomHud() {
   const {
     basemap,
     setBasemap,
     viewMode,
     setViewMode,
-    cursorInfo,
     mapControllerRef,
     setActiveDrawer,
     setShortcutsOpen,
@@ -68,12 +107,6 @@ export function BottomHud() {
     setOrbitActive,
     telemetry,
   } = useTwinStore();
-
-  const locationLabel = cursorInfo.barangay && cursorInfo.municipality
-    ? `${cursorInfo.barangay.toUpperCase()}, ${cursorInfo.municipality.toUpperCase()}`
-    : cursorInfo.municipality
-      ? cursorInfo.municipality.toUpperCase()
-      : 'OFFSHORE / CAMIGUIN';
 
   const tickerItems = useMemo(() => buildTickerItems(telemetry), [telemetry]);
   const connectivity = deriveFeedConnectivity(telemetry, datasetsError, datasetsLoading);
@@ -282,34 +315,8 @@ export function BottomHud() {
       </div>
 
       {/* Telemetry readout strip directly above the slim ticker */}
-      <div className="font-mono-hud pointer-events-none fixed bottom-[28px] left-0 right-0 z-30 flex h-[24px] items-center justify-between overflow-hidden border-t border-[rgba(212,175,55,0.16)] bg-[rgba(4,4,10,0.82)] px-3.5 text-[9.5px] tracking-[0.09em] backdrop-blur-md max-md:px-2 max-md:text-[8.5px]">
-        <div className="flex min-w-0 items-center gap-2.5 max-md:gap-1.5">
-          <span className="hidden text-[#9b978e] sm:inline">
-            CURSOR{' '}
-            <span className="text-[#e8e6e0]">
-              {cursorInfo.lat.toFixed(4)}, {cursorInfo.lng.toFixed(4)}
-            </span>
-          </span>
-          <span className="hidden text-[#d4af37]/40 sm:inline" aria-hidden="true">
-            ·
-          </span>
-          <span className="truncate font-semibold text-[#00e5ff]">{locationLabel}</span>
-          <span className="text-[#d4af37]/40" aria-hidden="true">
-            ·
-          </span>
-          <span className="shrink-0 text-[#9b978e]">
-            ELEV{' '}
-            <span className="text-[#e8e6e0]">
-              {cursorInfo.elevationM !== null ? `${cursorInfo.elevationM}m` : '—'}
-            </span>
-          </span>
-          <span className="hidden text-[#d4af37]/40 sm:inline" aria-hidden="true">
-            ·
-          </span>
-          <span className="hidden shrink-0 text-[#9b978e] sm:inline">
-            ZOOM <span className="text-[#e8e6e0]">{cursorInfo.zoom.toFixed(1)}</span>
-          </span>
-        </div>
+      <div className="font-mono-hud pointer-events-none fixed bottom-[28px] left-0 right-0 z-30 flex h-[24px] items-center justify-between overflow-hidden border-t border-[rgba(212,175,55,0.16)] bg-[rgba(4,4,10,0.88)] px-3.5 text-[9.5px] tracking-[0.09em] max-md:px-2 max-md:text-[8.5px]">
+        <CursorTelemetryReadout />
 
         <div className="pointer-events-auto hidden shrink-0 items-center gap-1.5 text-[9px] text-[#9b978e] lg:flex">
           <button
@@ -397,4 +404,4 @@ export function BottomHud() {
       </footer>
     </>
   );
-}
+});

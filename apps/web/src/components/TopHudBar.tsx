@@ -4,7 +4,7 @@ import {
   type RainAdvisoryLevel,
 } from '@lantaw/core';
 import { LocateFixed, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { formatVolcanoBadge } from '../lib/telemetryFormat';
 import { getUiCopy } from '../lib/uiCopy';
 import { useTwinStore } from '../state/useTwinStore';
@@ -20,6 +20,24 @@ const PHT_FORMATTER = new Intl.DateTimeFormat('en-PH', {
 function formatPhtClock(date: Date): string {
   return PHT_FORMATTER.format(date);
 }
+
+const PhtClock = memo(function PhtClock() {
+  const [phtTime, setPhtTime] = useState<string>(() => formatPhtClock(new Date()));
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setPhtTime(formatPhtClock(new Date()));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <span className="hidden text-[#e8e6e0] lg:inline">
+      <span className="text-[#9b978e]">PHT </span>
+      {phtTime}
+    </span>
+  );
+});
 
 function LantawEmblem() {
   return (
@@ -70,7 +88,7 @@ function LantawEmblem() {
   );
 }
 
-export function TopHudBar() {
+export const TopHudBar = memo(function TopHudBar() {
   const {
     telemetry,
     setActiveDrawer,
@@ -81,16 +99,8 @@ export function TopHudBar() {
     setLang,
   } = useTwinStore();
   const copy = getUiCopy(lang);
-  const [phtTime, setPhtTime] = useState<string>(() => formatPhtClock(new Date()));
   const [locating, setLocating] = useState(false);
   const [gpsToast, setGpsToast] = useState<string | null>(null);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setPhtTime(formatPhtClock(new Date()));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   useEffect(() => {
     if (!gpsToast) return;
@@ -308,10 +318,7 @@ export function TopHudBar() {
 
         {/* Compact Clock + EN|CEB toggle */}
         <div className="lantaw-glass font-mono-hud flex items-center gap-1.5 rounded-lg px-2 py-1 text-[9.5px] tracking-[0.1em]">
-          <span className="hidden text-[#e8e6e0] lg:inline">
-            <span className="text-[#9b978e]">PHT </span>
-            {phtTime}
-          </span>
+          <PhtClock />
           <span className="hidden h-3 w-px bg-[rgba(212,175,55,0.24)] lg:inline" aria-hidden="true" />
           <div
             role="group"
@@ -341,4 +348,4 @@ export function TopHudBar() {
       </div>
     </header>
   );
-}
+});

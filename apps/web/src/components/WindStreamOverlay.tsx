@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
+import { detectDevicePerfProfile } from '../lib/devicePerf';
 import { interpolateWindAt, windSpeedColor } from '../lib/weatherVisuals';
 import { useTwinStore } from '../state/useTwinStore';
 
@@ -9,10 +10,9 @@ interface WindParticle {
   maxAge: number;
 }
 
-const PARTICLE_COUNT = 160;
-const STATIC_SAMPLE_COUNT = 96;
+const STATIC_SAMPLE_COUNT = 84;
 const MIN_AGE = 42;
-const AGE_VARIANCE = 68;
+const AGE_VARIANCE = 64;
 const OFFSCREEN_PAD_PX = 24;
 
 function prefersReducedMotion(): boolean {
@@ -24,7 +24,7 @@ function clampLat(lat: number): number {
   return Math.max(-85, Math.min(85, lat));
 }
 
-export function WindStreamOverlay() {
+export const WindStreamOverlay = memo(function WindStreamOverlay() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const { mapInstanceRef, telemetry, activeLayers } = useTwinStore();
 
@@ -39,23 +39,30 @@ export function WindStreamOverlay() {
     const map = mapInstanceRef.current;
     if (!canvas || !map || !windEnabled) return;
 
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
+
+    const perf = detectDevicePerfProfile();
+    const particleCount = perf.windParticleCount;
+    const frameIntervalMs = Math.round(1000 / perf.windTargetFps);
+    const drawHalo = perf.windDrawHalo;
 
     let width = 0;
     let height = 0;
     let rafId = 0;
-    let lastMs = 0;
+    let lastDrawMs = 0;
+    let isMapMoving = false;
     let particles: WindParticle[] = [];
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, Math.round(rect.width));
       height = Math.max(1, Math.round(rect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Soft glowing streamlines look crisp at 1x CSS pixels while cutting
+      // GPU/CPU fill-rate work by up to 4x on Retina / HiDPI screens.
+      canvas.width = width;
+      canvas.height = height;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     };
 
     const spawnParticle = (randomizeAge = false): WindParticle | null => {
@@ -74,7 +81,7 @@ export function WindStreamOverlay() {
 
     const resetParticles = () => {
       particles = [];
-      for (let i = 0; i < PARTICLE_COUNT; i += 1) {
+      for (let i = 0; i < particleCount; i += 1) {
         const p = spawnParticle(true);
         if (p) particles.push(p);
       }
@@ -129,7 +136,6 @@ export function WindStreamOverlay() {
           ctx.lineTo(tip.x, tip.y);
           ctx.stroke();
 
-          // Small chevron head indicating downwind flow
           const nx = dx / segLen;
           const ny = dy / segLen;
           const head = 5;
@@ -144,10 +150,18 @@ export function WindStreamOverlay() {
     };
 
     const tick = (now: number) => {
-      if (document.hidden) {
+      if (document.hidden || isMapMoving) {
         rafId = 0;
         return;
       }
+
+      if (lastDrawMs > 0 && now - lastDrawMs < frameIntervalMs) {
+        rafId = window.requestAnimationFrame(tick);
+        return;
+      }
+
+      const dt = lastDrawMs > 0 ? Math.min(0.06, (now - lastDrawMs) / 1000) : 0.033;
+      lastDrawMs = now;
 
       if (points.length === 0) {
         clearCanvas();
@@ -155,13 +169,9 @@ export function WindStreamOverlay() {
         return;
       }
 
-      const dt = lastMs > 0 ? Math.min(0.05, (now - lastMs) / 1000) : 0.016;
-      lastMs = now;
-
-      // Fade existing streamline trails toward transparent so basemap stays crisp.
       ctx.save();
       ctx.globalCompositeOperation = 'destination-in';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.90)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.87)';
       ctx.fillRect(0, 0, width, height);
       ctx.restore();
 
@@ -201,21 +211,21 @@ export function WindStreamOverlay() {
 
         if (Number.isFinite(p1.x) && Number.isFinite(p1.y)) {
           const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-          if (segLen > 0.2 && segLen < 48) {
+          if (segLen > 0.2 && segLen < 56) {
             const life = p.age / p.maxAge;
             const alpha = Math.sin(life * Math.PI) * 0.85;
             const color = windSpeedColor(wind.speedKmh);
 
-            // Soft outer halo stroke (zero shadowBlur overhead)
             ctx.strokeStyle = color;
-            ctx.globalAlpha = alpha * 0.24;
-            ctx.lineWidth = wind.speedKmh >= 25 ? 4.2 : 3.2;
-            ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y);
-            ctx.lineTo(p1.x, p1.y);
-            ctx.stroke();
+            if (drawHalo) {
+              ctx.globalAlpha = alpha * 0.22;
+              ctx.lineWidth = wind.speedKmh >= 25 ? 4.0 : 3.0;
+              ctx.beginPath();
+              ctx.moveTo(p0.x, p0.y);
+              ctx.lineTo(p1.x, p1.y);
+              ctx.stroke();
+            }
 
-            // Crisp luminous core streamline
             ctx.globalAlpha = alpha;
             ctx.lineWidth = wind.speedKmh >= 25 ? 1.9 : 1.4;
             ctx.beginPath();
@@ -239,8 +249,8 @@ export function WindStreamOverlay() {
         drawStaticField();
         return;
       }
-      if (!document.hidden && rafId === 0) {
-        lastMs = 0;
+      if (!document.hidden && !isMapMoving && rafId === 0) {
+        lastDrawMs = 0;
         rafId = window.requestAnimationFrame(tick);
       }
     };
@@ -252,16 +262,20 @@ export function WindStreamOverlay() {
       }
     };
 
-    const onMove = () => {
+    const onMoveStart = () => {
+      isMapMoving = true;
+      stopAnimation();
       clearCanvas();
     };
 
     const onMoveEnd = () => {
+      isMapMoving = false;
       if (prefersReducedMotion()) {
         drawStaticField();
       } else {
         clearCanvas();
         resetParticles();
+        startAnimation();
       }
     };
 
@@ -290,7 +304,7 @@ export function WindStreamOverlay() {
       typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
     resizeObserver?.observe(canvas);
     window.addEventListener('resize', onResize);
-    map.on('move', onMove);
+    map.on('movestart', onMoveStart);
     map.on('moveend', onMoveEnd);
     document.addEventListener('visibilitychange', onVisibilityChange);
 
@@ -300,7 +314,7 @@ export function WindStreamOverlay() {
       stopAnimation();
       resizeObserver?.disconnect();
       window.removeEventListener('resize', onResize);
-      map.off('move', onMove);
+      map.off('movestart', onMoveStart);
       map.off('moveend', onMoveEnd);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       clearCanvas();
@@ -316,4 +330,4 @@ export function WindStreamOverlay() {
       className="pointer-events-none fixed inset-0 z-[6] h-full w-full"
     />
   );
-}
+});

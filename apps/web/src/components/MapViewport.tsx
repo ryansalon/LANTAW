@@ -34,6 +34,7 @@ import {
   resolveDatasetUrl,
   type LoadedCamiguinDatasets,
 } from '../lib/dataLoader';
+import { detectDevicePerfProfile } from '../lib/devicePerf';
 import {
   buildIntroBeaconGeoJson,
   globeSpinEasing,
@@ -2365,6 +2366,7 @@ export function MapViewport() {
   const liveNoahStatusRef = useRef<LiveNoahStatus>(liveNoahStatus);
   const noahLoadedRef = useRef(false);
   const noahFailedRef = useRef(false);
+  const buildingsLoadedRef = useRef(false);
   const prevLiveNoahEnabledRef = useRef(liveNoahEnabled);
   const selectedBoundaryIdRef = useRef(selectedBoundaryId);
   const activeDrawerRef = useRef<DrawerId | null>(activeDrawer);
@@ -2448,6 +2450,7 @@ export function MapViewport() {
 
     ensurePmtilesProtocol();
 
+    const perf = detectDevicePerfProfile();
     const mountTimeMs = Date.now();
     const shouldRunGlobeIntro = introPhaseRef.current === 'booting';
     let introFinished = !shouldRunGlobeIntro;
@@ -2481,8 +2484,14 @@ export function MapViewport() {
         minZoom: shouldRunGlobeIntro ? 0 : ISLAND_MIN_ZOOM,
         maxZoom: 18,
         maxPitch: 75,
+        pixelRatio: perf.mapPixelRatio,
+        maxTileCacheSize: perf.maxTileCacheSize,
+        fadeDuration: 150,
         ...(shouldRunGlobeIntro ? {} : { maxBounds: REGION_MAX_BOUNDS }),
-        canvasContextAttributes: { antialias: true },
+        canvasContextAttributes: {
+          antialias: perf.antialias,
+          powerPreference: 'high-performance',
+        },
         attributionControl: false,
       });
     } catch (error) {
@@ -2941,27 +2950,57 @@ export function MapViewport() {
         LAYER_IDS.routeNetworkBlocked,
       ].filter((id) => Boolean(map.getLayer(id)));
 
+    let lastFlushMs = 0;
+    let throttleTimer: number | null = null;
+
     const flushCursor = () => {
       rafId = null;
+      throttleTimer = null;
       if (!pendingHover) return;
+      if (!introFinished || map.isMoving() || map.isZooming()) {
+        pendingHover = null;
+        return;
+      }
+
+      lastFlushMs = performance.now();
       const sample = pendingHover;
       pendingHover = null;
       lastHoveredPoint = { lat: sample.lat, lng: sample.lng };
       updateCursorAt(lastHoveredPoint);
 
-      const tooltipLayers =
-        activeDrawerRef.current === 'route'
-          ? getInteractivePoiLayers()
-          : [...getInteractivePoiLayers(), ...getTooltipQuakeLayers()];
-      let nextTooltip: HoverTooltipState | null = null;
-      if (tooltipLayers.length > 0) {
-        const hits = map.queryRenderedFeatures([sample.x, sample.y], {
-          layers: tooltipLayers,
-        });
-        if (hits.length > 0) {
-          nextTooltip = buildHoverTooltipFromFeature(hits[0], sample.x, sample.y);
-        }
+      const isRouteMode = activeDrawerRef.current === 'route';
+      const hoverLayers = isRouteMode
+        ? [...getInteractiveRouteRoadLayers(), ...getInteractivePoiLayers()]
+        : [
+            ...getInteractiveQuakeLayers(),
+            ...getInteractiveThermalLayers(),
+            ...getInteractivePoiLayers(),
+          ];
+
+      if (hoverLayers.length === 0) {
+        map.getCanvas().style.cursor = '';
+        clearHoverTooltip();
+        return;
       }
+
+      const hits = map.queryRenderedFeatures([sample.x, sample.y], {
+        layers: hoverLayers,
+      });
+      map.getCanvas().style.cursor = hits.length > 0 ? 'pointer' : '';
+
+      const tooltipHit = hits.find((hit) => {
+        const layerId = hit.layer?.id;
+        return (
+          layerId === LAYER_IDS.poisFacilitiesCircle ||
+          layerId === LAYER_IDS.poisLifelinesCircle ||
+          (!isRouteMode &&
+            (layerId === LAYER_IDS.quakesCore || layerId === LAYER_IDS.quakesRing))
+        );
+      });
+
+      const nextTooltip = tooltipHit
+        ? buildHoverTooltipFromFeature(tooltipHit, sample.x, sample.y)
+        : null;
 
       if (!nextTooltip) {
         clearHoverTooltip();
@@ -2974,8 +3013,24 @@ export function MapViewport() {
       }
     };
 
+    const scheduleFlushCursor = () => {
+      if (rafId !== null || throttleTimer !== null) return;
+      const elapsed = performance.now() - lastFlushMs;
+      if (elapsed >= perf.cursorThrottleMs) {
+        rafId = window.requestAnimationFrame(flushCursor);
+      } else {
+        throttleTimer = window.setTimeout(() => {
+          throttleTimer = null;
+          if (pendingHover && rafId === null) {
+            rafId = window.requestAnimationFrame(flushCursor);
+          }
+        }, perf.cursorThrottleMs - elapsed);
+      }
+    };
+
     const onCanvasMouseLeave = () => {
       pendingHover = null;
+      map.getCanvas().style.cursor = '';
       clearHoverTooltip();
     };
     const canvasEl = map.getCanvas();
@@ -2989,21 +3044,7 @@ export function MapViewport() {
     map.on('touchstart', stopOrbitOnUserInput);
 
     map.on('mousemove', (event) => {
-      const hoverLayers =
-        activeDrawerRef.current === 'route'
-          ? [...getInteractiveRouteRoadLayers(), ...getInteractivePoiLayers()]
-          : [
-              ...getInteractiveQuakeLayers(),
-              ...getInteractiveThermalLayers(),
-              ...getInteractivePoiLayers(),
-            ];
-      if (hoverLayers.length > 0) {
-        const hits = map.queryRenderedFeatures(event.point, { layers: hoverLayers });
-        map.getCanvas().style.cursor = hits.length > 0 ? 'pointer' : '';
-      } else {
-        map.getCanvas().style.cursor = '';
-      }
-
+      if (!introFinished || map.isMoving() || map.isZooming()) return;
       pendingHover = {
         lat: event.lngLat.lat,
         lng: event.lngLat.lng,
@@ -3011,9 +3052,7 @@ export function MapViewport() {
         y: event.point.y,
       };
       lastHoveredPoint = { lat: event.lngLat.lat, lng: event.lngLat.lng };
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(flushCursor);
-      }
+      scheduleFlushCursor();
     });
 
     map.on('zoomend', () => {
@@ -3131,6 +3170,10 @@ export function MapViewport() {
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
       }
+      if (throttleTimer !== null) {
+        window.clearTimeout(throttleTimer);
+      }
+      buildingsLoadedRef.current = false;
       canvasEl.removeEventListener('mouseleave', onCanvasMouseLeave);
       attribEl?.removeEventListener('click', onAttribClick);
       markerRef.current?.remove();
@@ -3207,10 +3250,13 @@ export function MapViewport() {
     syncNoahPmtilesLayers(map, activeLayers, hazardOpacity, liveNoahEnabled, liveNoahStatus);
   }, [mapReady, activeLayers, hazardOpacity, liveNoahEnabled, liveNoahStatus, setLiveNoahStatus]);
 
-  // Optionally load OSM building footprints (camiguin-buildings.geojson) as 3D fill-extrusion without failing if absent.
+  // Lazy-load 3.26 MiB OSM building footprints (13,864 3D extrusions) ONLY when the user turns on buildings_3d.
+  const buildingsEnabled = activeLayers.has('buildings_3d');
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !mapReady || !datasets) return;
+    if (!map || !mapReady || !datasets || !buildingsEnabled || buildingsLoadedRef.current) {
+      return;
+    }
 
     let cancelled = false;
     const buildingsUrl = resolveDatasetUrl(
@@ -3226,6 +3272,7 @@ export function MapViewport() {
         if (fc.type !== 'FeatureCollection' || !Array.isArray(fc.features) || fc.features.length === 0) {
           return;
         }
+        buildingsLoadedRef.current = true;
         upsertGeoJsonSource(map, SRC_BUILDINGS, fc);
         const paint = getBuildingsExtrusionPaint(basemapRef.current);
         const visible = activeLayersRef.current.has('buildings_3d') ? 'visible' : 'none';
@@ -3234,7 +3281,7 @@ export function MapViewport() {
             id: LAYER_IDS.buildings3d,
             type: 'fill-extrusion',
             source: SRC_BUILDINGS,
-            minzoom: 12,
+            minzoom: 13.5,
             layout: { visibility: visible },
             paint: {
               'fill-extrusion-color': paint.color,
@@ -3254,7 +3301,7 @@ export function MapViewport() {
     return () => {
       cancelled = true;
     };
-  }, [mapReady, datasets]);
+  }, [mapReady, datasets, buildingsEnabled]);
 
   // Mount and update live telemetry overlays (quakes, rain, wind, thermal hotspots & scan frame).
   useEffect(() => {
