@@ -12,6 +12,7 @@ import {
   type VolcanoStatus,
   type WeatherGridData,
 } from '@lantaw/core';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import {
   createContext,
   useCallback,
@@ -41,6 +42,7 @@ import {
   type LayerId,
   type ViewMode,
 } from '../lib/urlState';
+import type { RainViewerFrame } from '../lib/weatherVisuals';
 
 export interface SelectedPin {
   lat: number;
@@ -68,6 +70,7 @@ export interface FlyToOptions {
 }
 
 export type LiveNoahStatus = 'loading' | 'live' | 'fallback';
+export type RainRadarStatus = 'idle' | 'loading' | 'live' | 'offline';
 
 export interface MapController {
   flyTo: (opts: FlyToOptions) => void;
@@ -136,8 +139,19 @@ export interface TwinStoreValue {
   setHistoricalEra: (era: 'present' | '1951' | '1871') => void;
   cursorInfo: CursorInfo;
   setCursorInfo: (info: CursorInfo) => void;
+  mapInstanceRef: MutableRefObject<MapLibreMap | null>;
   mapControllerRef: MutableRefObject<MapController | null>;
   registerMapController: (controller: MapController | null) => void;
+  thermalDemoMode: boolean;
+  setThermalDemoMode: (enabled: boolean) => void;
+  rainRadarPlaying: boolean;
+  setRainRadarPlaying: (playing: boolean) => void;
+  rainRadarFrames: RainViewerFrame[];
+  setRainRadarFrames: (frames: RainViewerFrame[]) => void;
+  rainRadarIndex: number;
+  setRainRadarIndex: (index: number | ((prev: number) => number)) => void;
+  rainRadarStatus: RainRadarStatus;
+  setRainRadarStatus: (status: RainRadarStatus) => void;
   telemetry: TelemetryState;
   setTelemetry: (update: TelemetryUpdater) => void;
   shortcutsOpen: boolean;
@@ -209,9 +223,15 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   const [historicalEra, setHistoricalEra] = useState<'present' | '1951' | '1871'>('present');
 
   const [cursorInfo, setCursorInfo] = useState<CursorInfo>(INITIAL_CURSOR);
+  const [thermalDemoMode, setThermalDemoMode] = useState<boolean>(false);
+  const [rainRadarPlaying, setRainRadarPlaying] = useState<boolean>(true);
+  const [rainRadarFrames, setRainRadarFrames] = useState<RainViewerFrame[]>([]);
+  const [rainRadarIndex, setRainRadarIndex] = useState<number>(0);
+  const [rainRadarStatus, setRainRadarStatus] = useState<RainRadarStatus>('idle');
   const [telemetry, setTelemetryState] = useState<TelemetryState>(INITIAL_TELEMETRY);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
 
+  const mapInstanceRef = useRef<MapLibreMap | null>(null);
   const mapControllerRef = useRef<MapController | null>(null);
 
   const registerMapController = useCallback((controller: MapController | null) => {
@@ -400,8 +420,19 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setHistoricalEra,
       cursorInfo,
       setCursorInfo,
+      mapInstanceRef,
       mapControllerRef,
       registerMapController,
+      thermalDemoMode,
+      setThermalDemoMode,
+      rainRadarPlaying,
+      setRainRadarPlaying,
+      rainRadarFrames,
+      setRainRadarFrames,
+      rainRadarIndex,
+      setRainRadarIndex,
+      rainRadarStatus,
+      setRainRadarStatus,
       telemetry,
       setTelemetry,
       shortcutsOpen,
@@ -442,6 +473,11 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       historicalEra,
       cursorInfo,
       registerMapController,
+      thermalDemoMode,
+      rainRadarPlaying,
+      rainRadarFrames,
+      rainRadarIndex,
+      rainRadarStatus,
       telemetry,
       setTelemetry,
       shortcutsOpen,

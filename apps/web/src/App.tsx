@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { BottomHud } from './components/BottomHud';
 import { LeftLayerRail } from './components/LeftLayerRail';
+import { LiveWeatherHudControls } from './components/LiveWeatherHudControls';
 import { MapViewport } from './components/MapViewport';
 import { RightToolDock } from './components/RightToolDock';
 import { ShortcutsModal } from './components/ShortcutsModal';
@@ -96,6 +97,7 @@ function AppShell() {
       <TopHudBar />
       <LeftLayerRail />
       <RightToolDock />
+      <LiveWeatherHudControls />
       <BottomHud />
       {activeDrawer === 'search' && <SpotlightSearch />}
       {shortcutsOpen && <ShortcutsModal />}

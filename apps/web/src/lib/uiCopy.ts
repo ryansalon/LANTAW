@@ -216,6 +216,32 @@ export interface UiCopy {
     unavailableBody: string;
     lastUpdatedPrefix: string;
   };
+  weatherHud: {
+    regionAria: string;
+    rainRadarLabel: string;
+    playRadar: string;
+    pauseRadar: string;
+    radarScrubberAria: string;
+    radarLoading: string;
+    radarOffline: string;
+    radarNow: string;
+    dryLabel: string;
+    rainingLabel: string;
+    windFieldLabel: string;
+    windCalm: string;
+    windBreeze: string;
+    windStrong: string;
+    windGale: string;
+    windUnavailable: string;
+    thermalLiveClear: string;
+    thermalActiveSingle: string;
+    thermalActivePlural: string;
+    thermalKeyNotSet: string;
+    thermalOpenFirms: string;
+    thermalDemoPreview: string;
+    thermalDemoBanner: string;
+    thermalDemoDismiss: string;
+  };
 }
 
 export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
@@ -462,6 +488,32 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
         'Sea-state model telemetry is currently unavailable. Verify ferry conditions and trip advisories directly with PCG Northern Mindanao.',
       lastUpdatedPrefix: 'Model updated:',
     },
+    weatherHud: {
+      regionAria: 'Live weather and thermal controls',
+      rainRadarLabel: 'RADAR',
+      playRadar: 'Play radar loop',
+      pauseRadar: 'Pause radar loop',
+      radarScrubberAria: 'RainViewer radar frame timeline',
+      radarLoading: 'SYNCING RADAR…',
+      radarOffline: 'RADAR OFFLINE',
+      radarNow: 'NOW',
+      dryLabel: 'DRY',
+      rainingLabel: 'RAINING',
+      windFieldLabel: 'WIND',
+      windCalm: 'CALM <10',
+      windBreeze: 'BREEZE 10–25',
+      windStrong: 'STRONG 25–50',
+      windGale: 'GALE >50 km/h',
+      windUnavailable: 'WIND —',
+      thermalLiveClear: 'NASA FIRMS VIIRS · 0 ACTIVE HOTSPOTS',
+      thermalActiveSingle: '1 ACTIVE HOTSPOT',
+      thermalActivePlural: 'ACTIVE HOTSPOTS',
+      thermalKeyNotSet: 'NASA FIRMS KEY NOT SET',
+      thermalOpenFirms: 'NASA FIRMS',
+      thermalDemoPreview: 'DEMO PREVIEW',
+      thermalDemoBanner: 'DEMO SIMULATION — NOT LIVE NASA FIRMS DATA',
+      thermalDemoDismiss: 'DISMISS',
+    },
   },
   ceb: {
     hud: {
@@ -706,6 +758,32 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       unavailableBody:
         'Walay makuha nga model sa kahimtang sa dagat karon. Palihug susiha ang kahimtang sa biyahe ug pantalan direkta sa PCG Northern Mindanao.',
       lastUpdatedPrefix: 'Katapusang update:',
+    },
+    weatherHud: {
+      regionAria: 'Kontrol sa live nga panahon ug thermal',
+      rainRadarLabel: 'RADAR',
+      playRadar: 'Padagana ang radar loop',
+      pauseRadar: 'Hunonga ang radar loop',
+      radarScrubberAria: 'Timeline sa RainViewer radar',
+      radarLoading: 'GIKUHA ANG RADAR…',
+      radarOffline: 'RADAR OFFLINE',
+      radarNow: 'KARON',
+      dryLabel: 'UGA',
+      rainingLabel: 'NAG-ULAN',
+      windFieldLabel: 'HANGIN',
+      windCalm: 'LINAW <10',
+      windBreeze: 'HUYOP 10–25',
+      windStrong: 'KUSOG 25–50',
+      windGale: 'BAGYO >50 km/h',
+      windUnavailable: 'HANGIN —',
+      thermalLiveClear: 'NASA FIRMS VIIRS · 0 AKTIBO NGA HOTSPOT',
+      thermalActiveSingle: '1 AKTIBO NGA HOTSPOT',
+      thermalActivePlural: 'AKTIBO NGA HOTSPOTS',
+      thermalKeyNotSet: 'WALAY NASA FIRMS KEY',
+      thermalOpenFirms: 'NASA FIRMS',
+      thermalDemoPreview: 'DEMO PREVIEW',
+      thermalDemoBanner: 'DEMO SIMULATION — DILI TINOOD NGA NASA FIRMS DATOS',
+      thermalDemoDismiss: 'ISIRA',
     },
   },
 };

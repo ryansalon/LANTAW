@@ -15,6 +15,7 @@ import maplibregl, {
   type ExpressionSpecification,
   type GeoJSONSource,
   type RasterDEMSourceSpecification,
+  type RasterTileSource,
 } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
@@ -55,11 +56,19 @@ import {
 } from '../lib/terrainSlope';
 import type { BasemapMode, DrawerId, LayerId } from '../lib/urlState';
 import {
+  buildThermalScanBoundsGeoJson,
+  DEMO_THERMAL_HOTSPOTS,
+  isDemoThermalHotspot,
+  parseRainViewerResponse,
+  RAINVIEWER_MAPS_URL,
+} from '../lib/weatherVisuals';
+import {
   useTwinStore,
   type LiveNoahStatus,
   type MapController,
   type TelemetryState,
 } from '../state/useTwinStore';
+import { WindStreamOverlay } from './WindStreamOverlay';
 
 const ISLAND_HOME_ZOOM = 11.4;
 const ISLAND_HOME_PITCH_3D = 52;
@@ -132,7 +141,11 @@ const SRC_QUAKES = 'telemetry-quakes';
 const SRC_WEATHER_RAIN = 'telemetry-weather-rain';
 const SRC_WEATHER_WIND = 'telemetry-weather-wind';
 const SRC_THERMAL = 'telemetry-thermal';
+const SRC_THERMAL_SCAN = 'lantaw-thermal-scan';
+const SRC_RAIN_RADAR = 'lantaw-rain-radar';
 const WIND_ARROW_IMAGE_ID = 'lantaw-wind-arrow';
+const RAIN_RADAR_REFRESH_MS = 10 * 60 * 1000;
+const RAIN_RADAR_STEP_MS = 650;
 
 const HAZARD_STYLES: ReadonlyArray<{
   category: HazardCategory;
@@ -188,9 +201,17 @@ const LAYER_IDS = {
   quakesCore: 'telemetry-quakes-core',
   quakesLabel: 'telemetry-quakes-label',
   weatherRainCircle: 'telemetry-weather-rain-circle',
+  weatherRainLabel: 'telemetry-weather-rain-label',
   weatherWindArrow: 'telemetry-weather-wind-arrow',
+  rainRadar: 'lantaw-rain-radar',
+  thermalScanBbox: 'lantaw-thermal-scan-bbox',
+  thermalScanCorners: 'lantaw-thermal-scan-corners',
+  thermalScanReticle: 'lantaw-thermal-scan-reticle',
+  thermalScanCrosshair: 'lantaw-thermal-scan-crosshair',
+  thermalScanLabel: 'lantaw-thermal-scan-label',
   thermalGlow: 'telemetry-thermal-glow',
   thermalCore: 'telemetry-thermal-core',
+  thermalLabel: 'telemetry-thermal-label',
 } as const;
 
 function hazardFillLayerId(category: HazardCategory): string {
@@ -356,6 +377,7 @@ function buildWeatherRainGeoJson(telemetry: TelemetryState): FeatureCollection<P
       type: 'Feature',
       properties: {
         rainMmH: p.rainMmH,
+        rainLabel: `${p.rainMmH.toFixed(1)} mm/h`,
         temperatureC: p.temperatureC,
       },
       geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
@@ -383,34 +405,102 @@ function buildWeatherWindGeoJson(telemetry: TelemetryState): FeatureCollection<P
   };
 }
 
-function buildThermalGeoJson(telemetry: TelemetryState): FeatureCollection<Point> {
-  const hotspots =
+function buildThermalGeoJson(
+  telemetry: TelemetryState,
+  thermalDemoMode: boolean,
+): FeatureCollection<Point> {
+  const liveHotspots =
     telemetry.thermal && telemetry.thermal.status !== 'unavailable'
       ? telemetry.thermal.data
       : [];
+  const hotspots =
+    liveHotspots.length > 0
+      ? liveHotspots
+      : thermalDemoMode
+        ? DEMO_THERMAL_HOTSPOTS
+        : [];
   return {
     type: 'FeatureCollection',
-    features: hotspots.map((h) => ({
-      type: 'Feature',
-      properties: {
-        id: h.id,
-        frp: h.frp,
-        brightness: h.brightness,
-        satellite: h.satellite,
-      },
-      geometry: { type: 'Point', coordinates: [h.lng, h.lat] },
-    })),
+    features: hotspots.map((h) => {
+      const demo = isDemoThermalHotspot(h);
+      return {
+        type: 'Feature',
+        properties: {
+          id: h.id,
+          frp: h.frp,
+          brightness: h.brightness,
+          satellite: h.satellite,
+          isDemo: demo,
+          badgeLabel: demo ? 'DEMO · NOT LIVE' : `FRP ${h.frp.toFixed(1)} MW`,
+        },
+        geometry: { type: 'Point', coordinates: [h.lng, h.lat] },
+      };
+    }),
   };
+}
+
+function syncRainRadarLayer(
+  map: MapLibreMap,
+  tileUrl: string | null,
+  visible: boolean,
+  currentUrlRef: { current: string | null },
+): void {
+  if (!visible || !tileUrl) {
+    setLayerVisibility(map, LAYER_IDS.rainRadar, false);
+    return;
+  }
+
+  const existingSource = map.getSource(SRC_RAIN_RADAR) as RasterTileSource | undefined;
+  if (!existingSource) {
+    map.addSource(SRC_RAIN_RADAR, {
+      type: 'raster',
+      tiles: [tileUrl],
+      tileSize: 256,
+      maxzoom: 12,
+    });
+    currentUrlRef.current = tileUrl;
+  } else if (currentUrlRef.current !== tileUrl) {
+    if (typeof existingSource.setTiles === 'function') {
+      existingSource.setTiles([tileUrl]);
+      currentUrlRef.current = tileUrl;
+    }
+  }
+
+  if (!map.getLayer(LAYER_IDS.rainRadar)) {
+    const beforeId =
+      [
+        LAYER_IDS.boundariesBrgy,
+        LAYER_IDS.roadsCasing,
+        LAYER_IDS.poisFacilitiesCircle,
+      ].find((id) => Boolean(map.getLayer(id))) ?? undefined;
+    map.addLayer(
+      {
+        id: LAYER_IDS.rainRadar,
+        type: 'raster',
+        source: SRC_RAIN_RADAR,
+        layout: { visibility: 'visible' },
+        paint: {
+          'raster-opacity': 0.62,
+          'raster-fade-duration': 200,
+        },
+      },
+      beforeId,
+    );
+  } else {
+    map.setLayoutProperty(LAYER_IDS.rainRadar, 'visibility', 'visible');
+  }
 }
 
 function syncTelemetryOverlayLayers(
   map: MapLibreMap,
   telemetry: TelemetryState,
   activeLayers: Set<LayerId>,
+  thermalDemoMode: boolean,
 ): void {
   upsertGeoJsonSource(map, SRC_WEATHER_RAIN, buildWeatherRainGeoJson(telemetry));
   upsertGeoJsonSource(map, SRC_WEATHER_WIND, buildWeatherWindGeoJson(telemetry));
-  upsertGeoJsonSource(map, SRC_THERMAL, buildThermalGeoJson(telemetry));
+  upsertGeoJsonSource(map, SRC_THERMAL, buildThermalGeoJson(telemetry, thermalDemoMode));
+  upsertGeoJsonSource(map, SRC_THERMAL_SCAN, buildThermalScanBoundsGeoJson());
   upsertGeoJsonSource(map, SRC_QUAKES, buildQuakesGeoJson(telemetry));
   ensureWindArrowImage(map);
 
@@ -427,7 +517,7 @@ function syncTelemetryOverlayLayers(
           ['linear'],
           ['get', 'rainMmH'],
           0,
-          4,
+          5.5,
           0.5,
           16,
           5,
@@ -453,24 +543,72 @@ function syncTelemetryOverlayLayers(
           ['linear'],
           ['get', 'rainMmH'],
           0,
-          0.14,
+          0.26,
           0.2,
-          0.28,
+          0.34,
           5,
-          0.42,
+          0.46,
           15,
-          0.56,
+          0.58,
+        ],
+        'circle-stroke-color': '#00e5ff',
+        'circle-stroke-width': [
+          'case',
+          ['>', ['get', 'rainMmH'], 0],
+          1.2,
+          1.1,
+        ],
+        'circle-stroke-opacity': [
+          'case',
+          ['>', ['get', 'rainMmH'], 0],
+          0.55,
+          0.5,
         ],
         'circle-blur': [
           'case',
           ['>', ['get', 'rainMmH'], 0],
-          0.8,
-          0.2,
+          0.72,
+          0.12,
         ],
       },
     });
   } else {
     map.setLayoutProperty(LAYER_IDS.weatherRainCircle, 'visibility', rainVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.weatherRainLabel)) {
+    map.addLayer({
+      id: LAYER_IDS.weatherRainLabel,
+      type: 'symbol',
+      source: SRC_WEATHER_RAIN,
+      layout: {
+        visibility: rainVisible,
+        'text-field': ['get', 'rainLabel'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': 8.5,
+        'text-offset': [0, 1.25],
+        'text-anchor': 'top',
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': [
+          'case',
+          ['>', ['get', 'rainMmH'], 0],
+          '#00e5ff',
+          '#9beeff',
+        ],
+        'text-opacity': [
+          'case',
+          ['>', ['get', 'rainMmH'], 0],
+          0.95,
+          0.72,
+        ],
+        'text-halo-color': '#04040a',
+        'text-halo-width': 1.35,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.weatherRainLabel, 'visibility', rainVisible);
   }
 
   const windVisible = activeLayers.has('weather_wind') ? 'visible' : 'none';
@@ -487,11 +625,11 @@ function syncTelemetryOverlayLayers(
           ['linear'],
           ['get', 'windSpeedKmh'],
           0,
-          0.48,
+          0.42,
           20,
-          0.62,
+          0.54,
           45,
-          0.82,
+          0.72,
         ],
         'icon-rotate': ['get', 'arrowBearingDeg'],
         'icon-rotation-alignment': 'map',
@@ -503,14 +641,14 @@ function syncTelemetryOverlayLayers(
           'step',
           ['get', 'windSpeedKmh'],
           '#66f5d6',
-          15,
+          10,
           '#00e5ff',
-          30,
+          25,
           '#f0d060',
           50,
           '#ff9500',
         ],
-        'icon-opacity': 0.88,
+        'icon-opacity': 0.34,
       },
     });
   } else {
@@ -518,6 +656,102 @@ function syncTelemetryOverlayLayers(
   }
 
   const thermalVisible = activeLayers.has('thermal') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.thermalScanBbox)) {
+    map.addLayer({
+      id: LAYER_IDS.thermalScanBbox,
+      type: 'line',
+      source: SRC_THERMAL_SCAN,
+      filter: ['==', ['get', 'role'], 'scan_bbox'],
+      layout: { visibility: thermalVisible },
+      paint: {
+        'line-color': '#ff9500',
+        'line-width': 1.25,
+        'line-opacity': 0.62,
+        'line-dasharray': [4, 3],
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.thermalScanBbox, 'visibility', thermalVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.thermalScanCorners)) {
+    map.addLayer({
+      id: LAYER_IDS.thermalScanCorners,
+      type: 'line',
+      source: SRC_THERMAL_SCAN,
+      filter: ['==', ['get', 'role'], 'corner_bracket'],
+      layout: { visibility: thermalVisible, 'line-cap': 'square', 'line-join': 'miter' },
+      paint: {
+        'line-color': '#f0d060',
+        'line-width': 2.4,
+        'line-opacity': 0.94,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.thermalScanCorners, 'visibility', thermalVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.thermalScanReticle)) {
+    map.addLayer({
+      id: LAYER_IDS.thermalScanReticle,
+      type: 'line',
+      source: SRC_THERMAL_SCAN,
+      filter: ['==', ['get', 'role'], 'hibok_reticle'],
+      layout: { visibility: thermalVisible },
+      paint: {
+        'line-color': '#ff6d00',
+        'line-width': 1.6,
+        'line-opacity': 0.85,
+        'line-dasharray': [3, 2],
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.thermalScanReticle, 'visibility', thermalVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.thermalScanCrosshair)) {
+    map.addLayer({
+      id: LAYER_IDS.thermalScanCrosshair,
+      type: 'line',
+      source: SRC_THERMAL_SCAN,
+      filter: ['==', ['get', 'role'], 'hibok_crosshair'],
+      layout: { visibility: thermalVisible },
+      paint: {
+        'line-color': '#ff9500',
+        'line-width': 1.1,
+        'line-opacity': 0.72,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.thermalScanCrosshair, 'visibility', thermalVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.thermalScanLabel)) {
+    map.addLayer({
+      id: LAYER_IDS.thermalScanLabel,
+      type: 'symbol',
+      source: SRC_THERMAL_SCAN,
+      filter: ['==', ['get', 'role'], 'scan_label'],
+      layout: {
+        visibility: thermalVisible,
+        'text-field': ['get', 'label'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': 9.2,
+        'text-letter-spacing': 0.14,
+        'text-offset': [0, -0.8],
+        'text-anchor': 'bottom',
+        'text-allow-overlap': true,
+      },
+      paint: {
+        'text-color': '#ffd180',
+        'text-halo-color': '#04040a',
+        'text-halo-width': 1.5,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.thermalScanLabel, 'visibility', thermalVisible);
+  }
+
   if (!map.getLayer(LAYER_IDS.thermalGlow)) {
     map.addLayer({
       id: LAYER_IDS.thermalGlow,
@@ -530,14 +764,14 @@ function syncTelemetryOverlayLayers(
           ['linear'],
           ['get', 'frp'],
           0,
-          12,
+          14,
           10,
-          18,
+          20,
           40,
-          28,
+          30,
         ],
-        'circle-color': '#ff6d00',
-        'circle-opacity': 0.36,
+        'circle-color': ['case', ['get', 'isDemo'], '#ff9500', '#ff3d00'],
+        'circle-opacity': 0.42,
         'circle-blur': 0.85,
       },
     });
@@ -552,14 +786,39 @@ function syncTelemetryOverlayLayers(
       source: SRC_THERMAL,
       layout: { visibility: thermalVisible },
       paint: {
-        'circle-radius': 5.5,
-        'circle-color': '#ff3d00',
+        'circle-radius': 6,
+        'circle-color': ['case', ['get', 'isDemo'], '#ff9500', '#ff3d00'],
         'circle-stroke-color': '#f0d060',
-        'circle-stroke-width': 1.5,
+        'circle-stroke-width': 1.8,
       },
     });
   } else {
     map.setLayoutProperty(LAYER_IDS.thermalCore, 'visibility', thermalVisible);
+  }
+
+  if (!map.getLayer(LAYER_IDS.thermalLabel)) {
+    map.addLayer({
+      id: LAYER_IDS.thermalLabel,
+      type: 'symbol',
+      source: SRC_THERMAL,
+      layout: {
+        visibility: thermalVisible,
+        'text-field': ['get', 'badgeLabel'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': 9,
+        'text-letter-spacing': 0.1,
+        'text-offset': [0, 1.35],
+        'text-anchor': 'top',
+        'text-allow-overlap': true,
+      },
+      paint: {
+        'text-color': ['case', ['get', 'isDemo'], '#ffd180', '#ff8a80'],
+        'text-halo-color': '#04040a',
+        'text-halo-width': 1.5,
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.thermalLabel, 'visibility', thermalVisible);
   }
 
   const quakesVisible = activeLayers.has('quakes') ? 'visible' : 'none';
@@ -1239,9 +1498,16 @@ const OVERLAY_STACK_ORDER: readonly string[] = [
   LAYER_IDS.routeDestHalo,
   LAYER_IDS.routeDestCore,
   LAYER_IDS.weatherRainCircle,
+  LAYER_IDS.weatherRainLabel,
   LAYER_IDS.weatherWindArrow,
+  LAYER_IDS.thermalScanBbox,
+  LAYER_IDS.thermalScanCorners,
+  LAYER_IDS.thermalScanReticle,
+  LAYER_IDS.thermalScanCrosshair,
+  LAYER_IDS.thermalScanLabel,
   LAYER_IDS.thermalGlow,
   LAYER_IDS.thermalCore,
+  LAYER_IDS.thermalLabel,
   LAYER_IDS.quakesPulse,
   LAYER_IDS.quakesRing,
   LAYER_IDS.quakesCore,
@@ -1646,9 +1912,19 @@ export function MapViewport() {
     historicalEra,
     setActiveDrawer,
     setCursorInfo,
+    mapInstanceRef,
     registerMapController,
+    thermalDemoMode,
+    rainRadarPlaying,
+    rainRadarFrames,
+    setRainRadarFrames,
+    rainRadarIndex,
+    setRainRadarIndex,
+    setRainRadarStatus,
     telemetry,
   } = useTwinStore();
+
+  const currentRadarUrlRef = useRef<string | null>(null);
 
   const boundariesRef = useRef(datasets?.boundaries ?? null);
   const viewModeRef = useRef(viewMode);
@@ -1755,6 +2031,7 @@ export function MapViewport() {
     }
 
     mapRef.current = map;
+    mapInstanceRef.current = map;
 
     map.addControl(new ScaleControl({ maxWidth: 108, unit: 'metric' }), 'bottom-left');
     map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
@@ -2112,7 +2389,9 @@ export function MapViewport() {
         if (hit && hit.geometry.type === 'Point') {
           const [lng, lat] = hit.geometry.coordinates;
           controller.flyTo({ lat, lng, zoom: 13.0 });
-          setActiveDrawer('alerts');
+          if (!hit.properties?.isDemo) {
+            setActiveDrawer('alerts');
+          }
           return;
         }
       }
@@ -2151,8 +2430,11 @@ export function MapViewport() {
       setMapReady(false);
       map.remove();
       mapRef.current = null;
+      mapInstanceRef.current = null;
+      currentRadarUrlRef.current = null;
     };
   }, [
+    mapInstanceRef,
     registerMapController,
     setActiveDrawer,
     setCursorInfo,
@@ -2259,12 +2541,195 @@ export function MapViewport() {
     };
   }, [mapReady, datasets]);
 
-  // Mount and update live telemetry overlays (quakes, rain, wind, thermal hotspots).
+  // Mount and update live telemetry overlays (quakes, rain, wind, thermal hotspots & scan frame).
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    syncTelemetryOverlayLayers(map, telemetry, activeLayers);
-  }, [mapReady, telemetry, activeLayers]);
+    syncTelemetryOverlayLayers(map, telemetry, activeLayers, thermalDemoMode);
+    ensureOverlayStackOrder(map);
+  }, [mapReady, telemetry, activeLayers, thermalDemoMode]);
+
+  // Fetch RainViewer radar loop metadata when Rainfall Overlay is toggled ON.
+  const rainLayerOn = activeLayers.has('weather_rain');
+  useEffect(() => {
+    if (!rainLayerOn) return;
+
+    let cancelled = false;
+    let activeController: AbortController | null = null;
+
+    const loadRadar = async () => {
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+      setRainRadarStatus('loading');
+
+      try {
+        const res = await fetch(RAINVIEWER_MAPS_URL, {
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`RainViewer HTTP ${res.status}`);
+        const json: unknown = await res.json();
+        const parsed = parseRainViewerResponse(json);
+        if (cancelled) return;
+        if (!parsed || parsed.frames.length === 0) {
+          setRainRadarFrames([]);
+          setRainRadarStatus('offline');
+          return;
+        }
+        setRainRadarFrames(parsed.frames);
+        setRainRadarIndex(parsed.frames.length - 1);
+        setRainRadarStatus('live');
+      } catch {
+        if (cancelled || controller.signal.aborted) return;
+        setRainRadarStatus('offline');
+      }
+    };
+
+    void loadRadar();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        void loadRadar();
+      }
+    }, RAIN_RADAR_REFRESH_MS);
+
+    return () => {
+      cancelled = true;
+      activeController?.abort();
+      window.clearInterval(timer);
+    };
+  }, [rainLayerOn, setRainRadarFrames, setRainRadarIndex, setRainRadarStatus]);
+
+  // Advance RainViewer animation loop smoothly while playing and tab is visible.
+  useEffect(() => {
+    if (
+      !rainLayerOn ||
+      !rainRadarPlaying ||
+      rainRadarFrames.length <= 1 ||
+      prefersReducedMotion()
+    ) {
+      return;
+    }
+
+    let timer: number | null = null;
+
+    const start = () => {
+      if (!document.hidden && timer === null) {
+        timer = window.setInterval(() => {
+          if (document.hidden) return;
+          setRainRadarIndex((prev) => (prev + 1) % rainRadarFrames.length);
+        }, RAIN_RADAR_STEP_MS);
+      }
+    };
+
+    const stop = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    start();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stop();
+    };
+  }, [rainLayerOn, rainRadarPlaying, rainRadarFrames.length, setRainRadarIndex]);
+
+  // Sync the active RainViewer raster tile layer underneath vector boundaries & station dots.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const frame =
+      rainRadarFrames.length > 0
+        ? rainRadarFrames[Math.min(Math.max(0, rainRadarIndex), rainRadarFrames.length - 1)]
+        : null;
+    syncRainRadarLayer(map, frame?.tileUrl ?? null, rainLayerOn, currentRadarUrlRef);
+  }, [mapReady, rainLayerOn, rainRadarFrames, rainRadarIndex]);
+
+  // Subtle pulsing glow on active thermal hotspots (live NASA FIRMS or explicitly toggled demo preview).
+  useEffect(() => {
+    const map = mapRef.current;
+    const liveThermalCount =
+      telemetry.thermal !== null && telemetry.thermal.status !== 'unavailable'
+        ? telemetry.thermal.data.length
+        : 0;
+    const hasThermalPoints = liveThermalCount > 0 || thermalDemoMode;
+    if (
+      !map ||
+      !mapReady ||
+      !activeLayers.has('thermal') ||
+      !hasThermalPoints ||
+      prefersReducedMotion()
+    ) {
+      return;
+    }
+
+    let rafId = 0;
+    let lastUpdateMs = 0;
+    const startMs = performance.now();
+    const periodMs = 1900;
+    const frameIntervalMs = 60;
+
+    const tick = (now: number) => {
+      if (document.hidden) {
+        rafId = 0;
+        return;
+      }
+      if (now - lastUpdateMs >= frameIntervalMs && map.getLayer(LAYER_IDS.thermalGlow)) {
+        lastUpdateMs = now;
+        const phase = ((now - startMs) % periodMs) / periodMs;
+        const wave = 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+        const scale = 1 + wave * 0.45;
+        map.setPaintProperty(LAYER_IDS.thermalGlow, 'circle-radius', [
+          'interpolate',
+          ['linear'],
+          ['get', 'frp'],
+          0,
+          14 * scale,
+          10,
+          20 * scale,
+          40,
+          30 * scale,
+        ]);
+        map.setPaintProperty(LAYER_IDS.thermalGlow, 'circle-opacity', 0.24 + wave * 0.3);
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    const startLoop = () => {
+      if (!document.hidden && rafId === 0) {
+        lastUpdateMs = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [mapReady, telemetry.thermal, thermalDemoMode, activeLayers]);
 
   // Mount and update historical 1951/1871 illustrative zones synced with era scrubber and layer rail.
   useEffect(() => {
@@ -2633,6 +3098,7 @@ export function MapViewport() {
         className="h-full w-full"
         aria-label="Camiguin Island 3D Situational Awareness Map"
       />
+      {mapReady && activeLayers.has('weather_wind') && <WindStreamOverlay />}
       <div className="lantaw-vignette pointer-events-none fixed inset-0 z-[5]" />
       {mapError && (
         <div className="lantaw-glass-elevated font-mono-hud fixed left-1/2 top-1/2 z-50 max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg p-5 text-center">
