@@ -1,12 +1,22 @@
-import { DEFAULT_DISCLAIMER } from '@lantaw/core';
+import {
+  CAMIGUIN_PORTS,
+  DEFAULT_DISCLAIMER,
+  LIFELINE_LINKS,
+  type MarineSeaStateLevel,
+} from '@lantaw/core';
 import {
   Activity,
   AlertTriangle,
+  Anchor,
   CheckCircle2,
   CloudRain,
   ExternalLink,
   Flame,
+  Plane,
   RefreshCw,
+  ShieldAlert,
+  Waves,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -19,17 +29,48 @@ import {
   describeEmptyTabStatus,
   formatPhtTimestamp,
   formatVolcanoBadge,
+  sanitizeExternalUrl,
   type AlertFeedItem,
   type AlertFilterTab,
 } from '../../lib/telemetryFormat';
+import { getUiCopy, type UiCopy } from '../../lib/uiCopy';
 import { useTwinStore } from '../../state/useTwinStore';
 
-const TABS: readonly { id: AlertFilterTab; label: string }[] = [
-  { id: 'all', label: 'ALL' },
-  { id: 'quake', label: 'QUAKE' },
-  { id: 'weather', label: 'WEATHER' },
-  { id: 'fire', label: 'FIRE' },
-];
+const CAMIGUIN_AIRPORT_COORDS = { lat: 9.2535, lng: 124.707 } as const;
+
+const SEA_STATE_BADGE_CLASS: Record<MarineSeaStateLevel, string> = {
+  calm: 'border-[rgba(0,230,118,0.34)] bg-[rgba(0,230,118,0.1)] text-[#00e676]',
+  moderate: 'border-[rgba(0,229,255,0.34)] bg-[rgba(0,229,255,0.1)] text-[#00e5ff]',
+  rough: 'border-[rgba(255,149,0,0.44)] bg-[rgba(255,149,0,0.14)] text-[#ffb347]',
+  very_rough: 'border-[rgba(255,61,61,0.5)] bg-[rgba(255,61,61,0.16)] text-[#ff6b6b]',
+};
+
+function seaStateCopy(level: MarineSeaStateLevel, copy: UiCopy): string {
+  switch (level) {
+    case 'calm':
+      return copy.lifelines.seaStateCalm;
+    case 'moderate':
+      return copy.lifelines.seaStateModerate;
+    case 'rough':
+      return copy.lifelines.seaStateRough;
+    case 'very_rough':
+      return copy.lifelines.seaStateVeryRough;
+  }
+}
+
+function portRouteCopy(
+  portId: 'benoni' | 'balbagon' | 'guinsiliban',
+  copy: UiCopy,
+): string {
+  switch (portId) {
+    case 'benoni':
+      return copy.lifelines.routeBenoni;
+    case 'balbagon':
+      return copy.lifelines.routeBalbagon;
+    case 'guinsiliban':
+      return copy.lifelines.routeGuinsiliban;
+  }
+}
 
 const SEVERITY_ACCENT: Record<AlertFeedItem['severity'], string> = {
   nominal: 'border-[rgba(0,230,118,0.28)] bg-[rgba(0,230,118,0.05)]',
@@ -57,17 +98,32 @@ function CategoryIcon({ category }: { category: AlertFeedItem['category'] }) {
   if (category === 'fire') {
     return <Flame className="h-3.5 w-3.5 shrink-0 text-[#ff6d00]" strokeWidth={1.85} />;
   }
+  if (category === 'lifelines') {
+    return <Waves className="h-3.5 w-3.5 shrink-0 text-[#00e5ff]" strokeWidth={1.85} />;
+  }
   return (
     <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#ff9500]" strokeWidth={1.85} />
   );
 }
 
 export function LiveAlertsDrawer() {
-  const { telemetry, mapControllerRef } = useTwinStore();
+  const { telemetry, mapControllerRef, lang } = useTwinStore();
+  const copy = getUiCopy(lang);
   const focusedQuakeId = useFocusedQuakeId();
   const [activeTab, setActiveTab] = useState<AlertFilterTab>('all');
   const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const lastScrolledQuakeRef = useRef<string | null>(null);
+
+  const tabs: readonly { id: AlertFilterTab; label: string }[] = useMemo(
+    () => [
+      { id: 'all', label: 'ALL' },
+      { id: 'quake', label: 'QUAKE' },
+      { id: 'weather', label: 'WEATHER' },
+      { id: 'fire', label: 'FIRE' },
+      { id: 'lifelines', label: copy.lifelines.tabLabel },
+    ],
+    [copy.lifelines.tabLabel],
+  );
 
   const volcanoBadge = useMemo(
     () => formatVolcanoBadge(telemetry.volcano),
@@ -92,6 +148,7 @@ export function LiveAlertsDrawer() {
       telemetry.weather,
       telemetry.thermal,
       telemetry.volcano,
+      telemetry.marine,
     ]) {
       if (env?.warning) {
         set.add(env.warning);
@@ -282,14 +339,16 @@ export function LiveAlertsDrawer() {
         <div
           role="tablist"
           aria-label="Alert categories"
-          className="flex flex-1 items-center gap-1 rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.55)] p-0.5"
+          className="flex flex-1 items-center gap-0.5 overflow-x-auto rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.55)] p-0.5"
         >
-          {TABS.map((tab) => {
+          {tabs.map((tab) => {
             const active = activeTab === tab.id;
             const count =
               tab.id === 'all'
                 ? allItems.length
-                : allItems.filter((item) => item.category === tab.id).length;
+                : tab.id === 'lifelines'
+                  ? CAMIGUIN_PORTS.length
+                  : allItems.filter((item) => item.category === tab.id).length;
             return (
               <button
                 key={tab.id}
@@ -297,14 +356,14 @@ export function LiveAlertsDrawer() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`font-mono-hud flex-1 cursor-pointer rounded-md px-1.5 py-1 text-[8.5px] font-semibold tracking-[0.09em] transition-colors ${
+                className={`font-mono-hud shrink-0 cursor-pointer whitespace-nowrap rounded-md px-1.5 py-1 text-[7.5px] font-semibold tracking-[0.06em] transition-colors ${
                   active
                     ? 'bg-[rgba(212,175,55,0.18)] text-[#f0d060]'
                     : 'text-[#9b978e] hover:text-[#f5f0e0]'
                 }`}
               >
                 {tab.label}
-                <span className="ml-1 opacity-70">{count}</span>
+                <span className="ml-0.5 opacity-70">{count}</span>
               </button>
             );
           })}
@@ -320,101 +379,279 @@ export function LiveAlertsDrawer() {
         </button>
       </div>
 
-      {/* Feed list */}
-      <div className="space-y-2">
-        {filteredItems.length === 0 ? (
-          <div className="rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.45)] p-3.5 text-center">
-            <div
-              className={`font-mono-hud text-[10px] font-semibold tracking-[0.14em] ${
-                emptyTabStatus.tone === 'clear'
-                  ? 'text-[#00e676]'
-                  : emptyTabStatus.tone === 'unavailable'
-                    ? 'text-[#ffb347]'
-                    : 'text-[#00e5ff]'
-              }`}
-            >
-              {emptyTabStatus.heading}
+      {/* Lifelines & Sea-State panel or standard feed list */}
+      {activeTab === 'lifelines' ? (
+        <div className="space-y-2.5">
+          <div className="flex items-start gap-2 rounded-lg border border-[rgba(255,149,0,0.42)] bg-[rgba(255,149,0,0.09)] p-2.5 text-[10.5px] leading-relaxed text-[#ffc978]">
+            <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff9500]" />
+            <span>{copy.lifelines.modelNotice}</span>
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-[rgba(212,175,55,0.22)] bg-[rgba(4,4,10,0.5)] p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Anchor className="h-3.5 w-3.5 text-[#00e5ff]" />
+                <span className="font-mono-hud text-[9px] font-semibold tracking-[0.12em] text-[#f5f0e0]">
+                  {copy.lifelines.portsHeading}
+                </span>
+              </div>
+              {telemetry.marine && (
+                <span
+                  className={`font-mono-hud rounded border px-1 py-0.5 text-[7.5px] font-semibold tracking-[0.08em] ${
+                    telemetry.marine.status === 'live'
+                      ? BADGE_CLASS.LIVE
+                      : telemetry.marine.status === 'fallback'
+                        ? BADGE_CLASS.FALLBACK
+                        : telemetry.marine.status === 'stale'
+                          ? BADGE_CLASS.STALE
+                          : BADGE_CLASS.UNAVAILABLE
+                  }`}
+                >
+                  {telemetry.marine.status.toUpperCase()}
+                </span>
+              )}
             </div>
-            <p className="mt-1 text-[11px] text-[#9b978e]">
-              {emptyTabStatus.message}
-            </p>
-            {quietStatus.lastSyncedAt && (
-              <div className="font-mono-hud mt-1.5 text-[9px] text-[#9b978e]">
-                Last checked: {quietStatus.lastSyncedAt}
+
+            {telemetry.marine &&
+            telemetry.marine.status !== 'unavailable' &&
+            telemetry.marine.data.ports.length > 0 ? (
+              <div className="space-y-1.5">
+                {CAMIGUIN_PORTS.map((spec) => {
+                  const port = telemetry.marine?.data.ports.find((p) => p.id === spec.id);
+                  if (!port) return null;
+                  return (
+                    <button
+                      key={spec.id}
+                      type="button"
+                      onClick={() =>
+                        mapControllerRef.current?.flyTo({
+                          lat: spec.lat,
+                          lng: spec.lng,
+                          zoom: 13.8,
+                        })
+                      }
+                      className="w-full cursor-pointer rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(8,10,20,0.62)] p-2.5 text-left transition-colors hover:border-[rgba(212,175,55,0.42)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate text-[11.5px] font-medium text-[#f5f0e0]">
+                            {spec.name}
+                          </div>
+                          <div className="text-[9.5px] text-[#9b978e]">
+                            {portRouteCopy(spec.id, copy)} · {spec.municipality}
+                          </div>
+                        </div>
+                        <span
+                          className={`font-mono-hud shrink-0 rounded border px-1.5 py-0.5 text-[7.5px] font-semibold tracking-[0.08em] ${SEA_STATE_BADGE_CLASS[port.seaState]}`}
+                        >
+                          {seaStateCopy(port.seaState, copy)}
+                        </span>
+                      </div>
+                      <div className="font-mono-hud mt-2 grid grid-cols-4 gap-1 border-t border-[rgba(245,240,224,0.06)] pt-1.5 text-center">
+                        <div>
+                          <div className="text-[7px] text-[#9b978e]">{copy.lifelines.waveLabel}</div>
+                          <div className="text-[10.5px] font-semibold text-[#f5f0e0]">
+                            {port.waveHeightM.toFixed(1)}m
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[7px] text-[#9b978e]">{copy.lifelines.swellLabel}</div>
+                          <div className="text-[10.5px] font-semibold text-[#00e5ff]">
+                            {port.swellWaveHeightM.toFixed(1)}m
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[7px] text-[#9b978e]">{copy.lifelines.periodLabel}</div>
+                          <div className="text-[10.5px] font-semibold text-[#e8e6e0]">
+                            {port.wavePeriodS.toFixed(1)}s
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[7px] text-[#9b978e]">{copy.lifelines.dirLabel}</div>
+                          <div className="text-[10.5px] font-semibold text-[#e8e6e0]">
+                            {port.waveDirectionDeg}°
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+                {formatPhtTimestamp(telemetry.marine.fetchedAt) && (
+                  <div className="font-mono-hud pt-0.5 text-[8.5px] text-[#9b978e]">
+                    {copy.lifelines.lastUpdatedPrefix}{' '}
+                    {formatPhtTimestamp(telemetry.marine.fetchedAt)}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-lg border border-[rgba(255,149,0,0.28)] bg-[rgba(255,149,0,0.06)] p-2.5 text-[10.5px] leading-relaxed text-[#ffb347]">
+                {copy.lifelines.unavailableBody}
               </div>
             )}
           </div>
-        ) : (
-          filteredItems.map((item) => {
-            const isHighlighted =
-              focusedQuakeId !== null && item.quakeId === focusedQuakeId;
-            const formattedTime = formatPhtTimestamp(item.timestamp);
-            const clickable = item.lat !== undefined && item.lng !== undefined;
 
-            return (
-              <div
-                key={item.id}
-                ref={(el) => {
-                  if (el) {
-                    cardRefs.current.set(item.id, el);
-                  } else {
-                    cardRefs.current.delete(item.id);
-                  }
-                }}
-                className={`rounded-lg border p-2.5 transition-colors ${
-                  isHighlighted
-                    ? 'border-[#d4af37] bg-[rgba(212,175,55,0.12)] shadow-[0_0_14px_rgba(212,175,55,0.22)]'
-                    : SEVERITY_ACCENT[item.severity]
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <button
-                    type="button"
-                    disabled={!clickable}
-                    onClick={() => handleFlyToItem(item)}
-                    className={`flex min-w-0 flex-1 items-start gap-2 text-left ${
-                      clickable ? 'cursor-pointer hover:opacity-90' : 'cursor-default'
-                    }`}
-                  >
-                    <CategoryIcon category={item.category} />
-                    <div className="min-w-0">
-                      <div className="text-[11.5px] font-medium leading-snug text-[#f5f0e0]">
-                        {item.title}
-                      </div>
-                      <div className="mt-0.5 text-[10.5px] leading-snug text-[#9b978e]">
-                        {item.detail}
-                      </div>
-                    </div>
-                  </button>
-                  <span
-                    className={`font-mono-hud shrink-0 rounded border px-1 py-0.5 text-[7.5px] font-semibold tracking-[0.08em] ${BADGE_CLASS[item.statusBadge]}`}
-                  >
-                    {item.statusBadge}
-                  </span>
-                </div>
+          <div className="rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.5)] p-2.5">
+            <div className="flex items-center gap-1.5">
+              <Plane className="h-3.5 w-3.5 text-[#f0d060]" />
+              <span className="font-mono-hud text-[9px] font-semibold tracking-[0.12em] text-[#f5f0e0]">
+                {copy.lifelines.airportHeading}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                mapControllerRef.current?.flyTo({
+                  lat: CAMIGUIN_AIRPORT_COORDS.lat,
+                  lng: CAMIGUIN_AIRPORT_COORDS.lng,
+                  zoom: 14.0,
+                })
+              }
+              className="mt-2 w-full cursor-pointer rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.58)] p-2 text-left transition-colors hover:border-[rgba(212,175,55,0.4)]"
+            >
+              <div className="text-[11.5px] font-medium text-[#f5f0e0]">
+                {copy.lifelines.airportName}
+              </div>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-[#9b978e]">
+                {copy.lifelines.airportNote}
+              </p>
+            </button>
+          </div>
 
-                <div className="font-mono-hud mt-2 flex items-center justify-between gap-2 border-t border-[rgba(245,240,224,0.06)] pt-1.5 text-[8.5px] text-[#9b978e]">
-                  <span>
-                    {item.source}
-                    {formattedTime ? ` · ${formattedTime}` : ''}
-                  </span>
-                  {item.sourceUrl && (
+          <div className="space-y-1.5 rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.5)] p-2.5">
+            <div className="flex items-center gap-1.5">
+              <Zap className="h-3.5 w-3.5 text-[#d4af37]" />
+              <span className="font-mono-hud text-[9px] font-semibold tracking-[0.12em] text-[#d4af37]">
+                {copy.lifelines.linksHeading}
+              </span>
+            </div>
+            <ul className="space-y-1">
+              {[
+                { label: copy.lifelines.pcgDistrictLabel, rawUrl: LIFELINE_LINKS.PCG_NORTHERN_MINDANAO },
+                { label: copy.lifelines.pcgLabel, rawUrl: LIFELINE_LINKS.PCG },
+                { label: copy.lifelines.camelcoLabel, rawUrl: LIFELINE_LINKS.CAMELCO },
+                { label: copy.lifelines.caapLabel, rawUrl: LIFELINE_LINKS.CAAP },
+                { label: copy.lifelines.caapAisLabel, rawUrl: LIFELINE_LINKS.CAMIGUIN_AIRPORT_AIS },
+                { label: copy.lifelines.marineDocsLabel, rawUrl: LIFELINE_LINKS.OPEN_METEO_MARINE },
+              ].map((link) => {
+                const safeUrl = sanitizeExternalUrl(link.rawUrl);
+                if (!safeUrl) return null;
+                return (
+                  <li
+                    key={link.label}
+                    className="flex items-center justify-between gap-2 rounded border border-[rgba(245,240,224,0.07)] bg-[rgba(8,10,20,0.54)] px-2 py-1.5"
+                  >
+                    <span className="truncate text-[10.5px] text-[#e8e6e0]">{link.label}</span>
                     <a
-                      href={item.sourceUrl}
+                      href={safeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1 text-[#d4af37] transition-colors hover:text-[#f0d060]"
+                      className="font-mono-hud inline-flex shrink-0 items-center gap-1 rounded border border-[rgba(212,175,55,0.28)] px-1.5 py-0.5 text-[8px] text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.14)]"
                     >
-                      <span>SOURCE</span>
+                      <span>{copy.lifelines.openLabel}</span>
                       <ExternalLink className="h-2.5 w-2.5" />
                     </a>
-                  )}
-                </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {filteredItems.length === 0 ? (
+            <div className="rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.45)] p-3.5 text-center">
+              <div
+                className={`font-mono-hud text-[10px] font-semibold tracking-[0.14em] ${
+                  emptyTabStatus.tone === 'clear'
+                    ? 'text-[#00e676]'
+                    : emptyTabStatus.tone === 'unavailable'
+                      ? 'text-[#ffb347]'
+                      : 'text-[#00e5ff]'
+                }`}
+              >
+                {emptyTabStatus.heading}
               </div>
-            );
-          })
-        )}
-      </div>
+              <p className="mt-1 text-[11px] text-[#9b978e]">
+                {emptyTabStatus.message}
+              </p>
+              {quietStatus.lastSyncedAt && (
+                <div className="font-mono-hud mt-1.5 text-[9px] text-[#9b978e]">
+                  Last checked: {quietStatus.lastSyncedAt}
+                </div>
+              )}
+            </div>
+          ) : (
+            filteredItems.map((item) => {
+              const isHighlighted =
+                focusedQuakeId !== null && item.quakeId === focusedQuakeId;
+              const formattedTime = formatPhtTimestamp(item.timestamp);
+              const clickable = item.lat !== undefined && item.lng !== undefined;
+
+              return (
+                <div
+                  key={item.id}
+                  ref={(el) => {
+                    if (el) {
+                      cardRefs.current.set(item.id, el);
+                    } else {
+                      cardRefs.current.delete(item.id);
+                    }
+                  }}
+                  className={`rounded-lg border p-2.5 transition-colors ${
+                    isHighlighted
+                      ? 'border-[#d4af37] bg-[rgba(212,175,55,0.12)] shadow-[0_0_14px_rgba(212,175,55,0.22)]'
+                      : SEVERITY_ACCENT[item.severity]
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      disabled={!clickable}
+                      onClick={() => handleFlyToItem(item)}
+                      className={`flex min-w-0 flex-1 items-start gap-2 text-left ${
+                        clickable ? 'cursor-pointer hover:opacity-90' : 'cursor-default'
+                      }`}
+                    >
+                      <CategoryIcon category={item.category} />
+                      <div className="min-w-0">
+                        <div className="text-[11.5px] font-medium leading-snug text-[#f5f0e0]">
+                          {item.title}
+                        </div>
+                        <div className="mt-0.5 text-[10.5px] leading-snug text-[#9b978e]">
+                          {item.detail}
+                        </div>
+                      </div>
+                    </button>
+                    <span
+                      className={`font-mono-hud shrink-0 rounded border px-1 py-0.5 text-[7.5px] font-semibold tracking-[0.08em] ${BADGE_CLASS[item.statusBadge]}`}
+                    >
+                      {item.statusBadge}
+                    </span>
+                  </div>
+
+                  <div className="font-mono-hud mt-2 flex items-center justify-between gap-2 border-t border-[rgba(245,240,224,0.06)] pt-1.5 text-[8.5px] text-[#9b978e]">
+                    <span>
+                      {item.source}
+                      {formattedTime ? ` · ${formattedTime}` : ''}
+                    </span>
+                    {item.sourceUrl && (
+                      <a
+                        href={item.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center gap-1 text-[#d4af37] transition-colors hover:text-[#f0d060]"
+                      >
+                        <span>SOURCE</span>
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
 
       <div className="rounded-lg border border-[rgba(245,240,224,0.08)] bg-[rgba(4,4,10,0.42)] p-2.5 text-[10px] leading-relaxed text-[#9b978e]">
         {DEFAULT_DISCLAIMER}

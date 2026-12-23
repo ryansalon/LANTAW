@@ -159,6 +159,36 @@ export interface UiCopy {
     roleMapterhorn: string;
     roleProtomaps: string;
   };
+  lifelines: {
+    tabLabel: string;
+    heading: string;
+    modelNotice: string;
+    portsHeading: string;
+    waveLabel: string;
+    swellLabel: string;
+    periodLabel: string;
+    dirLabel: string;
+    seaStateCalm: string;
+    seaStateModerate: string;
+    seaStateRough: string;
+    seaStateVeryRough: string;
+    routeBenoni: string;
+    routeBalbagon: string;
+    routeGuinsiliban: string;
+    airportHeading: string;
+    airportName: string;
+    airportNote: string;
+    linksHeading: string;
+    pcgDistrictLabel: string;
+    pcgLabel: string;
+    camelcoLabel: string;
+    caapLabel: string;
+    caapAisLabel: string;
+    marineDocsLabel: string;
+    openLabel: string;
+    unavailableBody: string;
+    lastUpdatedPrefix: string;
+  };
 }
 
 export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
@@ -344,6 +374,39 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       roleMapterhorn: '3D terrain elevation DEM tiles',
       roleProtomaps: 'PMTiles vector & terrain archive format',
     },
+    lifelines: {
+      tabLabel: 'LIFELINES',
+      heading: 'ISLAND LIFELINES & SEA-STATE',
+      modelNotice:
+        'Open-Meteo Marine provides wave and swell model guidance only — NOT official PCG trip cancellation status or CAMELCO outage status. Always verify advisories directly with PCG Northern Mindanao and CAMELCO.',
+      portsHeading: 'FERRY PORTS · MODEL SEA-STATE',
+      waveLabel: 'WAVE',
+      swellLabel: 'SWELL',
+      periodLabel: 'PERIOD',
+      dirLabel: 'DIR',
+      seaStateCalm: 'CALM',
+      seaStateModerate: 'MODERATE',
+      seaStateRough: 'ROUGH',
+      seaStateVeryRough: 'VERY ROUGH',
+      routeBenoni: 'Benoni–Balingoan gateway',
+      routeBalbagon: 'Balbagon–Jagna / Balingoan',
+      routeGuinsiliban: 'Guinsiliban–Balingoan',
+      airportHeading: 'AVIATION GATEWAY',
+      airportName: 'Camiguin Airport (RPMH / CGM)',
+      airportNote:
+        'Managed by CAAP Area Center X (Mambajao). Verify flight status with your airline and official CAAP notices.',
+      linksHeading: 'OFFICIAL ADVISORY CHANNELS',
+      pcgDistrictLabel: 'PCG District Northern Mindanao (CGDNM)',
+      pcgLabel: 'Philippine Coast Guard (National)',
+      camelcoLabel: 'CAMELCO Power Outage Advisories',
+      caapLabel: 'CAAP Official Portal',
+      caapAisLabel: 'CAAP AIS / eAIP (RPMH)',
+      marineDocsLabel: 'Open-Meteo Marine API Docs',
+      openLabel: 'OPEN',
+      unavailableBody:
+        'Sea-state model telemetry is currently unavailable. Verify ferry conditions and trip advisories directly with PCG Northern Mindanao.',
+      lastUpdatedPrefix: 'Model updated:',
+    },
   },
   ceb: {
     hud: {
@@ -527,6 +590,39 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       roleOsm: 'Mga dalan, pasilidad ug mapa sa komunidad',
       roleMapterhorn: '3D elevation terrain tiles (DEM)',
       roleProtomaps: 'Format sa vector ug terrain tiles (PMTiles)',
+    },
+    lifelines: {
+      tabLabel: 'LIFELINES',
+      heading: 'LIFELINES SA ISLA UG KAHIMTANG SA DAGAT',
+      modelNotice:
+        'Ang Open-Meteo Marine naghatag lang og model nga giya sa balod ug swell — DILI kini opisyal nga kanselasyon sa biyahe sa PCG o advisory sa brownout sa CAMELCO. Palihug susiha kanunay ang opisyal nga pahibalo sa PCG Northern Mindanao ug CAMELCO.',
+      portsHeading: 'MGA PANTALAN · MODEL NGA BALOD',
+      waveLabel: 'BALOD',
+      swellLabel: 'SWELL',
+      periodLabel: 'PERIOD',
+      dirLabel: 'DIREK.',
+      seaStateCalm: 'LINAW',
+      seaStateModerate: 'KASARANGAN',
+      seaStateRough: 'BALURON',
+      seaStateVeryRough: 'DAGKONG BALOD',
+      routeBenoni: 'Benoni–Balingoan nga rota',
+      routeBalbagon: 'Balbagon–Jagna / Balingoan',
+      routeGuinsiliban: 'Guinsiliban–Balingoan',
+      airportHeading: 'TUGPAHANAN (AIRPORT)',
+      airportName: 'Camiguin Airport (RPMH / CGM)',
+      airportNote:
+        'Gidumala sa CAAP Area Center X (Mambajao). Susiha ang kahimtang sa flight sa inyong airline ug opisyal nga pahibalo sa CAAP.',
+      linksHeading: 'OPISYAL NGA MGA ADVISORY CHANNEL',
+      pcgDistrictLabel: 'PCG District Northern Mindanao (CGDNM)',
+      pcgLabel: 'Philippine Coast Guard (Nasyonal)',
+      camelcoLabel: 'CAMELCO Advisory sa Kuryente',
+      caapLabel: 'Opisyal nga Portal sa CAAP',
+      caapAisLabel: 'CAAP AIS / eAIP (RPMH)',
+      marineDocsLabel: 'Open-Meteo Marine API Docs',
+      openLabel: 'ABLIHI',
+      unavailableBody:
+        'Walay makuha nga model sa kahimtang sa dagat karon. Palihug susiha ang kahimtang sa biyahe ug pantalan direkta sa PCG Northern Mindanao.',
+      lastUpdatedPrefix: 'Katapusang update:',
     },
   },
 };

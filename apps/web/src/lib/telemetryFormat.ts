@@ -3,6 +3,8 @@ import {
   CAMIGUIN_CENTER,
   HIBOK_HIBOK_CRATER,
   SEISMIC_RADIUS_KM,
+  type MarineSeaStateData,
+  type MarineSeaStateLevel,
   type QuakeItem,
   type TelemetryEnvelope,
   type TelemetryStatus,
@@ -16,6 +18,7 @@ export interface TwinTelemetryState {
   weather: TelemetryEnvelope<WeatherGridData> | null;
   thermal: TelemetryEnvelope<ThermalHotspot[]> | null;
   volcano: TelemetryEnvelope<VolcanoStatus> | null;
+  marine: TelemetryEnvelope<MarineSeaStateData> | null;
 }
 
 export type VolcanoBadgeTone = 'nominal' | 'advisory' | 'alert' | 'unavailable';
@@ -37,7 +40,7 @@ export interface QuietIslandStatus {
 
 export interface TickerItem {
   id: string;
-  category: 'quake' | 'weather' | 'volcano' | 'thermal' | 'system';
+  category: 'quake' | 'weather' | 'volcano' | 'thermal' | 'marine' | 'system';
   label: string;
   tone: 'nominal' | 'info' | 'advisory' | 'alert' | 'unavailable';
   action: 'alerts' | 'fly_quake';
@@ -48,7 +51,7 @@ export interface TickerItem {
   };
 }
 
-export type AlertCategory = 'quake' | 'weather' | 'fire' | 'volcano';
+export type AlertCategory = 'quake' | 'weather' | 'fire' | 'volcano' | 'lifelines';
 
 export interface AlertFeedItem {
   id: string;
@@ -70,7 +73,7 @@ export interface FeedConnectivity {
   tone: 'live' | 'degraded' | 'fallback' | 'stale' | 'offline' | 'syncing';
 }
 
-export type AlertFilterTab = 'all' | 'quake' | 'weather' | 'fire';
+export type AlertFilterTab = 'all' | 'quake' | 'weather' | 'fire' | 'lifelines';
 
 export interface EmptyTabStatus {
   tone: 'clear' | 'unavailable' | 'info';
@@ -167,10 +170,44 @@ export function formatVolcanoBadge(
   };
 }
 
+function formatSeaStateLabel(level: MarineSeaStateLevel): string {
+  switch (level) {
+    case 'calm':
+      return 'CALM';
+    case 'moderate':
+      return 'MODERATE';
+    case 'rough':
+      return 'ROUGH';
+    case 'very_rough':
+      return 'VERY ROUGH';
+  }
+}
+
+function seaStateTone(
+  level: MarineSeaStateLevel,
+): 'nominal' | 'info' | 'advisory' | 'alert' {
+  switch (level) {
+    case 'calm':
+      return 'nominal';
+    case 'moderate':
+      return 'info';
+    case 'rough':
+      return 'advisory';
+    case 'very_rough':
+      return 'alert';
+  }
+}
+
 function getLatestSyncedIso(telemetry: TwinTelemetryState): string | null {
   let latestMs = Number.NEGATIVE_INFINITY;
   let latestIso: string | null = null;
-  const envs = [telemetry.quakes, telemetry.weather, telemetry.thermal, telemetry.volcano];
+  const envs = [
+    telemetry.quakes,
+    telemetry.weather,
+    telemetry.thermal,
+    telemetry.volcano,
+    telemetry.marine,
+  ];
   for (const env of envs) {
     if (!env) continue;
     const ms = Date.parse(env.fetchedAt);
@@ -372,6 +409,37 @@ export function buildTickerItems(telemetry: TwinTelemetryState): TickerItem[] {
     action: 'alerts',
   });
 
+  if (telemetry.marine) {
+    if (
+      telemetry.marine.status !== 'unavailable' &&
+      telemetry.marine.data.ports.length > 0
+    ) {
+      const mSuffix = statusAnnotation(telemetry.marine.status);
+      const benoni =
+        telemetry.marine.data.ports.find((port) => port.id === 'benoni') ??
+        telemetry.marine.data.ports[0];
+      const maxSuffix =
+        telemetry.marine.data.worstSeaState !== benoni.seaState
+          ? ` · Max ${telemetry.marine.data.maxWaveHeightM.toFixed(1)}m ${formatSeaStateLabel(telemetry.marine.data.worstSeaState)}`
+          : '';
+      items.push({
+        id: 'ticker-marine',
+        category: 'marine',
+        label: `SEA (BENONI–BALINGOAN): ${benoni.waveHeightM.toFixed(1)}m ${formatSeaStateLabel(benoni.seaState)} · Swell ${benoni.swellWaveHeightM.toFixed(1)}m${maxSuffix}${mSuffix}`,
+        tone: seaStateTone(telemetry.marine.data.worstSeaState),
+        action: 'alerts',
+      });
+    } else {
+      items.push({
+        id: 'ticker-marine-unavailable',
+        category: 'marine',
+        label: 'SEA: MODEL UNAVAILABLE · VERIFY PCG NORTHERN MINDANAO',
+        tone: 'unavailable',
+        action: 'alerts',
+      });
+    }
+  }
+
   return items;
 }
 
@@ -459,6 +527,50 @@ export function buildAlertFeedItems(telemetry: TwinTelemetryState): AlertFeedIte
     });
   }
 
+  if (
+    telemetry.marine &&
+    telemetry.marine.status !== 'unavailable' &&
+    telemetry.marine.data.ports.length > 0
+  ) {
+    const mBadge = statusBadgeLabel(telemetry.marine.status);
+    const mUrl = sanitizeExternalUrl(telemetry.marine.sourceUrl);
+    const benoni =
+      telemetry.marine.data.ports.find((port) => port.id === 'benoni') ??
+      telemetry.marine.data.ports[0];
+
+    items.push({
+      id: `marine-${benoni.id}-summary`,
+      category: 'lifelines',
+      severity: seaStateTone(benoni.seaState),
+      title: `${benoni.name} (Benoni–Balingoan) · ${formatSeaStateLabel(benoni.seaState)} (Model)`,
+      detail: `Wave ${benoni.waveHeightM.toFixed(1)} m · Swell ${benoni.swellWaveHeightM.toFixed(1)} m · Period ${benoni.wavePeriodS.toFixed(1)} s @ ${benoni.waveDirectionDeg}°. Model guidance only — verify trip status with PCG Northern Mindanao.`,
+      timestamp: telemetry.marine.fetchedAt,
+      source: telemetry.marine.source,
+      sourceUrl: mUrl,
+      statusBadge: mBadge,
+      lat: benoni.lat,
+      lng: benoni.lng,
+    });
+
+    for (const port of telemetry.marine.data.ports) {
+      if (port.id === benoni.id) continue;
+      if (port.seaState !== 'rough' && port.seaState !== 'very_rough') continue;
+      items.push({
+        id: `marine-${port.id}-alert`,
+        category: 'lifelines',
+        severity: seaStateTone(port.seaState),
+        title: `${port.name} · ${formatSeaStateLabel(port.seaState)} Sea Model Alert`,
+        detail: `Wave ${port.waveHeightM.toFixed(1)} m · Swell ${port.swellWaveHeightM.toFixed(1)} m · Period ${port.wavePeriodS.toFixed(1)} s @ ${port.waveDirectionDeg}°. Model guidance only — verify advisories with PCG Northern Mindanao.`,
+        timestamp: telemetry.marine.fetchedAt,
+        source: telemetry.marine.source,
+        sourceUrl: mUrl,
+        statusBadge: mBadge,
+        lat: port.lat,
+        lng: port.lng,
+      });
+    }
+  }
+
   return items.sort((a, b) => {
     const aMs = Date.parse(a.timestamp);
     const bMs = Date.parse(b.timestamp);
@@ -526,6 +638,26 @@ export function describeEmptyTabStatus(
     };
   }
 
+  if (tab === 'lifelines') {
+    if (
+      !telemetry.marine ||
+      telemetry.marine.status === 'unavailable' ||
+      telemetry.marine.data.ports.length === 0
+    ) {
+      return {
+        tone: 'unavailable',
+        heading: 'FEED UNAVAILABLE',
+        message:
+          'Marine sea-state model telemetry is currently unavailable. Verify ferry advisories directly with PCG Northern Mindanao.',
+      };
+    }
+    return {
+      tone: 'info',
+      heading: 'NO DATA REPORTED',
+      message: 'No marine sea-state guidance currently reported.',
+    };
+  }
+
   const quiet = buildQuietIslandStatus(telemetry);
   if (quiet.isAllClear) {
     return {
@@ -551,9 +683,13 @@ export function deriveFeedConnectivity(
     return { label: 'OFFLINE', tone: 'offline' };
   }
 
-  const envs = [telemetry.quakes, telemetry.weather, telemetry.thermal, telemetry.volcano].filter(
-    (env): env is NonNullable<typeof env> => env !== null,
-  );
+  const envs = [
+    telemetry.quakes,
+    telemetry.weather,
+    telemetry.thermal,
+    telemetry.volcano,
+    telemetry.marine,
+  ].filter((env): env is NonNullable<typeof env> => env !== null);
 
   if (envs.length === 0) {
     return { label: 'SYNCING', tone: 'syncing' };

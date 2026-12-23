@@ -2,6 +2,7 @@ import {
   buildRoadGraph,
   CAMIGUIN_CENTER,
   type EvacuationRouteResult,
+  type MarineSeaStateData,
   type QuakeItem,
   type RoadGraph,
   type SupportedLanguage,
@@ -81,6 +82,7 @@ export interface TelemetryState {
   weather: TelemetryEnvelope<WeatherGridData> | null;
   thermal: TelemetryEnvelope<ThermalHotspot[]> | null;
   volcano: TelemetryEnvelope<VolcanoStatus> | null;
+  marine: TelemetryEnvelope<MarineSeaStateData> | null;
 }
 
 export type TelemetryUpdater =
@@ -146,6 +148,7 @@ const INITIAL_TELEMETRY: TelemetryState = {
   weather: null,
   thermal: null,
   volcano: null,
+  marine: null,
 };
 
 const INITIAL_CURSOR: CursorInfo = {

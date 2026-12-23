@@ -1,4 +1,10 @@
-import { AGENCY_LINKS, type TelemetryEnvelope, type VolcanoStatus } from '@lantaw/core';
+import {
+  AGENCY_LINKS,
+  LIFELINE_LINKS,
+  type MarineSeaStateData,
+  type TelemetryEnvelope,
+  type VolcanoStatus,
+} from '@lantaw/core';
 import { describe, expect, it } from 'vitest';
 import {
   buildAlertFeedItems,
@@ -17,6 +23,7 @@ const EMPTY_TELEMETRY: TwinTelemetryState = {
   weather: null,
   thermal: null,
   volcano: null,
+  marine: null,
 };
 
 function makeVolcanoEnvelope(
@@ -151,6 +158,7 @@ describe('buildQuietIslandStatus', () => {
         data: [],
       },
       volcano: makeVolcanoEnvelope('live', 0),
+      marine: null,
     };
 
     const status = buildQuietIslandStatus(telemetry);
@@ -363,6 +371,7 @@ describe('buildTickerItems', () => {
       },
       thermal: null,
       volcano: makeVolcanoEnvelope('unavailable', null),
+      marine: null,
     };
 
     const items = buildTickerItems(telemetry);
@@ -470,6 +479,7 @@ describe('buildAlertFeedItems', () => {
         ],
       },
       volcano: makeVolcanoEnvelope('stale', 0, 'https://www.phivolcs.dost.gov.ph/'),
+      marine: null,
     };
 
     const items = buildAlertFeedItems(telemetry);
@@ -615,6 +625,7 @@ describe('describeEmptyTabStatus', () => {
         data: [],
       },
       volcano: makeVolcanoEnvelope('live', 0),
+      marine: null,
     };
 
     expect(describeEmptyTabStatus('quake', partialTelemetry)).toMatchObject({
@@ -740,5 +751,148 @@ describe('isValidEnvelope', () => {
         ),
       ).toBe(true);
     }
+
+    expect(
+      isValidEnvelope(
+        {
+          feed: 'marine',
+          status: 'live',
+          fetchedAt: '2026-12-22T08:00:00.000Z',
+          data: {
+            ports: [
+              {
+                id: 'benoni',
+                name: 'Benoni Port',
+                municipality: 'Mahinog',
+                lat: 9.138,
+                lng: 124.795,
+                waveHeightM: 1.2,
+                swellWaveHeightM: 0.7,
+                waveDirectionDeg: 110,
+                wavePeriodS: 6.1,
+                seaState: 'moderate',
+              },
+            ],
+            maxWaveHeightM: 1.2,
+            worstSeaState: 'moderate',
+            guidanceNote: 'Model wave guidance only.',
+          },
+        },
+        'marine',
+      ),
+    ).toBe(true);
+
+    expect(
+      isValidEnvelope(
+        {
+          feed: 'marine',
+          status: 'live',
+          fetchedAt: '2026-12-22T08:00:00.000Z',
+          data: {
+            ports: [{ id: 'benoni', name: 'Benoni Port', waveHeightM: -1, seaState: 'calm' }],
+            maxWaveHeightM: 0,
+            worstSeaState: 'calm',
+          },
+        },
+        'marine',
+      ),
+    ).toBe(false);
+
+    expect(
+      isValidEnvelope(
+        {
+          feed: 'marine',
+          status: 'live',
+          fetchedAt: '2026-12-22T08:00:00.000Z',
+          data: {
+            ports: [],
+            maxWaveHeightM: 0,
+            worstSeaState: 'extreme',
+          },
+        },
+        'marine',
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('marine sea-state formatting', () => {
+  it('includes Benoni-Balingoan summary and rough-sea alerts in ticker and alerts feed without claiming official PCG status', () => {
+    const marineEnv: TelemetryEnvelope<MarineSeaStateData> = {
+      feed: 'marine',
+      status: 'live',
+      fetchedAt: '2026-12-22T08:30:00.000Z',
+      source: 'Open-Meteo Marine',
+      sourceUrl: LIFELINE_LINKS.OPEN_METEO_MARINE,
+      warning: null,
+      data: {
+        ports: [
+          {
+            id: 'benoni',
+            name: 'Benoni Port',
+            municipality: 'Mahinog',
+            lat: 9.138,
+            lng: 124.795,
+            waveHeightM: 1.8,
+            swellWaveHeightM: 1.1,
+            waveDirectionDeg: 105,
+            wavePeriodS: 7.4,
+            seaState: 'rough',
+          },
+          {
+            id: 'balbagon',
+            name: 'Balbagon Port',
+            municipality: 'Mambajao',
+            lat: 9.254,
+            lng: 124.745,
+            waveHeightM: 2.6,
+            swellWaveHeightM: 1.9,
+            waveDirectionDeg: 40,
+            wavePeriodS: 8.8,
+            seaState: 'very_rough',
+          },
+          {
+            id: 'guinsiliban',
+            name: 'Guinsiliban Port',
+            municipality: 'Guinsiliban',
+            lat: 9.104,
+            lng: 124.788,
+            waveHeightM: 0.5,
+            swellWaveHeightM: 0.3,
+            waveDirectionDeg: 120,
+            wavePeriodS: 4.9,
+            seaState: 'calm',
+          },
+        ],
+        maxWaveHeightM: 2.6,
+        worstSeaState: 'very_rough',
+        guidanceNote:
+          'Model wave guidance only — verify trip status with PCG Northern Mindanao.',
+      },
+    };
+
+    const telemetry: TwinTelemetryState = {
+      ...EMPTY_TELEMETRY,
+      marine: marineEnv,
+    };
+
+    const ticker = buildTickerItems(telemetry);
+    const marineTicker = ticker.find((item) => item.category === 'marine');
+    expect(marineTicker).toBeDefined();
+    expect(marineTicker?.label).toContain('BENONI');
+    expect(marineTicker?.label).toContain('1.8m');
+    expect(marineTicker?.label.toUpperCase()).not.toContain('CANCELLED');
+    expect(marineTicker?.tone).toBe('alert');
+
+    const alerts = buildAlertFeedItems(telemetry);
+    const lifelineAlerts = alerts.filter((a) => a.category === 'lifelines');
+    expect(lifelineAlerts.length).toBeGreaterThanOrEqual(2);
+    expect(lifelineAlerts.some((a) => a.title.includes('Benoni'))).toBe(true);
+    expect(lifelineAlerts.some((a) => a.title.includes('Balbagon'))).toBe(true);
+    expect(lifelineAlerts.some((a) => a.detail.toLowerCase().includes('pcg'))).toBe(true);
+    expect(describeEmptyTabStatus('lifelines', EMPTY_TELEMETRY)).toMatchObject({
+      tone: 'unavailable',
+      heading: 'FEED UNAVAILABLE',
+    });
   });
 });

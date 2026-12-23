@@ -126,7 +126,34 @@ export type HistoricalZoneFeatureCollection = FeatureCollection<
   HistoricalZoneProperties
 >;
 
-export type TelemetryFeedName = 'quakes' | 'weather' | 'thermal' | 'volcano';
+export type TelemetryFeedName =
+  | 'quakes'
+  | 'weather'
+  | 'thermal'
+  | 'volcano'
+  | 'marine';
+
+export type MarineSeaStateLevel = 'calm' | 'moderate' | 'rough' | 'very_rough';
+
+export interface MarinePortStatus {
+  id: 'benoni' | 'balbagon' | 'guinsiliban';
+  name: string;
+  municipality: string;
+  lat: number;
+  lng: number;
+  waveHeightM: number;
+  swellWaveHeightM: number;
+  waveDirectionDeg: number;
+  wavePeriodS: number;
+  seaState: MarineSeaStateLevel;
+}
+
+export interface MarineSeaStateData {
+  ports: MarinePortStatus[];
+  maxWaveHeightM: number;
+  worstSeaState: MarineSeaStateLevel;
+  guidanceNote: string;
+}
 
 export type TelemetryStatus = 'live' | 'stale' | 'fallback' | 'unavailable';
 

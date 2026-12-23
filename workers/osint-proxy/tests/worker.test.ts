@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type {
+  MarineSeaStateData,
   QuakeItem,
   TelemetryEnvelope,
   ThermalHotspot,
@@ -707,5 +708,160 @@ describe('osint-proxy worker', () => {
     expect(health.feeds.quakes.status).toBe('stale');
     expect(health.feeds.quakes.fetchedAt).toBe(new Date(tenMinutesAgo).toISOString());
     expect(health.feeds.volcano.status).toBe('unavailable');
+  });
+
+  it('parses multi-port Open-Meteo Marine data, classifies sea states, and caches /api/v1/marine for 900s', async () => {
+    const kv = new MemoryKV();
+    const env = makeEnv({ TELEMETRY_CACHE: kv });
+    let capturedUrl = '';
+    const marinePayload = [
+      {
+        latitude: 9.138,
+        longitude: 124.795,
+        current: {
+          wave_height: 0.6,
+          swell_wave_height: 0.4,
+          wave_direction: 110,
+          wave_period: 5.2,
+        },
+      },
+      {
+        latitude: 9.254,
+        longitude: 124.745,
+        current: {
+          wave_height: 1.49,
+          swell_wave_height: 0.9,
+          wave_direction: 35,
+          wave_period: 6.8,
+        },
+      },
+      {
+        latitude: 9.104,
+        longitude: 124.788,
+        current: {
+          wave_height: 2.5,
+          swell_wave_height: 1.8,
+          wave_direction: 135,
+          wave_period: 8.4,
+        },
+      },
+    ];
+    const fetcher = vi.fn<typeof fetch>(async (input) => {
+      capturedUrl = String(input);
+      return new Response(JSON.stringify(marinePayload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const res = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/marine'),
+      env,
+      fetcher,
+    );
+    expect(res.status).toBe(200);
+    expect(capturedUrl).toContain('marine-api.open-meteo.com/v1/marine');
+    const parsedUrl = new URL(capturedUrl);
+    const lats = parsedUrl.searchParams.get('latitude')?.split(',').map(Number) ?? [];
+    const lngs = parsedUrl.searchParams.get('longitude')?.split(',').map(Number) ?? [];
+    expect(lats).toEqual([9.138, 9.254, 9.104]);
+    expect(lngs).toEqual([124.795, 124.745, 124.788]);
+
+    const body = (await res.json()) as TelemetryEnvelope<MarineSeaStateData>;
+    expect(body.feed).toBe('marine');
+    expect(body.status).toBe('live');
+    expect(body.source).toContain('Open-Meteo Marine');
+    expect(body.data.ports).toHaveLength(3);
+    expect(body.data.ports[0]).toMatchObject({
+      id: 'benoni',
+      waveHeightM: 0.6,
+      swellWaveHeightM: 0.4,
+      waveDirectionDeg: 110,
+      wavePeriodS: 5.2,
+      seaState: 'calm',
+    });
+    expect(body.data.ports[1]).toMatchObject({
+      id: 'balbagon',
+      seaState: 'moderate',
+    });
+    expect(body.data.ports[2]).toMatchObject({
+      id: 'guinsiliban',
+      seaState: 'very_rough',
+    });
+    expect(body.data.maxWaveHeightM).toBeCloseTo(2.5, 1);
+    expect(body.data.worstSeaState).toBe('very_rough');
+    expect(body.data.guidanceNote.toLowerCase()).toContain('pcg');
+    expect(kv.store.has('feed:marine')).toBe(true);
+    const stored = JSON.parse(kv.store.get('feed:marine')!) as { ttlSeconds: number };
+    expect(stored.ttlSeconds).toBe(900);
+
+    // Health endpoint reports marine
+    const healthRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/health'),
+      env,
+    );
+    const health = (await healthRes.json()) as {
+      feeds: Record<string, { status: string; fetchedAt: string | null }>;
+    };
+    expect(health.feeds.marine.status).toBe('live');
+    expect(health.feeds.marine.fetchedAt).toBe(body.fetchedAt);
+  });
+
+  it('classifies rough threshold [1.5, 2.5) and serves stale marine cache on upstream outage', async () => {
+    const kv = new MemoryKV();
+    const env = makeEnv({ TELEMETRY_CACHE: kv });
+    const roughPayload = [
+      {
+        latitude: 9.138,
+        longitude: 124.795,
+        current: { wave_height: 0.8, swell_wave_height: 0.5, wave_direction: 90, wave_period: 5 },
+      },
+      {
+        latitude: 9.254,
+        longitude: 124.745,
+        current: { wave_height: 1.5, swell_wave_height: 1.0, wave_direction: 45, wave_period: 7 },
+      },
+      {
+        latitude: 9.104,
+        longitude: 124.788,
+        current: { wave_height: 2.49, swell_wave_height: 1.6, wave_direction: 120, wave_period: 8 },
+      },
+    ];
+    const okFetcher = vi.fn<typeof fetch>(async () =>
+      new Response(JSON.stringify(roughPayload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    const liveRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/marine'),
+      env,
+      okFetcher,
+    );
+    const liveBody = (await liveRes.json()) as TelemetryEnvelope<MarineSeaStateData>;
+    expect(liveBody.data.ports[0].seaState).toBe('moderate');
+    expect(liveBody.data.ports[1].seaState).toBe('rough');
+    expect(liveBody.data.ports[2].seaState).toBe('rough');
+    expect(liveBody.data.worstSeaState).toBe('rough');
+
+    // Backdate KV entry past 900s TTL and simulate outage
+    const stored = JSON.parse(kv.store.get('feed:marine')!) as {
+      envelope: TelemetryEnvelope<MarineSeaStateData>;
+      storedAtMs: number;
+      ttlSeconds: number;
+    };
+    const oldMs = Date.now() - 1_200_000;
+    kv.store.set('feed:marine', JSON.stringify({ ...stored, storedAtMs: oldMs }));
+
+    const downFetcher = vi.fn<typeof fetch>(async () => new Response('Down', { status: 503 }));
+    const staleRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/marine'),
+      env,
+      downFetcher,
+    );
+    const staleBody = (await staleRes.json()) as TelemetryEnvelope<MarineSeaStateData>;
+    expect(staleBody.status).toBe('stale');
+    expect(staleBody.warning).toBeTruthy();
+    expect(staleBody.data.ports).toHaveLength(3);
   });
 });

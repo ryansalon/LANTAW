@@ -7,6 +7,7 @@ import {
   writeCache,
 } from './cache';
 import type { WorkerEnv } from './env';
+import { fetchMarine } from './feeds/marine';
 import { fetchQuakes } from './feeds/quakes';
 import { fetchThermal } from './feeds/thermal';
 import { fetchVolcano } from './feeds/volcano';
@@ -19,6 +20,7 @@ const FEED_NAMES: readonly TelemetryFeedName[] = [
   'weather',
   'thermal',
   'volcano',
+  'marine',
 ] as const;
 
 const FEED_TTLS: Record<TelemetryFeedName, number> = {
@@ -26,6 +28,7 @@ const FEED_TTLS: Record<TelemetryFeedName, number> = {
   weather: 900,
   thermal: 1800,
   volcano: 1800,
+  marine: 900,
 };
 
 const ROUTE_TO_FEED: Record<string, TelemetryFeedName> = {
@@ -33,6 +36,7 @@ const ROUTE_TO_FEED: Record<string, TelemetryFeedName> = {
   '/api/v1/weather': 'weather',
   '/api/v1/thermal': 'thermal',
   '/api/v1/volcano': 'volcano',
+  '/api/v1/marine': 'marine',
 };
 
 function defaultFetch(
@@ -81,6 +85,8 @@ async function fetchUpstream(
       return fetchThermal(env, fetcher, nowMs);
     case 'volcano':
       return fetchVolcano(fetcher, nowMs);
+    case 'marine':
+      return fetchMarine(fetcher, nowMs);
   }
 }
 

@@ -1,7 +1,12 @@
 import {
   AGENCY_LINKS,
   CAMIGUIN_CENTER,
+  CAMIGUIN_PORTS,
+  LIFELINE_LINKS,
   SEISMIC_RADIUS_KM,
+  type MarinePortStatus,
+  type MarineSeaStateData,
+  type MarineSeaStateLevel,
   type QuakeItem,
   type TelemetryEnvelope,
   type TelemetryFeedName,
@@ -17,7 +22,18 @@ const QUAKE_POLL_MS = 3 * 60 * 1000;
 const WEATHER_POLL_MS = 15 * 60 * 1000;
 const THERMAL_POLL_MS = 30 * 60 * 1000;
 const VOLCANO_POLL_MS = 30 * 60 * 1000;
+const MARINE_POLL_MS = 15 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8_000;
+
+const MARINE_GUIDANCE_NOTE =
+  'Model wave guidance only — not an official ferry cancellation status. Verify advisories directly with PCG Northern Mindanao.';
+
+const SEA_STATE_RANK: Record<MarineSeaStateLevel, number> = {
+  calm: 0,
+  moderate: 1,
+  rough: 2,
+  very_rough: 3,
+};
 
 const WORKER_OFFLINE_WARNING =
   'Local Worker offline — start npm run dev:worker for PHIVOLCS & NASA FIRMS';
@@ -161,6 +177,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isValidSeaState(value: unknown): value is MarineSeaStateLevel {
+  return (
+    value === 'calm' ||
+    value === 'moderate' ||
+    value === 'rough' ||
+    value === 'very_rough'
+  );
+}
+
+function classifySeaState(waveHeightM: number): MarineSeaStateLevel {
+  if (waveHeightM < 0.8) return 'calm';
+  if (waveHeightM < 1.5) return 'moderate';
+  if (waveHeightM < 2.5) return 'rough';
+  return 'very_rough';
+}
+
 function isValidFeedData(feed: TelemetryFeedName, data: unknown): boolean {
   if (feed === 'quakes' || feed === 'thermal') {
     return Array.isArray(data);
@@ -178,6 +210,35 @@ function isValidFeedData(feed: TelemetryFeedName, data: unknown): boolean {
     return (
       level === null ||
       (typeof level === 'number' && Number.isInteger(level) && level >= 0 && level <= 5)
+    );
+  }
+  if (feed === 'marine') {
+    if (!isRecord(data) || !Array.isArray(data.ports)) return false;
+    if (
+      typeof data.maxWaveHeightM !== 'number' ||
+      !Number.isFinite(data.maxWaveHeightM) ||
+      data.maxWaveHeightM < 0 ||
+      !isValidSeaState(data.worstSeaState)
+    ) {
+      return false;
+    }
+    return data.ports.every(
+      (port) =>
+        isRecord(port) &&
+        typeof port.id === 'string' &&
+        typeof port.name === 'string' &&
+        typeof port.waveHeightM === 'number' &&
+        Number.isFinite(port.waveHeightM) &&
+        port.waveHeightM >= 0 &&
+        typeof port.swellWaveHeightM === 'number' &&
+        Number.isFinite(port.swellWaveHeightM) &&
+        port.swellWaveHeightM >= 0 &&
+        typeof port.waveDirectionDeg === 'number' &&
+        Number.isFinite(port.waveDirectionDeg) &&
+        typeof port.wavePeriodS === 'number' &&
+        Number.isFinite(port.wavePeriodS) &&
+        port.wavePeriodS >= 0 &&
+        isValidSeaState(port.seaState),
     );
   }
   return false;
@@ -467,6 +528,117 @@ function makeUnavailableVolcano(warning: string): TelemetryEnvelope<VolcanoStatu
   };
 }
 
+function makeUnavailableMarine(warning: string): TelemetryEnvelope<MarineSeaStateData> {
+  return {
+    feed: 'marine',
+    status: 'unavailable',
+    fetchedAt: new Date().toISOString(),
+    source: 'Open-Meteo Marine',
+    sourceUrl: LIFELINE_LINKS.OPEN_METEO_MARINE,
+    warning,
+    data: {
+      ports: [],
+      maxWaveHeightM: 0,
+      worstSeaState: 'calm',
+      guidanceNote: MARINE_GUIDANCE_NOTE,
+    },
+  };
+}
+
+async function fetchOpenMeteoMarineFallback(
+  signal: AbortSignal,
+): Promise<TelemetryEnvelope<MarineSeaStateData>> {
+  const fetchedAt = new Date().toISOString();
+  const params = new URLSearchParams({
+    latitude: CAMIGUIN_PORTS.map((port) => port.lat).join(','),
+    longitude: CAMIGUIN_PORTS.map((port) => port.lng).join(','),
+    current: 'wave_height,swell_wave_height,wave_direction,wave_period',
+    timezone: 'Asia/Manila',
+  });
+
+  try {
+    const raw = await fetchJsonWithTimeout(
+      `https://marine-api.open-meteo.com/v1/marine?${params.toString()}`,
+      signal,
+    );
+    const list = Array.isArray(raw) ? raw : [raw];
+    const ports: MarinePortStatus[] = [];
+
+    for (let i = 0; i < CAMIGUIN_PORTS.length; i += 1) {
+      const spec = CAMIGUIN_PORTS[i];
+      const item = list[i] as {
+        current?: {
+          wave_height?: unknown;
+          swell_wave_height?: unknown;
+          wave_direction?: unknown;
+          wave_period?: unknown;
+        };
+      } | null;
+      const c = item?.current;
+      if (!c) continue;
+      const waveHeightM = finiteNumber(c.wave_height);
+      const swellWaveHeightM = finiteNumber(c.swell_wave_height);
+      const waveDirectionDeg = finiteNumber(c.wave_direction);
+      const wavePeriodS = finiteNumber(c.wave_period);
+
+      if (
+        !Number.isFinite(waveHeightM) ||
+        waveHeightM < 0 ||
+        !Number.isFinite(swellWaveHeightM) ||
+        swellWaveHeightM < 0 ||
+        !Number.isFinite(waveDirectionDeg) ||
+        !Number.isFinite(wavePeriodS) ||
+        wavePeriodS < 0
+      ) {
+        continue;
+      }
+
+      ports.push({
+        id: spec.id,
+        name: spec.name,
+        municipality: spec.municipality,
+        lat: spec.lat,
+        lng: spec.lng,
+        waveHeightM: roundOne(waveHeightM),
+        swellWaveHeightM: roundOne(swellWaveHeightM),
+        waveDirectionDeg: Math.round(((waveDirectionDeg % 360) + 360) % 360),
+        wavePeriodS: roundOne(wavePeriodS),
+        seaState: classifySeaState(waveHeightM),
+      });
+    }
+
+    if (ports.length === 0) {
+      throw new Error('empty marine response');
+    }
+
+    let maxWaveHeightM = 0;
+    let worstSeaState: MarineSeaStateLevel = 'calm';
+    for (const port of ports) {
+      if (port.waveHeightM > maxWaveHeightM) maxWaveHeightM = port.waveHeightM;
+      if (SEA_STATE_RANK[port.seaState] > SEA_STATE_RANK[worstSeaState]) {
+        worstSeaState = port.seaState;
+      }
+    }
+
+    return {
+      feed: 'marine',
+      status: 'fallback',
+      fetchedAt,
+      source: 'Open-Meteo Marine',
+      sourceUrl: LIFELINE_LINKS.OPEN_METEO_MARINE,
+      warning: WORKER_OFFLINE_WARNING,
+      data: {
+        ports,
+        maxWaveHeightM,
+        worstSeaState,
+        guidanceNote: MARINE_GUIDANCE_NOTE,
+      },
+    };
+  } catch {
+    return makeUnavailableMarine(WORKER_OFFLINE_WARNING);
+  }
+}
+
 export function useTelemetryFeeds(): { refreshAll: () => void } {
   const { setTelemetry } = useTwinStore();
   const mountedRef = useRef(true);
@@ -476,6 +648,7 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
     weather: 0,
     thermal: 0,
     volcano: 0,
+    marine: 0,
   });
 
   const startFeedRequest = useCallback((feed: TelemetryFeedName) => {
@@ -617,12 +790,48 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
     }
   }, [isCurrentRequest, setTelemetry, startFeedRequest]);
 
+  const runMarine = useCallback(async () => {
+    const { seq, signal } = startFeedRequest('marine');
+    try {
+      const envelope = await fetchProxyEnvelope<MarineSeaStateData>('marine', signal);
+      if (isCurrentRequest('marine', seq, signal)) {
+        setTelemetry({ marine: envelope });
+      }
+    } catch {
+      if (!isCurrentRequest('marine', seq, signal)) return;
+      const envelope = import.meta.env.DEV
+        ? await fetchOpenMeteoMarineFallback(signal)
+        : makeUnavailableMarine(
+            'Marine sea-state telemetry proxy unreachable. Verify ferry advisories directly with PCG Northern Mindanao.',
+          );
+      if (!isCurrentRequest('marine', seq, signal)) return;
+      setTelemetry((prev) => {
+        if (
+          envelope.status === 'unavailable' &&
+          prev.marine &&
+          prev.marine.status !== 'unavailable'
+        ) {
+          return {
+            ...prev,
+            marine: {
+              ...prev.marine,
+              status: 'stale',
+              warning: envelope.warning,
+            },
+          };
+        }
+        return { ...prev, marine: envelope };
+      });
+    }
+  }, [isCurrentRequest, setTelemetry, startFeedRequest]);
+
   const refreshAll = useCallback(() => {
     void runQuakes();
     void runWeather();
     void runThermal();
     void runVolcano();
-  }, [runQuakes, runThermal, runVolcano, runWeather]);
+    void runMarine();
+  }, [runMarine, runQuakes, runThermal, runVolcano, runWeather]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -640,6 +849,9 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
     const volcanoTimer = window.setInterval(() => {
       void runVolcano();
     }, VOLCANO_POLL_MS);
+    const marineTimer = window.setInterval(() => {
+      void runMarine();
+    }, MARINE_POLL_MS);
 
     refreshListeners.add(refreshAll);
 
@@ -649,13 +861,14 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
       window.clearInterval(weatherTimer);
       window.clearInterval(thermalTimer);
       window.clearInterval(volcanoTimer);
+      window.clearInterval(marineTimer);
       refreshListeners.delete(refreshAll);
-      for (const feed of ['quakes', 'weather', 'thermal', 'volcano'] as const) {
+      for (const feed of ['quakes', 'weather', 'thermal', 'volcano', 'marine'] as const) {
         controllersRef.current[feed]?.abort();
         delete controllersRef.current[feed];
       }
     };
-  }, [refreshAll, runQuakes, runThermal, runVolcano, runWeather]);
+  }, [refreshAll, runMarine, runQuakes, runThermal, runVolcano, runWeather]);
 
   return { refreshAll };
 }

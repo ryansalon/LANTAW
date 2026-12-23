@@ -52,6 +52,43 @@ export const AGENCY_LINKS = {
   OSM: 'https://www.openstreetmap.org/',
 } as const;
 
+export const CAMIGUIN_PORTS = [
+  {
+    id: 'benoni',
+    name: 'Benoni Port',
+    municipality: 'Mahinog',
+    routeHint: 'Benoni–Balingoan',
+    lat: 9.138,
+    lng: 124.795,
+  },
+  {
+    id: 'balbagon',
+    name: 'Balbagon Port',
+    municipality: 'Mambajao',
+    routeHint: 'Balbagon–Jagna / Balingoan',
+    lat: 9.254,
+    lng: 124.745,
+  },
+  {
+    id: 'guinsiliban',
+    name: 'Guinsiliban Port',
+    municipality: 'Guinsiliban',
+    routeHint: 'Guinsiliban–Balingoan',
+    lat: 9.104,
+    lng: 124.788,
+  },
+] as const;
+
+export const LIFELINE_LINKS = {
+  PCG: 'https://coastguard.gov.ph/',
+  PCG_NORTHERN_MINDANAO:
+    'https://www.facebook.com/search/top?q=Coast%20Guard%20District%20Northern%20Mindanao',
+  CAAP: 'https://www.caap.gov.ph/',
+  CAMIGUIN_AIRPORT_AIS: 'https://ais.caap.gov.ph/',
+  CAMELCO: 'https://www.facebook.com/search/top?q=CAMELCO%20Camiguin',
+  OPEN_METEO_MARINE: 'https://open-meteo.com/en/docs/marine-weather-api',
+} as const;
+
 export const MESSAGE_KEYS = {
   DISCLAIMER_OFFICIAL: 'disclaimer.official_verification',
   HAZARD_DATASET_UNAVAILABLE: 'hazard.dataset_unavailable',
