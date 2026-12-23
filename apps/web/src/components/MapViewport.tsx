@@ -45,6 +45,7 @@ import {
   normalizeNoahVectorFeature,
   pointInHazardGeometry,
 } from '../lib/noahLive';
+import type { SavedPlace } from '../lib/savedPlaces';
 import {
   buildSurgeWaterGeoJson,
   type HistoricalEraSelection,
@@ -237,6 +238,47 @@ function createPinMarkerElement(): HTMLElement {
     <span class="lantaw-pin-dot"></span>
   `;
   return el;
+}
+
+function createSavedPlaceMarkerElement(
+  place: SavedPlace,
+  onSelect: (place: SavedPlace) => void,
+): HTMLElement {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'lantaw-saved-pin';
+  btn.setAttribute('aria-label', place.label);
+  btn.title = place.barangay
+    ? `${place.label} (${place.barangay}${place.municipality ? `, ${place.municipality}` : ''})`
+    : place.label;
+
+  const badge = document.createElement('span');
+  badge.className = 'lantaw-saved-pin-badge';
+  badge.setAttribute('aria-hidden', 'true');
+  const svgNs = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(svgNs, 'svg');
+  svg.setAttribute('width', '13');
+  svg.setAttribute('height', '13');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'currentColor');
+  const path = document.createElementNS(svgNs, 'path');
+  path.setAttribute('d', 'M12 3L3 10.5V21h6.5v-6h5v6H21V10.5L12 3z');
+  svg.appendChild(path);
+  badge.appendChild(svg);
+
+  const label = document.createElement('span');
+  label.className = 'lantaw-saved-pin-label';
+  label.textContent = place.label;
+
+  btn.appendChild(badge);
+  btn.appendChild(label);
+
+  btn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    onSelect(place);
+  });
+
+  return btn;
 }
 
 function createCircleRing(
@@ -1886,6 +1928,7 @@ export function MapViewport() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
+  const savedPlaceMarkersRef = useRef<Map<string, Marker>>(new Map());
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
 
@@ -1913,6 +1956,7 @@ export function MapViewport() {
     setActiveDrawer,
     setCursorInfo,
     mapInstanceRef,
+    mapControllerRef,
     registerMapController,
     thermalDemoMode,
     rainRadarPlaying,
@@ -1922,6 +1966,7 @@ export function MapViewport() {
     setRainRadarIndex,
     setRainRadarStatus,
     telemetry,
+    savedPlaces,
   } = useTwinStore();
 
   const currentRadarUrlRef = useRef<string | null>(null);
@@ -2426,6 +2471,10 @@ export function MapViewport() {
       }
       markerRef.current?.remove();
       markerRef.current = null;
+      for (const marker of savedPlaceMarkersRef.current.values()) {
+        marker.remove();
+      }
+      savedPlaceMarkersRef.current.clear();
       registerMapController(null);
       setMapReady(false);
       map.remove();
@@ -3090,6 +3139,50 @@ export function MapViewport() {
       markerRef.current.setLngLat([selectedPin.lng, selectedPin.lat]);
     }
   }, [selectedPin]);
+
+  // Keep Imperial Gold home/bookmark pins synced for all saved household locations.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const currentMarkers = savedPlaceMarkersRef.current;
+    for (const marker of currentMarkers.values()) {
+      marker.remove();
+    }
+    currentMarkers.clear();
+
+    const handleSelectSavedPlace = (place: SavedPlace) => {
+      const elevationM =
+        mapControllerRef.current?.queryElevation(place.lat, place.lng) ?? null;
+      const slopeDeg =
+        mapControllerRef.current?.querySlope(place.lat, place.lng) ?? null;
+      setSelectedBoundaryId(null);
+      setSelectedPin({ lat: place.lat, lng: place.lng, elevationM, slopeDeg });
+      mapControllerRef.current?.flyTo({
+        lat: place.lat,
+        lng: place.lng,
+        zoom: Math.max(map.getZoom(), 13.8),
+      });
+      setActiveDrawer('pin');
+    };
+
+    for (const place of savedPlaces) {
+      const marker = new Marker({
+        element: createSavedPlaceMarkerElement(place, handleSelectSavedPlace),
+        anchor: 'bottom',
+      })
+        .setLngLat([place.lng, place.lat])
+        .addTo(map);
+      currentMarkers.set(place.id, marker);
+    }
+
+    return () => {
+      for (const marker of currentMarkers.values()) {
+        marker.remove();
+      }
+      currentMarkers.clear();
+    };
+  }, [mapReady, savedPlaces, mapControllerRef, setSelectedBoundaryId, setSelectedPin, setActiveDrawer]);
 
   return (
     <div className="fixed inset-0 bg-[#04040a]">

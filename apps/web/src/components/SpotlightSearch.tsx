@@ -1,5 +1,6 @@
 import { FLY_TO_PRESETS, isWithinCamiguinBounds } from '@lantaw/core';
 import {
+  Activity,
   Building2,
   Compass,
   Crosshair,
@@ -8,16 +9,20 @@ import {
   MapPin,
   Search,
   Sparkles,
+  Star,
+  Trash2,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { findNearestQuakeToPlace } from '../lib/savedPlaces';
 import {
   isCoordinatePairFormat,
   parseCoordinateQuery,
   searchCamiguin,
   type SearchResultItem,
 } from '../lib/searchIndex';
+import { getUiCopy } from '../lib/uiCopy';
 import { useTwinStore } from '../state/useTwinStore';
 
 const KIND_META: Record<
@@ -59,11 +64,16 @@ const KIND_META: Record<
 export function SpotlightSearch() {
   const {
     datasets,
+    lang,
+    telemetry,
+    savedPlaces,
+    deleteSavedPlace,
     setActiveDrawer,
     setSelectedPin,
     setSelectedBoundaryId,
     mapControllerRef,
   } = useTwinStore();
+  const copy = getUiCopy(lang);
 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -77,6 +87,29 @@ export function SpotlightSearch() {
     () => searchCamiguin(query, datasets),
     [query, datasets],
   );
+
+  const liveQuakes = useMemo(
+    () =>
+      telemetry.quakes && telemetry.quakes.status !== 'unavailable'
+        ? telemetry.quakes.data
+        : [],
+    [telemetry.quakes],
+  );
+
+  const matchingSavedPlaces = useMemo(() => {
+    const trimmed = query.trim().toLowerCase();
+    if (trimmed.length === 0) return savedPlaces;
+    return savedPlaces.filter((place) => {
+      const haystack = [
+        place.label,
+        place.barangay ?? '',
+        place.municipality ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(trimmed);
+    });
+  }, [query, savedPlaces]);
 
   const outOfBoundsCoordQuery = useMemo(
     () =>
@@ -336,13 +369,98 @@ export function SpotlightSearch() {
           </div>
         </div>
 
-        {/* Live search results */}
-        <ul
-          ref={listRef}
-          role="listbox"
-          aria-label="Search results"
-          className="lantaw-scroll flex-1 space-y-1 overflow-y-auto px-2.5 py-2"
-        >
+        {/* Scrollable saved places + live search results */}
+        <div className="lantaw-scroll flex-1 overflow-y-auto">
+          {(matchingSavedPlaces.length > 0 || query.trim() === '') && (
+            <div className="border-b border-[rgba(212,175,55,0.14)] px-2.5 py-2">
+              <div className="font-mono-hud flex items-center justify-between px-1.5 pb-1.5 text-[8.5px] font-semibold tracking-[0.16em] text-[#d4af37]">
+                <span className="inline-flex items-center gap-1">
+                  <Star className="h-2.5 w-2.5 fill-current text-[#f0d060]" />
+                  <span>{copy.savedPlaces.sectionTitle}</span>
+                </span>
+                <span className="text-[#9b978e]">{savedPlaces.length}/10</span>
+              </div>
+
+              {matchingSavedPlaces.length === 0 ? (
+                <p className="px-1.5 pb-0.5 text-[11px] leading-snug text-[#9b978e]">
+                  {copy.savedPlaces.emptyHint}
+                </p>
+              ) : (
+                <div className="space-y-1">
+                  {matchingSavedPlaces.map((place) => {
+                    const nearest = findNearestQuakeToPlace(place, liveQuakes);
+                    const subtitle =
+                      place.barangay && place.municipality
+                        ? `${place.barangay}, ${place.municipality}`
+                        : place.municipality ??
+                          `${place.lat.toFixed(4)}°N, ${place.lng.toFixed(4)}°E`;
+
+                    return (
+                      <div
+                        key={place.id}
+                        className="flex items-center gap-1.5 rounded-lg border border-[rgba(212,175,55,0.22)] bg-[rgba(212,175,55,0.06)] px-2 py-1.5 transition-colors hover:border-[rgba(212,175,55,0.48)] hover:bg-[rgba(212,175,55,0.12)]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            selectPointTarget({
+                              lat: place.lat,
+                              lng: place.lng,
+                              zoom: 14.8,
+                            })
+                          }
+                          className="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 text-left"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[rgba(212,175,55,0.44)] bg-[rgba(4,4,10,0.72)] text-[#f0d060]">
+                              <Star className="h-3 w-3 fill-current" />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="truncate text-[12.5px] font-medium text-[#f5f0e0]">
+                                {place.label}
+                              </div>
+                              <div className="truncate text-[10.5px] text-[#9b978e]">
+                                {subtitle}
+                              </div>
+                            </div>
+                          </div>
+                          {nearest ? (
+                            <span className="font-mono-hud inline-flex shrink-0 items-center gap-1 rounded border border-[rgba(0,229,255,0.3)] bg-[rgba(0,229,255,0.08)] px-1.5 py-0.5 text-[8.5px] text-[#00e5ff]">
+                              <Activity className="h-2.5 w-2.5" />
+                              <span>
+                                M{nearest.quake.magnitude.toFixed(1)} ·{' '}
+                                {nearest.distanceKm.toFixed(1)} km
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="font-mono-hud shrink-0 rounded border border-[rgba(245,240,224,0.1)] px-1.5 py-0.5 text-[8px] text-[#9b978e]">
+                              {copy.savedPlaces.noQuakeLabel}
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteSavedPlace(place.id)}
+                          aria-label={`${copy.savedPlaces.removeAriaPrefix} ${place.label}`}
+                          className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-transparent text-[#9b978e] transition-colors hover:border-[rgba(255,61,61,0.4)] hover:bg-[rgba(255,61,61,0.1)] hover:text-[#ff6b6b]"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Live search results */}
+          <ul
+            ref={listRef}
+            role="listbox"
+            aria-label="Search results"
+            className="space-y-1 px-2.5 py-2"
+          >
           {outOfBoundsCoordQuery && (
             <li className="rounded-lg border border-[rgba(255,149,0,0.3)] bg-[rgba(255,149,0,0.08)] px-3 py-2.5 text-[12px] leading-snug text-[#f5f0e0]/90">
               Those coordinates are outside Camiguin Island coverage (9.02–9.35°N,
@@ -412,6 +530,7 @@ export function SpotlightSearch() {
             );
           })}
         </ul>
+        </div>
 
         {/* Footer key hints */}
         <div className="font-mono-hud flex items-center justify-between border-t border-[rgba(212,175,55,0.16)] bg-[rgba(4,4,10,0.62)] px-4 py-2 text-[9.5px] tracking-[0.12em] text-[#9b978e]">

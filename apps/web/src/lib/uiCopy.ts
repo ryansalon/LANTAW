@@ -185,6 +185,46 @@ export interface UiCopy {
     precacheComplete: string;
     precachePartial: string;
     offlineHint: string;
+    tabs: {
+      sources: string;
+      alertLevels: string;
+      emergency: string;
+    };
+    guide: {
+      alertIntro: string;
+      alertAttributionPrefix: string;
+      alertAttributionLink: string;
+      actionStepsHeading: string;
+      directoryHeading: string;
+      directoryNotice: string;
+      scopeNational: string;
+      scopeProvincial: string;
+      scopeMunicipal: string;
+      goBagHeading: string;
+      goBagReset: string;
+      goBagCategoryEssentials: string;
+      goBagCategoryHealth: string;
+      goBagCategoryDocuments: string;
+      goBagCategoryComms: string;
+    };
+  };
+  savedPlaces: {
+    sectionTitle: string;
+    saveButton: string;
+    savedBadge: string;
+    inputPlaceholder: string;
+    defaultLabel: string;
+    confirmSave: string;
+    cancel: string;
+    removeAriaPrefix: string;
+    limitReachedNote: string;
+    nearestQuakePrefix: string;
+    noQuakeLabel: string;
+    emptyHint: string;
+    presetHome: string;
+    presetFamily: string;
+    presetWork: string;
+    localOnlyHint: string;
   };
   lifelines: {
     tabLabel: string;
@@ -454,6 +494,48 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       precachePartial: 'Some dataset files could not be cached — check connection and retry.',
       offlineHint:
         'Pre-cache static Camiguin boundaries, hazards, roads, POIs, and history before typhoons or outages.',
+      tabs: {
+        sources: 'Sources & Offline',
+        alertLevels: 'Alert Levels 0–5',
+        emergency: 'Emergency & Go-Bag',
+      },
+      guide: {
+        alertIntro:
+          'Plain-language reference for volcanic unrest monitoring around Mt. Hibok-Hibok. Active alert declarations come exclusively from official DOST-PHIVOLCS bulletins.',
+        alertAttributionPrefix: 'Definitions adapted from',
+        alertAttributionLink: 'DOST-PHIVOLCS Volcano Alert Scheme',
+        actionStepsHeading: 'RESIDENT ACTION STEPS',
+        directoryHeading: 'CAMIGUIN EMERGENCY DIRECTORY',
+        directoryNotice:
+          'Community reference only — mobile numbers and radio channels can change. Always confirm current municipal MDRRMO hotlines locally, and dial 911 in immediate emergencies.',
+        scopeNational: 'NATL',
+        scopeProvincial: 'PROV',
+        scopeMunicipal: 'MUNI',
+        goBagHeading: 'HOUSEHOLD GO-BAG CHECKLIST',
+        goBagReset: 'Reset',
+        goBagCategoryEssentials: 'ESSENTIALS',
+        goBagCategoryHealth: 'HEALTH / ASH',
+        goBagCategoryDocuments: 'DOCUMENTS',
+        goBagCategoryComms: 'COMMS',
+      },
+    },
+    savedPlaces: {
+      sectionTitle: 'MY SAVED PLACES',
+      saveButton: 'Save Place',
+      savedBadge: 'Saved',
+      inputPlaceholder: "Label (e.g. My Home, Mama's House)",
+      defaultLabel: 'My Home',
+      confirmSave: 'Save',
+      cancel: 'Cancel',
+      removeAriaPrefix: 'Remove saved place',
+      limitReachedNote: 'Saved places limit reached (10/10) — remove one to add another.',
+      nearestQuakePrefix: 'Nearest quake',
+      noQuakeLabel: 'No recent quake',
+      emptyHint: 'Click your home on the map and tap Save Place to bookmark it locally.',
+      presetHome: 'My Home',
+      presetFamily: "Mama's House",
+      presetWork: 'Work / School',
+      localOnlyHint: 'Stored only on this device (max 10 places).',
     },
     lifelines: {
       tabLabel: 'LIFELINES',
@@ -725,6 +807,48 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       precachePartial: 'Naay pipila ka file nga wala ma-cache — susiha ang koneksyon ug sulayi pag-usab.',
       offlineHint:
         'I-cache daan ang utlanan, hazard, dalan, pasilidad, ug kasaysayan sa Camiguin sa dili pa ang bagyo o brownout.',
+      tabs: {
+        sources: 'Tinubdan ug Offline',
+        alertLevels: 'Alert Level 0–5',
+        emergency: 'Emergency ug Go-Bag',
+      },
+      guide: {
+        alertIntro:
+          'Sayon sabton nga giya sa kahimtang sa Mt. Hibok-Hibok. Ang opisyal nga alert level gikan lang gyud sa DOST-PHIVOLCS bulletin.',
+        alertAttributionPrefix: 'Ang kahulugan gibase sa',
+        alertAttributionLink: 'DOST-PHIVOLCS Volcano Alert Scheme',
+        actionStepsHeading: 'MGA BUHATON SA RESIDENTE',
+        directoryHeading: 'DIRECTORY SA EMERGENCY SA CAMIGUIN',
+        directoryNotice:
+          'Giya lang kini gikan sa komunidad — mahimong mausab ang numero ug radyo. Palihug kumpirmaha kanunay ang bag-ong hotline sa lokal nga MDRRMO, ug tawag sa 911 kon dinalian.',
+        scopeNational: 'NASY.',
+        scopeProvincial: 'PROB.',
+        scopeMunicipal: 'LUNG.',
+        goBagHeading: 'LISTAHAN SA GO-BAG SA PAMILYA',
+        goBagReset: 'I-reset',
+        goBagCategoryEssentials: 'NAG-UNA',
+        goBagCategoryHealth: 'PANGLAWAS / ABO',
+        goBagCategoryDocuments: 'DOKUMENTO',
+        goBagCategoryComms: 'KOMUNIKASYON',
+      },
+    },
+    savedPlaces: {
+      sectionTitle: 'AKONG GI-SAVE NGA MGA LUGAR',
+      saveButton: 'I-save ang Lugar',
+      savedBadge: 'Na-save',
+      inputPlaceholder: 'Ngalan (pananglitan: Akong Balay, Balay ni Mama)',
+      defaultLabel: 'Akong Balay',
+      confirmSave: 'I-save',
+      cancel: 'Kanselahon',
+      removeAriaPrefix: 'Tangtanga ang gi-save nga lugar',
+      limitReachedNote: 'Puno na ang lista (10/10) — pagtangtang og usa aron makadugang.',
+      nearestQuakePrefix: 'Pinakaduol nga linog',
+      noQuakeLabel: 'Walay bag-ong linog',
+      emptyHint: 'Pindota ang inyong balay sa mapa ug i-tap ang I-save ang Lugar aron mabutang dinhi.',
+      presetHome: 'Akong Balay',
+      presetFamily: 'Balay ni Mama',
+      presetWork: 'Trabaho / Eskwela',
+      localOnlyHint: 'Gi-save lang kini niini nga device (max 10 ka lugar).',
     },
     lifelines: {
       tabLabel: 'LIFELINES',

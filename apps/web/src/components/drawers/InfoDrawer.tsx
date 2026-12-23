@@ -1,11 +1,17 @@
 import { AGENCY_LINKS, getDisclaimer } from '@lantaw/core';
 import {
   AlertTriangle,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
   Database,
   ExternalLink,
   HardDriveDownload,
   Languages,
+  Phone,
+  RotateCcw,
   ShieldAlert,
+  Square,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -21,7 +27,17 @@ import {
   sanitizeExternalUrl,
 } from '../../lib/telemetryFormat';
 import { getUiCopy, type UiCopy } from '../../lib/uiCopy';
+import {
+  EMERGENCY_DIRECTORY,
+  GO_BAG_CHECKLIST,
+  PHIVOLCS_ALERT_LEVELS,
+  PHIVOLCS_ATTRIBUTION_URL,
+  type EmergencyDirectoryEntry,
+  type GoBagItem,
+} from '../../lib/volcanoGuide';
 import { useTwinStore } from '../../state/useTwinStore';
+
+type InfoTabId = 'sources' | 'alerts' | 'emergency';
 
 interface AgencyEntry {
   name: string;
@@ -67,11 +83,44 @@ function getManifestCategoryLabel(key: string, copy: UiCopy): string {
   }
 }
 
+function getScopeLabel(
+  scope: EmergencyDirectoryEntry['scope'],
+  copy: UiCopy,
+): string {
+  switch (scope) {
+    case 'national':
+      return copy.info.guide.scopeNational;
+    case 'provincial':
+      return copy.info.guide.scopeProvincial;
+    case 'municipal':
+      return copy.info.guide.scopeMunicipal;
+  }
+}
+
+function getGoBagCategoryLabel(
+  category: GoBagItem['category'],
+  copy: UiCopy,
+): string {
+  switch (category) {
+    case 'essentials':
+      return copy.info.guide.goBagCategoryEssentials;
+    case 'health':
+      return copy.info.guide.goBagCategoryHealth;
+    case 'documents':
+      return copy.info.guide.goBagCategoryDocuments;
+    case 'comms':
+      return copy.info.guide.goBagCategoryComms;
+  }
+}
+
 export function InfoDrawer() {
   const { datasets, lang } = useTwinStore();
   const copy = getUiCopy(lang);
   const manifest = datasets?.manifest ?? null;
   const generatedLabel = formatPhtTimestamp(manifest?.generatedAt);
+  const [activeTab, setActiveTab] = useState<InfoTabId>('sources');
+  const [expandedAlertLevel, setExpandedAlertLevel] = useState<number | null>(0);
+  const [checkedGoBagIds, setCheckedGoBagIds] = useState<Set<string>>(() => new Set());
   const [cacheStatus, setCacheStatus] = useState<OfflineCacheStatus>({
     supported: false,
     registered: false,
@@ -119,9 +168,55 @@ export function InfoDrawer() {
     }
   };
 
+  const toggleGoBagItem = (id: string) => {
+    setCheckedGoBagIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const tabs: readonly { id: InfoTabId; label: string }[] = [
+    { id: 'sources', label: copy.info.tabs.sources },
+    { id: 'alerts', label: copy.info.tabs.alertLevels },
+    { id: 'emergency', label: copy.info.tabs.emergency },
+  ];
+
+  const safePhivolcsUrl = sanitizeExternalUrl(PHIVOLCS_ATTRIBUTION_URL);
+
   return (
     <div className="space-y-3">
-      {/* Mission summary */}
+      {/* Sub-navigation tabs */}
+      <div
+        role="tablist"
+        aria-label="Info sections"
+        className="grid grid-cols-3 gap-1 rounded-lg border border-[rgba(212,175,55,0.22)] bg-[rgba(4,4,10,0.62)] p-1"
+      >
+        {tabs.map((tab) => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setActiveTab(tab.id)}
+              className={`font-mono-hud cursor-pointer rounded px-1.5 py-1.5 text-[8.5px] font-semibold leading-tight tracking-[0.04em] transition-colors ${
+                isSelected
+                  ? 'border border-[rgba(212,175,55,0.52)] bg-[rgba(212,175,55,0.18)] text-[#f0d060]'
+                  : 'border border-transparent text-[#9b978e] hover:bg-[rgba(245,240,224,0.05)] hover:text-[#e8e6e0]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === 'sources' && (
+        <div role="tabpanel" className="space-y-3">
+          {/* Mission summary */}
       <div className="rounded-lg border border-[rgba(212,175,55,0.28)] bg-[rgba(4,4,10,0.54)] p-3">
         <div className="font-mono-hud text-[9.5px] font-semibold tracking-[0.18em] text-[#f0d060]">
           {copy.info.missionTitle}
@@ -334,6 +429,235 @@ export function InfoDrawer() {
           })}
         </ul>
       </div>
+        </div>
+      )}
+
+      {activeTab === 'alerts' && (
+        <div role="tabpanel" className="space-y-2.5">
+          <div className="rounded-lg border border-[rgba(212,175,55,0.28)] bg-[rgba(4,4,10,0.54)] p-3">
+            <p className="text-[11px] leading-relaxed text-[#e8e6e0]/90">
+              {copy.info.guide.alertIntro}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px] text-[#9b978e]">
+              <span>{copy.info.guide.alertAttributionPrefix}</span>
+              {safePhivolcsUrl ? (
+                <a
+                  href={safePhivolcsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono-hud inline-flex items-center gap-1 text-[#00e5ff] hover:underline"
+                >
+                  <span>{copy.info.guide.alertAttributionLink}</span>
+                  <ExternalLink className="h-2.5 w-2.5" />
+                </a>
+              ) : (
+                <span className="font-mono-hud text-[#f0d060]">
+                  {copy.info.guide.alertAttributionLink}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            {PHIVOLCS_ALERT_LEVELS.map((entry) => {
+              const isOpen = expandedAlertLevel === entry.level;
+              return (
+                <div
+                  key={entry.level}
+                  className="overflow-hidden rounded-lg border bg-[rgba(4,4,10,0.52)]"
+                  style={{ borderColor: isOpen ? `${entry.color}88` : `${entry.color}40` }}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() =>
+                      setExpandedAlertLevel(isOpen ? null : entry.level)
+                    }
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-[rgba(245,240,224,0.03)]"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="font-mono-hud shrink-0 rounded border px-1.5 py-0.5 text-[8.5px] font-semibold tracking-[0.08em]"
+                        style={{
+                          color: entry.color,
+                          borderColor: `${entry.color}66`,
+                          backgroundColor: `${entry.color}18`,
+                        }}
+                      >
+                        {entry.badge}
+                      </span>
+                      <span className="truncate text-[11.5px] font-medium text-[#f5f0e0]">
+                        {entry.title[lang]}
+                      </span>
+                    </div>
+                    {isOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#9b978e]" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#9b978e]" />
+                    )}
+                  </button>
+
+                  {isOpen && (
+                    <div className="space-y-2 border-t border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.56)] px-3 py-2.5">
+                      <p className="text-[11px] leading-relaxed text-[#e8e6e0]/90">
+                        {entry.meaning[lang]}
+                      </p>
+                      <div>
+                        <div className="font-mono-hud mb-1 text-[8.5px] font-semibold tracking-[0.12em] text-[#d4af37]">
+                          {copy.info.guide.actionStepsHeading}
+                        </div>
+                        <ul className="space-y-1 pl-3.5 text-[10.5px] leading-relaxed text-[#e8e6e0]/82">
+                          {entry.actions[lang].map((step) => (
+                            <li key={step} className="list-disc">
+                              {step}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'emergency' && (
+        <div role="tabpanel" className="space-y-3">
+          {/* Community reference safety notice */}
+          <div className="flex items-start gap-2 rounded-lg border border-[rgba(255,149,0,0.44)] bg-[rgba(255,149,0,0.09)] p-3 text-[11px] leading-relaxed text-[#ffc978]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ff9500]" />
+            <span>{copy.info.guide.directoryNotice}</span>
+          </div>
+
+          {/* Emergency Directory */}
+          <div className="space-y-2 rounded-lg border border-[rgba(212,175,55,0.22)] bg-[rgba(4,4,10,0.5)] p-3">
+            <div className="flex items-center gap-1.5">
+              <Phone className="h-3.5 w-3.5 text-[#00e5ff]" />
+              <span className="font-mono-hud text-[9.5px] font-semibold tracking-[0.14em] text-[#f5f0e0]">
+                {copy.info.guide.directoryHeading}
+              </span>
+            </div>
+
+            <div className="space-y-1.5">
+              {EMERGENCY_DIRECTORY.map((entry) => {
+                const safeUrl = entry.sourceUrl
+                  ? sanitizeExternalUrl(entry.sourceUrl)
+                  : null;
+                return (
+                  <div
+                    key={entry.id}
+                    className="rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.62)] px-2.5 py-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11.5px] font-semibold text-[#f5f0e0]">
+                            {entry.name}
+                          </span>
+                          <span className="font-mono-hud rounded border border-[rgba(212,175,55,0.3)] bg-[rgba(212,175,55,0.1)] px-1 py-px text-[7.5px] font-semibold tracking-[0.08em] text-[#f0d060]">
+                            {getScopeLabel(entry.scope, copy)}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-[#9b978e]">
+                          {entry.role[lang]}
+                        </div>
+                      </div>
+                      {safeUrl && (
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${copy.info.visitPrefix} ${entry.name}`}
+                          className="font-mono-hud inline-flex shrink-0 items-center gap-0.5 rounded border border-[rgba(212,175,55,0.28)] px-1.5 py-0.5 text-[8px] text-[#f0d060] hover:border-[#f0d060]"
+                        >
+                          <span>{copy.info.openLabel}</span>
+                          <ExternalLink className="h-2 w-2" />
+                        </a>
+                      )}
+                    </div>
+                    <div className="font-mono-hud mt-1.5 text-[10px] font-medium text-[#00e5ff]">
+                      {entry.referenceContact}
+                    </div>
+                    {entry.referenceNote && (
+                      <div className="mt-0.5 text-[9.5px] leading-snug text-[#9b978e]">
+                        {entry.referenceNote[lang]}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Go-Bag Checklist */}
+          <div className="space-y-2 rounded-lg border border-[rgba(0,229,255,0.24)] bg-[rgba(4,4,10,0.5)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-hud text-[9.5px] font-semibold tracking-[0.14em] text-[#f5f0e0]">
+                {copy.info.guide.goBagHeading}
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono-hud rounded border border-[rgba(0,229,255,0.34)] bg-[rgba(0,229,255,0.1)] px-1.5 py-0.5 text-[8.5px] font-semibold text-[#00e5ff]">
+                  {checkedGoBagIds.size} / {GO_BAG_CHECKLIST.length}
+                </span>
+                {checkedGoBagIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCheckedGoBagIds(new Set())}
+                    className="font-mono-hud inline-flex cursor-pointer items-center gap-1 rounded border border-[rgba(245,240,224,0.16)] px-1.5 py-0.5 text-[8px] text-[#9b978e] hover:text-[#f5f0e0]"
+                  >
+                    <RotateCcw className="h-2.5 w-2.5" />
+                    <span>{copy.info.guide.goBagReset}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              {GO_BAG_CHECKLIST.map((item) => {
+                const checked = checkedGoBagIds.has(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => toggleGoBagItem(item.id)}
+                    aria-pressed={checked}
+                    className={`flex w-full cursor-pointer items-start gap-2 rounded border px-2.5 py-2 text-left transition-colors ${
+                      checked
+                        ? 'border-[rgba(0,230,118,0.32)] bg-[rgba(0,230,118,0.06)]'
+                        : 'border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.58)] hover:border-[rgba(212,175,55,0.34)]'
+                    }`}
+                  >
+                    {checked ? (
+                      <CheckSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#00e676]" />
+                    ) : (
+                      <Square className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9b978e]" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span
+                          className={`text-[11px] font-medium ${
+                            checked ? 'text-[#8ef5c0] line-through' : 'text-[#f5f0e0]'
+                          }`}
+                        >
+                          {item.label[lang]}
+                        </span>
+                        <span className="font-mono-hud text-[7.5px] tracking-[0.08em] text-[#d4af37]/85">
+                          {getGoBagCategoryLabel(item.category, copy)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-[10px] leading-snug text-[#9b978e]">
+                        {item.detail[lang]}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

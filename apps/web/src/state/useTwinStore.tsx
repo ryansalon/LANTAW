@@ -29,6 +29,13 @@ import {
   type LoadedCamiguinDatasets,
 } from '../lib/dataLoader';
 import {
+  loadSavedPlaces,
+  removeSavedPlace,
+  savePlace,
+  type SavedPlace,
+  type SavePlaceInput,
+} from '../lib/savedPlaces';
+import {
   clampSurgeMeters,
   computeActiveEvacuationRoute,
   toggleEdgeIdInList,
@@ -156,6 +163,9 @@ export interface TwinStoreValue {
   setTelemetry: (update: TelemetryUpdater) => void;
   shortcutsOpen: boolean;
   setShortcutsOpen: (open: boolean) => void;
+  savedPlaces: SavedPlace[];
+  addSavedPlace: (place: SavePlaceInput) => SavedPlace[];
+  deleteSavedPlace: (id: string) => void;
 }
 
 const TwinStoreContext = createContext<TwinStoreValue | null>(null);
@@ -230,6 +240,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   const [rainRadarStatus, setRainRadarStatus] = useState<RainRadarStatus>('idle');
   const [telemetry, setTelemetryState] = useState<TelemetryState>(INITIAL_TELEMETRY);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(() => loadSavedPlaces());
 
   const mapInstanceRef = useRef<MapLibreMap | null>(null);
   const mapControllerRef = useRef<MapController | null>(null);
@@ -376,6 +387,17 @@ export function TwinProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
+  const addSavedPlace = useCallback((place: SavePlaceInput) => {
+    const next = savePlace(place);
+    setSavedPlaces(next);
+    return next;
+  }, []);
+
+  const deleteSavedPlace = useCallback((id: string) => {
+    const next = removeSavedPlace(id);
+    setSavedPlaces(next);
+  }, []);
+
   const value = useMemo<TwinStoreValue>(
     () => ({
       datasets,
@@ -437,6 +459,9 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setTelemetry,
       shortcutsOpen,
       setShortcutsOpen,
+      savedPlaces,
+      addSavedPlace,
+      deleteSavedPlace,
     }),
     [
       datasets,
@@ -481,6 +506,9 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       telemetry,
       setTelemetry,
       shortcutsOpen,
+      savedPlaces,
+      addSavedPlace,
+      deleteSavedPlace,
     ],
   );
 

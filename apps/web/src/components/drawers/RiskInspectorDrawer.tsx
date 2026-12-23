@@ -13,6 +13,7 @@ import {
 } from '@lantaw/core';
 import {
   AlertTriangle,
+  BookmarkPlus,
   Check,
   CheckCircle2,
   Compass,
@@ -27,7 +28,10 @@ import {
   Route,
   Search,
   ShieldAlert,
+  Star,
+  Trash2,
   Waves,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -37,6 +41,11 @@ import {
   exportRiskCardPng,
   printRiskCard,
 } from '../../lib/riskCardExport';
+import {
+  findSavedPlaceNear,
+  MAX_SAVED_PLACE_LABEL_LENGTH,
+  MAX_SAVED_PLACES,
+} from '../../lib/savedPlaces';
 import { getUiCopy, type UiCopy } from '../../lib/uiCopy';
 import { serializeUrlState } from '../../lib/urlState';
 import { useTwinStore } from '../../state/useTwinStore';
@@ -294,6 +303,9 @@ export function RiskInspectorDrawer() {
     noahDataVersion,
     setActiveDrawer,
     mapControllerRef,
+    savedPlaces,
+    addSavedPlace,
+    deleteSavedPlace,
   } = useTwinStore();
 
   const copy = getUiCopy(lang);
@@ -301,10 +313,14 @@ export function RiskInspectorDrawer() {
   const [copied, setCopied] = useState(false);
   const [pngState, setPngState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [exportError, setExportError] = useState<string | null>(null);
+  const [savingPlaceOpen, setSavingPlaceOpen] = useState(false);
+  const [placeLabelInput, setPlaceLabelInput] = useState('');
 
   useEffect(() => {
     setExportError(null);
     setPngState('idle');
+    setSavingPlaceOpen(false);
+    setPlaceLabelInput('');
   }, [selectedPin?.lat, selectedPin?.lng, selectedBoundaryId, lang]);
 
   const pointReport = useMemo(() => {
@@ -493,6 +509,23 @@ export function RiskInspectorDrawer() {
     const isOffshore = pointReport.locationStatus === 'offshore';
     const isOutOfBounds = pointReport.locationStatus === 'out_of_bounds';
     const slopeInfo = translateSlopeSteepness(pointReport.slopeDeg, lang);
+    const matchedSavedPlace = isOnIsland
+      ? findSavedPlaceNear(selectedPin.lat, selectedPin.lng, savedPlaces)
+      : null;
+    const atSavedLimit = savedPlaces.length >= MAX_SAVED_PLACES && !matchedSavedPlace;
+
+    const handleConfirmSavePlace = () => {
+      const label = placeLabelInput.trim() || copy.savedPlaces.defaultLabel;
+      addSavedPlace({
+        label,
+        lat: selectedPin.lat,
+        lng: selectedPin.lng,
+        barangay: pointReport.barangay,
+        municipality: pointReport.municipality,
+      });
+      setSavingPlaceOpen(false);
+      setPlaceLabelInput('');
+    };
 
     const title = isOutOfBounds
       ? copy.risk.outOfBoundsTitle
@@ -574,6 +607,118 @@ export function RiskInspectorDrawer() {
             </div>
           </div>
         </div>
+
+        {/* Save Place / Home Watch bookmarking (on-island only) */}
+        {isOnIsland && (
+          <div className="rounded-lg border border-[rgba(212,175,55,0.28)] bg-[rgba(4,4,10,0.52)] p-2.5">
+            {matchedSavedPlace ? (
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[rgba(212,175,55,0.5)] bg-[rgba(212,175,55,0.16)] px-1.5 py-0.5 font-mono-hud text-[9px] font-semibold tracking-[0.08em] text-[#f0d060]">
+                    <Star className="h-2.5 w-2.5 fill-current" />
+                    <span>{copy.savedPlaces.savedBadge}</span>
+                  </span>
+                  <span className="truncate text-[12px] font-medium text-[#f5f0e0]">
+                    {matchedSavedPlace.label}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => deleteSavedPlace(matchedSavedPlace.id)}
+                  aria-label={`${copy.savedPlaces.removeAriaPrefix} ${matchedSavedPlace.label}`}
+                  className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-[rgba(245,240,224,0.14)] text-[#9b978e] transition-colors hover:border-[rgba(255,61,61,0.5)] hover:text-[#ff6b6b]"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ) : savingPlaceOpen ? (
+              <div className="space-y-2">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    autoFocus
+                    maxLength={MAX_SAVED_PLACE_LABEL_LENGTH}
+                    value={placeLabelInput}
+                    onChange={(event) => setPlaceLabelInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        handleConfirmSavePlace();
+                      } else if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setSavingPlaceOpen(false);
+                        setPlaceLabelInput('');
+                      }
+                    }}
+                    placeholder={copy.savedPlaces.inputPlaceholder}
+                    aria-label={copy.savedPlaces.inputPlaceholder}
+                    className="font-mono-hud min-w-0 flex-1 rounded border border-[rgba(212,175,55,0.4)] bg-[rgba(8,10,20,0.9)] px-2 py-1.5 text-[11px] text-[#f5f0e0] placeholder:text-[#9b978e]/70 focus:border-[#f0d060] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleConfirmSavePlace}
+                    className="font-mono-hud shrink-0 cursor-pointer rounded border border-[#d4af37] bg-[rgba(212,175,55,0.2)] px-2.5 py-1.5 text-[9.5px] font-semibold tracking-[0.08em] text-[#f0d060] transition-colors hover:bg-[rgba(212,175,55,0.34)]"
+                  >
+                    {copy.savedPlaces.confirmSave}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSavingPlaceOpen(false);
+                      setPlaceLabelInput('');
+                    }}
+                    aria-label={copy.savedPlaces.cancel}
+                    className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded border border-[rgba(245,240,224,0.16)] text-[#9b978e] transition-colors hover:text-[#f5f0e0]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      copy.savedPlaces.presetHome,
+                      copy.savedPlaces.presetFamily,
+                      copy.savedPlaces.presetWork,
+                    ] as const
+                  ).map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setPlaceLabelInput(preset)}
+                      className="font-mono-hud cursor-pointer rounded border border-[rgba(245,240,224,0.14)] bg-[rgba(8,10,20,0.7)] px-1.5 py-0.5 text-[8.5px] text-[#e8e6e0]/85 transition-colors hover:border-[rgba(212,175,55,0.45)] hover:text-[#f0d060]"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <div className="font-mono-hud text-[8.5px] text-[#9b978e]">
+                  {copy.savedPlaces.localOnlyHint}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  disabled={atSavedLimit}
+                  onClick={() => {
+                    setPlaceLabelInput(copy.savedPlaces.defaultLabel);
+                    setSavingPlaceOpen(true);
+                  }}
+                  className="font-mono-hud inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded border border-[rgba(212,175,55,0.45)] bg-[rgba(212,175,55,0.08)] px-2.5 py-1.5 text-[10px] font-semibold tracking-[0.1em] text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.18)] disabled:cursor-not-allowed disabled:border-[rgba(245,240,224,0.14)] disabled:bg-transparent disabled:text-[#9b978e]"
+                >
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                  <span>{copy.savedPlaces.saveButton}</span>
+                </button>
+                {atSavedLimit && (
+                  <p className="text-[10px] leading-snug text-[#ffb347]">
+                    {copy.savedPlaces.limitReachedNote}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Action buttons */}
         <div className="grid grid-cols-2 gap-2">
