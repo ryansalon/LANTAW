@@ -142,8 +142,8 @@ export interface TwinStoreValue {
   activeRouteResult: EvacuationRouteResult | null;
   surgeMeters: number;
   setSurgeMeters: (meters: number) => void;
-  historicalEra: 'present' | '1951' | '1871';
-  setHistoricalEra: (era: 'present' | '1951' | '1871') => void;
+  historicalEra: 'present' | '2001' | '1951' | '1871';
+  setHistoricalEra: (era: 'present' | '2001' | '1951' | '1871') => void;
   cursorInfo: CursorInfo;
   setCursorInfo: (info: CursorInfo) => void;
   mapInstanceRef: MutableRefObject<MapLibreMap | null>;
@@ -234,7 +234,7 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   const [blockedEdgeIds, setBlockedEdgeIds] = useState<string[]>([]);
   const [preferHazardFree, setPreferHazardFree] = useState<boolean>(false);
   const [surgeMeters, setSurgeMetersState] = useState<number>(0);
-  const [historicalEra, setHistoricalEra] = useState<'present' | '1951' | '1871'>('present');
+  const [historicalEra, setHistoricalEra] = useState<'present' | '2001' | '1951' | '1871'>('present');
 
   const [cursorInfo, setCursorInfo] = useState<CursorInfo>(INITIAL_CURSOR);
   const [thermalDemoMode, setThermalDemoMode] = useState<boolean>(false);

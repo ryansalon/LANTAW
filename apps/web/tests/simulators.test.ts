@@ -207,6 +207,15 @@ describe('simulators helpers', () => {
       expect(getHistoricalEraZones('1871', null)).toEqual([]);
     });
 
+    it('returns illustrative 2001 Hubangon flash flood zone for 2001 era', () => {
+      const zones = getHistoricalEraZones('2001', history);
+      expect(zones).toHaveLength(1);
+      expect(zones[0].properties.era).toBe('2001');
+      expect(zones[0].properties.year).toBe(2001);
+      expect(zones[0].properties.title).toMatch(/Hubangon/i);
+      expect(zones[0].properties.verification_status).toBe('illustrative');
+    });
+
     it('returns illustrative 1951 Mt. Hibok-Hibok zone for 1951 era', () => {
       const zones = getHistoricalEraZones('1951', history);
       expect(zones).toHaveLength(1);

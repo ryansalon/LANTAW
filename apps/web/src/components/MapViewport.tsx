@@ -189,6 +189,9 @@ const LAYER_IDS = {
   roadsCasing: 'camiguin-roads-casing',
   roadsLine: 'camiguin-roads-line',
   buildings3d: 'camiguin-buildings-3d',
+  history2001Fill: 'camiguin-history-2001-fill',
+  history2001Glow: 'camiguin-history-2001-glow',
+  history2001Line: 'camiguin-history-2001-line',
   history1951Fill: 'camiguin-history-1951-fill',
   history1951Glow: 'camiguin-history-1951-glow',
   history1951Line: 'camiguin-history-1951-line',
@@ -1614,6 +1617,9 @@ function syncNoahPmtilesLayers(
 }
 
 const OVERLAY_STACK_ORDER: readonly string[] = [
+  LAYER_IDS.history2001Fill,
+  LAYER_IDS.history2001Glow,
+  LAYER_IDS.history2001Line,
   LAYER_IDS.history1951Fill,
   LAYER_IDS.history1951Glow,
   LAYER_IDS.history1951Line,
@@ -1675,10 +1681,57 @@ function syncHistoryOverlayLayers(
   let created = false;
   upsertGeoJsonSource(map, SRC_HISTORY_ZONES, datasets?.history ?? EMPTY_FC);
 
+  const show2001 = historicalEra === '2001' || activeLayers.has('history_2001');
   const show1951 = historicalEra === '1951' || activeLayers.has('history_1951');
   const show1871 = historicalEra === '1871' || activeLayers.has('history_1871');
+  const vis2001 = show2001 ? 'visible' : 'none';
   const vis1951 = show1951 ? 'visible' : 'none';
   const vis1871 = show1871 ? 'visible' : 'none';
+
+  if (!map.getLayer(LAYER_IDS.history2001Fill)) {
+    created = true;
+    map.addLayer({
+      id: LAYER_IDS.history2001Fill,
+      type: 'fill',
+      source: SRC_HISTORY_ZONES,
+      filter: ['==', ['get', 'era'], '2001'],
+      layout: { visibility: vis2001 },
+      paint: { 'fill-color': '#00b8d4', 'fill-opacity': 0.3 },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.history2001Fill, 'visibility', vis2001);
+  }
+
+  if (!map.getLayer(LAYER_IDS.history2001Glow)) {
+    map.addLayer({
+      id: LAYER_IDS.history2001Glow,
+      type: 'line',
+      source: SRC_HISTORY_ZONES,
+      filter: ['==', ['get', 'era'], '2001'],
+      layout: { visibility: vis2001, 'line-join': 'round' },
+      paint: { 'line-color': '#00e5ff', 'line-width': 7, 'line-opacity': 0.3, 'line-blur': 3 },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.history2001Glow, 'visibility', vis2001);
+  }
+
+  if (!map.getLayer(LAYER_IDS.history2001Line)) {
+    map.addLayer({
+      id: LAYER_IDS.history2001Line,
+      type: 'line',
+      source: SRC_HISTORY_ZONES,
+      filter: ['==', ['get', 'era'], '2001'],
+      layout: { visibility: vis2001, 'line-join': 'round' },
+      paint: {
+        'line-color': '#80f2ff',
+        'line-width': 2.2,
+        'line-opacity': 0.95,
+        'line-dasharray': [3, 2],
+      },
+    });
+  } else {
+    map.setLayoutProperty(LAYER_IDS.history2001Line, 'visibility', vis2001);
+  }
 
   if (!map.getLayer(LAYER_IDS.history1951Fill)) {
     created = true;

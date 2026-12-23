@@ -4,6 +4,54 @@
     {
       "type": "Feature",
       "properties": {
+        "id": "hist-2001-hubangon",
+        "era": "2001",
+        "title": "2001 Hubangon Flash Flood & Debris Flow (TS Nanang)",
+        "year": 2001,
+        "summary": "Illustrative corridor along the Hubangon River basin in Mahinog devastated during the pre-dawn deluge of Tropical Storm Nanang (Lingling) on November 7, 2001. Intense rainfall triggered massive flash floods, mudflows, uprooted trees, and volcanic boulder debris sweeping from upland slopes through Barangay Hubangon to the coast.",
+        "impact_notes": "Mahinog was the hardest-hit municipality on the island, with Barangay Hubangon suffering heavy casualties, washed-out riverside homes, and the destruction of the Hubangon Bridge. The disaster prompted JICA-supported hazard mapping and construction of Sabo debris-control dams along the Hubangon basin.",
+        "source": "Illustrative historical reconstruction based on public PAGASA, NDRRMC, and JICA/DPWH records",
+        "verification_status": "illustrative"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.738,
+              9.163
+            ],
+            [
+              124.762,
+              9.159
+            ],
+            [
+              124.789,
+              9.162
+            ],
+            [
+              124.791,
+              9.172
+            ],
+            [
+              124.772,
+              9.177
+            ],
+            [
+              124.744,
+              9.174
+            ],
+            [
+              124.738,
+              9.163
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
         "id": "hist-1951-hibok",
         "era": "1951",
         "title": "1951 Mt. Hibok-Hibok Eruption Impact Zone",

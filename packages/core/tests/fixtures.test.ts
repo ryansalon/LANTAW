@@ -393,9 +393,10 @@ describe('Camiguin bundled dev fixtures', () => {
     expect(roads.features.some((e) => e.properties.hazards.length === 0)).toBe(true);
   });
 
-  it('marks 1951 and 1871 historical overlays as illustrative', () => {
+  it('marks 2001, 1951, and 1871 historical overlays as illustrative', () => {
     const history = loadJson<HistoricalZoneFeatureCollection>('camiguin-history.geojson');
     const eras = new Set(history.features.map((f) => f.properties.era));
+    expect(eras.has('2001')).toBe(true);
     expect(eras.has('1951')).toBe(true);
     expect(eras.has('1871')).toBe(true);
     for (const feature of history.features) {

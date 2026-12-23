@@ -22,7 +22,7 @@ export const SURGE_PRESET_METERS = [0, 1, 2, 4, 6] as const;
 export const SURGE_ACCURACY_DISCLAIMER =
   'Approximate 30m-DEM bathtub illustration only — not a real-time hydrodynamic surge forecast. Always cross-check official UP NOAH Storm Surge Advisories (1–4) and Camiguin PDRRMO/MDRRMO instructions.';
 
-export type HistoricalEraSelection = 'present' | '1951' | '1871';
+export type HistoricalEraSelection = 'present' | '2001' | '1951' | '1871';
 
 export interface SurgeAdvisoryBand {
   code: 'SSA 1' | 'SSA 2' | 'SSA 3' | 'SSA 4';

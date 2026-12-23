@@ -66,7 +66,7 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
     id: 'history',
     label: 'HISTORY',
     icon: History,
-    summary: 'Historical eruptive context comparing 1871 Old Vulcan and 1951 Mt. Hibok-Hibok.',
+    summary: 'Historical disaster context comparing 2001 Hubangon flood, 1951 Mt. Hibok-Hibok, and 1871 Old Vulcan.',
   },
   {
     id: 'info',

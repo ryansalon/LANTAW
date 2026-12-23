@@ -27,6 +27,7 @@ export function HistoryDrawer() {
 
   const eraOptions: readonly { id: HistoricalEraSelection; label: string }[] = [
     { id: 'present', label: copy.history.eraPresent },
+    { id: '2001', label: copy.history.era2001 },
     { id: '1951', label: copy.history.era1951 },
     { id: '1871', label: copy.history.era1871 },
   ];
@@ -38,17 +39,37 @@ export function HistoryDrawer() {
 
   const railOverlayLabels = useMemo(() => {
     const labels: string[] = [];
+    if (activeLayers.has('history_2001')) labels.push(copy.history.overlay2001Label);
     if (activeLayers.has('history_1951')) labels.push(copy.history.overlay1951Label);
     if (activeLayers.has('history_1871')) labels.push(copy.history.overlay1871Label);
     return labels;
-  }, [activeLayers, copy.history.overlay1871Label, copy.history.overlay1951Label]);
+  }, [
+    activeLayers,
+    copy.history.overlay2001Label,
+    copy.history.overlay1871Label,
+    copy.history.overlay1951Label,
+  ]);
 
   const handleSelectEra = (era: HistoricalEraSelection) => {
     setHistoricalEra(era);
 
+    if (era === '2001') {
+      setLayerGroup(['history_2001'], true);
+      setLayerGroup(['history_1951', 'history_1871'], false);
+      // Frame Barangay Hubangon and the eastern Mahinog river basin up toward the slopes.
+      mapControllerRef.current?.flyTo({
+        lat: 9.168,
+        lng: 124.768,
+        zoom: 13.4,
+        pitch: 56,
+        bearing: -112,
+      });
+      return;
+    }
+
     if (era === '1951') {
       setLayerGroup(['history_1951'], true);
-      setLayerGroup(['history_1871'], false);
+      setLayerGroup(['history_2001', 'history_1871'], false);
       const hibok = FLY_TO_PRESETS.find((preset) => preset.id === 'hibok-hibok');
       // Frame the Mt. Hibok-Hibok summit and NE flank impact zone together.
       mapControllerRef.current?.flyTo({
@@ -63,7 +84,7 @@ export function HistoryDrawer() {
 
     if (era === '1871') {
       setLayerGroup(['history_1871'], true);
-      setLayerGroup(['history_1951'], false);
+      setLayerGroup(['history_2001', 'history_1951'], false);
       const sunken = FLY_TO_PRESETS.find((preset) => preset.id === 'sunken-cemetery');
       mapControllerRef.current?.flyTo({
         lat: sunken?.lat ?? 9.1938,
@@ -75,7 +96,7 @@ export function HistoryDrawer() {
       return;
     }
 
-    setLayerGroup(['history_1951', 'history_1871'], false);
+    setLayerGroup(['history_2001', 'history_1951', 'history_1871'], false);
     mapControllerRef.current?.resetIslandView();
   };
 
@@ -85,7 +106,7 @@ export function HistoryDrawer() {
       <div
         role="group"
         aria-label={copy.history.selectorAriaLabel}
-        className="grid grid-cols-3 gap-1 rounded-lg border border-[rgba(212,175,55,0.28)] bg-[rgba(4,4,10,0.6)] p-1"
+        className="grid grid-cols-2 gap-1 rounded-lg border border-[rgba(212,175,55,0.28)] bg-[rgba(4,4,10,0.6)] p-1"
       >
         {eraOptions.map((option) => {
           const active = historicalEra === option.id;
@@ -139,25 +160,36 @@ export function HistoryDrawer() {
       ) : (
         <div className="space-y-2.5">
           {activeZones.map((zone) => {
-            const is1951 = zone.properties.era === '1951';
+            const era = zone.properties.era;
+            const is2001 = era === '2001';
+            const is1951 = era === '1951';
+            const cardTone = is2001
+              ? 'border-[rgba(0,229,255,0.48)] bg-[rgba(0,184,212,0.09)]'
+              : is1951
+                ? 'border-[rgba(255,87,34,0.48)] bg-[rgba(255,87,34,0.08)]'
+                : 'border-[rgba(179,136,255,0.48)] bg-[rgba(179,136,255,0.08)]';
+            const iconTone = is2001
+              ? 'text-[#00e5ff]'
+              : is1951
+                ? 'text-[#ff7043]'
+                : 'text-[#b388ff]';
+            const badgeTone = is2001
+              ? 'text-[#80f2ff]'
+              : is1951
+                ? 'text-[#ff8a65]'
+                : 'text-[#d1c4e9]';
+            const sourceLink = is2001 ? AGENCY_LINKS.UP_NOAH : AGENCY_LINKS.PHIVOLCS;
+            const sourceLinkLabel = is2001 ? 'UP NOAH' : 'DOST-PHIVOLCS';
             return (
               <article
                 key={zone.properties.id}
-                className={`space-y-2.5 rounded-lg border p-3.5 ${
-                  is1951
-                    ? 'border-[rgba(255,87,34,0.48)] bg-[rgba(255,87,34,0.08)]'
-                    : 'border-[rgba(179,136,255,0.48)] bg-[rgba(179,136,255,0.08)]'
-                }`}
+                className={`space-y-2.5 rounded-lg border p-3.5 ${cardTone}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <History
-                      className={`h-3.5 w-3.5 shrink-0 ${is1951 ? 'text-[#ff7043]' : 'text-[#b388ff]'}`}
-                    />
+                    <History className={`h-3.5 w-3.5 shrink-0 ${iconTone}`} />
                     <span
-                      className={`font-mono-hud text-[9.5px] font-semibold tracking-[0.14em] ${
-                        is1951 ? 'text-[#ff8a65]' : 'text-[#d1c4e9]'
-                      }`}
+                      className={`font-mono-hud text-[9.5px] font-semibold tracking-[0.14em] ${badgeTone}`}
                     >
                       {copy.history.eraBadgePrefix} {zone.properties.year}
                     </span>
@@ -187,12 +219,12 @@ export function HistoryDrawer() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[rgba(245,240,224,0.08)] pt-2 text-[10px] text-[#9b978e]">
                   <span>{zone.properties.source}</span>
                   <a
-                    href={AGENCY_LINKS.PHIVOLCS}
+                    href={sourceLink}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="font-mono-hud inline-flex shrink-0 items-center gap-1 rounded border border-[rgba(212,175,55,0.34)] px-1.5 py-0.5 text-[8.5px] text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.12)]"
                   >
-                    <span>DOST-PHIVOLCS</span>
+                    <span>{sourceLinkLabel}</span>
                     <ExternalLink className="h-2.5 w-2.5" />
                   </a>
                 </div>

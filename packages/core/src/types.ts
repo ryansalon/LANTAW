@@ -103,7 +103,7 @@ export type RoadEdgeFeatureCollection = FeatureCollection<
   RoadEdgeProperties
 >;
 
-export type HistoricalEra = '1951' | '1871';
+export type HistoricalEra = '2001' | '1951' | '1871';
 
 export interface HistoricalZoneProperties {
   id: string;

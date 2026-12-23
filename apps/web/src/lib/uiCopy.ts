@@ -133,6 +133,7 @@ export interface UiCopy {
   history: {
     selectorAriaLabel: string;
     eraPresent: string;
+    era2001: string;
     era1951: string;
     era1871: string;
     illustrativeDisclaimer: string;
@@ -143,6 +144,7 @@ export interface UiCopy {
     eraBadgePrefix: string;
     illustrativeBadge: string;
     impactNotesHeading: string;
+    overlay2001Label: string;
     overlay1951Label: string;
     overlay1871Label: string;
   };
@@ -437,18 +439,20 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
     history: {
       selectorAriaLabel: 'Historical era selector',
       eraPresent: 'PRESENT',
+      era2001: '2001 HUBANGON',
       era1951: '1951 HIBOK-HIBOK',
       era1871: '1871 OLD VULCAN',
       illustrativeDisclaimer:
         'Illustrative historical zone — verify with PHIVOLCS/PDRRMO',
       presentBaselineTitle: 'PRESENT-DAY BASELINE',
       presentBaselineBody:
-        "Compare Camiguin's present coastline and slopes against illustrative reconstructions of the 1951 Mt. Hibok-Hibok eruption and the 1871 birth of Old Vulcan.",
+        "Compare Camiguin's present coastline and slopes against illustrative reconstructions of the 2001 Hubangon flash flood (TS Nanang), the 1951 Mt. Hibok-Hibok eruption, and the 1871 birth of Old Vulcan.",
       activeOverlayPrefix: 'Active layer rail overlay:',
       emptyEraPrefix: 'No historical reconstruction geometry is loaded for',
       eraBadgePrefix: 'ERA',
       illustrativeBadge: 'Illustrative',
       impactNotesHeading: 'HISTORICAL IMPACT NOTES',
+      overlay2001Label: '2001 Hubangon Flood',
       overlay1951Label: '1951 Eruption Zone',
       overlay1871Label: '1871 Old Vulcan',
     },
@@ -750,18 +754,20 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
     history: {
       selectorAriaLabel: 'Pilii ang yugto sa kasaysayan',
       eraPresent: 'KARON',
+      era2001: '2001 HUBANGON',
       era1951: '1951 HIBOK-HIBOK',
       era1871: '1871 OLD VULCAN',
       illustrativeDisclaimer:
         'Ilustrasyon lang kini sa kasaysayan — palihug susiha sa PHIVOLCS/PDRRMO',
       presentBaselineTitle: 'KAHIMTANG KARON',
       presentBaselineBody:
-        'Itandi ang baybayon ug bakilid sa Camiguin karon sa ilustrasyon sa 1951 nga pagbuto sa Mt. Hibok-Hibok ug sa 1871 nga pagkahimo sa Old Vulcan.',
+        'Itandi ang baybayon ug bakilid sa Camiguin karon sa ilustrasyon sa 2001 nga kalit nga baha sa Hubangon (Bagyong Nanang), sa 1951 nga pagbuto sa Mt. Hibok-Hibok, ug sa 1871 nga pagkahimo sa Old Vulcan.',
       activeOverlayPrefix: 'Aktibong overlay sa layer rail:',
       emptyEraPrefix: 'Walay nakarga nga mapa sa kasaysayan alang sa',
       eraBadgePrefix: 'TUIG',
       illustrativeBadge: 'Ilustrasyon',
       impactNotesHeading: 'MGA NOTA SA EPEKTO SA KASAYSAYAN',
+      overlay2001Label: '2001 Baha sa Hubangon',
       overlay1951Label: '1951 Eruption Zone',
       overlay1871Label: '1871 Old Vulcan',
     },

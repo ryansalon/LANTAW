@@ -147,6 +147,12 @@ const LAYER_CATEGORIES: readonly LayerCategoryDef[] = [
     icon: Clock,
     layers: [
       {
+        id: 'history_2001',
+        label: '2001 Hubangon Flood',
+        description: 'TS Nanang flash flood & debris',
+        swatch: '#00e5ff',
+      },
+      {
         id: 'history_1951',
         label: '1951 Eruption Zone',
         description: 'Illustrative Hibok-Hibok extent',

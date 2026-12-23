@@ -17,6 +17,7 @@ export type LayerId =
   | 'facilities'
   | 'lifelines'
   | 'roads'
+  | 'history_2001'
   | 'history_1951'
   | 'history_1871'
   | 'terrain_3d'
@@ -38,6 +39,7 @@ export const ALL_LAYER_IDS: readonly LayerId[] = [
   'facilities',
   'lifelines',
   'roads',
+  'history_2001',
   'history_1951',
   'history_1871',
   'terrain_3d',
