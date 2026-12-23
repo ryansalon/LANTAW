@@ -46,15 +46,17 @@ export function resolveTerrainTileUrl(
   return DEFAULT_TERRAIN_PMTILES_URL;
 }
 
+export const BASEMAP_NIGHT_REF_LAYER_ID = 'lantaw-basemap-night-ref';
+
 const BASEMAP_SOURCES: Record<BasemapMode, SourceSpecification> = {
   night: {
     type: 'raster',
     tiles: [
-      'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+      'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
     ],
     tileSize: 256,
-    maxzoom: 19,
-    attribution: '© OpenStreetMap contributors · © CARTO',
+    maxzoom: 16,
+    attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
   },
   sat: {
     type: 'raster',
@@ -68,12 +70,22 @@ const BASEMAP_SOURCES: Record<BasemapMode, SourceSpecification> = {
   civic: {
     type: 'raster',
     tiles: [
-      'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
     ],
     tileSize: 256,
     maxzoom: 19,
-    attribution: '© OpenStreetMap contributors · © CARTO',
+    attribution: 'Tiles © Esri — Esri, DeLorme, NAVTEQ, TomTom, USGS, © OpenStreetMap contributors',
   },
+};
+
+const BASEMAP_NIGHT_REF_SOURCE: SourceSpecification = {
+  type: 'raster',
+  tiles: [
+    'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+  ],
+  tileSize: 256,
+  maxzoom: 16,
+  attribution: 'Tiles © Esri',
 };
 
 const BASEMAP_BACKGROUND_COLORS: Record<BasemapMode, string> = {
@@ -112,6 +124,18 @@ const BASEMAP_SKY: Record<BasemapMode, SkySpecification> = {
   },
 };
 
+function createBasemapNightRefLayer(visible: boolean): LayerSpecification {
+  return {
+    id: BASEMAP_NIGHT_REF_LAYER_ID,
+    type: 'raster',
+    source: 'basemap-night-ref',
+    layout: { visibility: visible ? 'visible' : 'none' },
+    paint: {
+      'raster-opacity': 0.85,
+    },
+  };
+}
+
 function createBasemapRasterLayer(mode: BasemapMode, visible: boolean): LayerSpecification {
   if (mode === 'night') {
     return {
@@ -120,11 +144,11 @@ function createBasemapRasterLayer(mode: BasemapMode, visible: boolean): LayerSpe
       source: 'basemap-night',
       layout: { visibility: visible ? 'visible' : 'none' },
       paint: {
-        'raster-opacity': 0.9,
+        'raster-opacity': 0.94,
         'raster-brightness-min': 0.0,
-        'raster-brightness-max': 0.72,
-        'raster-contrast': 0.22,
-        'raster-saturation': -0.58,
+        'raster-brightness-max': 0.82,
+        'raster-contrast': 0.28,
+        'raster-saturation': -0.45,
       },
     };
   }
@@ -179,6 +203,7 @@ export function buildTwinBaseStyle(
     sky: BASEMAP_SKY[initialBasemap],
     sources: {
       'basemap-night': BASEMAP_SOURCES.night,
+      'basemap-night-ref': BASEMAP_NIGHT_REF_SOURCE,
       'basemap-sat': BASEMAP_SOURCES.sat,
       'basemap-civic': BASEMAP_SOURCES.civic,
       [TERRAIN_SOURCE_ID]: {
@@ -204,6 +229,7 @@ export function buildTwinBaseStyle(
         },
       },
       createBasemapRasterLayer('night', initialBasemap === 'night'),
+      createBasemapNightRefLayer(initialBasemap === 'night'),
       createBasemapRasterLayer('sat', initialBasemap === 'sat'),
       createBasemapRasterLayer('civic', initialBasemap === 'civic'),
     ],
@@ -225,6 +251,7 @@ export function buildBasemapStyle(
     sky: BASEMAP_SKY[mode],
     sources: {
       [`basemap-${mode}`]: BASEMAP_SOURCES[mode],
+      ...(mode === 'night' ? { 'basemap-night-ref': BASEMAP_NIGHT_REF_SOURCE } : {}),
       [TERRAIN_SOURCE_ID]: {
         type: 'raster-dem',
         tiles: [terrainUrl],
@@ -248,6 +275,7 @@ export function buildBasemapStyle(
         },
       },
       createBasemapRasterLayer(mode, true),
+      ...(mode === 'night' ? [createBasemapNightRefLayer(true)] : []),
     ],
   };
 }
@@ -269,6 +297,13 @@ export function applyBasemapMode(map: MapLibreMap, mode: BasemapMode): void {
       map.setLayoutProperty(id, 'visibility', candidate === mode ? 'visible' : 'none');
     }
   });
+  if (map.getLayer(BASEMAP_NIGHT_REF_LAYER_ID)) {
+    map.setLayoutProperty(
+      BASEMAP_NIGHT_REF_LAYER_ID,
+      'visibility',
+      mode === 'night' ? 'visible' : 'none',
+    );
+  }
   try {
     map.setSky(BASEMAP_SKY[mode]);
   } catch {

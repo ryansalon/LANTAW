@@ -2,6 +2,8 @@ import type { DatasetManifest } from '@lantaw/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getAssetBaseUrl, resolveDatasetUrl } from '../src/lib/dataLoader';
 import {
+  BASEMAP_NIGHT_REF_LAYER_ID,
+  buildTwinBaseStyle,
   DEFAULT_TERRAIN_PMTILES_URL,
   resolveTerrainTileUrl,
 } from '../src/lib/mapStyles';
@@ -122,5 +124,18 @@ describe('resolveTerrainTileUrl', () => {
     expect(resolveTerrainTileUrl(makeManifest('camiguin-terrain.pmtiles'))).toBe(
       'pmtiles://https://env.example.com/assets/camiguin-terrain.pmtiles/{z}/{x}/{y}.webp',
     );
+  });
+});
+
+describe('buildTwinBaseStyle keyless basemaps', () => {
+  it('uses keyless Esri basemaps (never Carto API-key-gated tiles) and includes night reference labels', () => {
+    const style = buildTwinBaseStyle('night');
+    const serialized = JSON.stringify(style.sources);
+    expect(serialized).not.toContain('cartocdn.com');
+    expect(serialized).toContain('World_Dark_Gray_Base');
+    expect(serialized).toContain('World_Dark_Gray_Reference');
+    expect(serialized).toContain('World_Imagery');
+    expect(serialized).toContain('World_Topo_Map');
+    expect(style.layers.some((layer) => layer.id === BASEMAP_NIGHT_REF_LAYER_ID)).toBe(true);
   });
 });

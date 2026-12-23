@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * Backup PHIVOLCS -> Cloudflare KV sync script (pure Node.js 24 ESM, zero deps).
  *
