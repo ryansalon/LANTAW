@@ -32,8 +32,10 @@ import {
 } from '../lib/dataLoader';
 import {
   buildIntroBeaconGeoJson,
+  globeSpinEasing,
   INTRO_BOOT_MAX_MS,
   INTRO_BOOT_MIN_MS,
+  INTRO_LOCK_HOLD_MS,
   INTRO_WAYPOINTS,
 } from '../lib/introSequence';
 import {
@@ -2703,7 +2705,7 @@ export function MapViewport() {
         introTimers.push(
           window.setTimeout(() => {
             if (introFinished) return;
-            // Stage 1: Dissolve boot curtain -> spin full 3D Earth toward the Philippines
+            // Stage 1: Dissolve boot curtain -> spin full 3D Earth smoothly into the Philippines
             setIntroPhase('globe');
             map.easeTo({
               center: INTRO_WAYPOINTS.globeSpin.center,
@@ -2711,10 +2713,11 @@ export function MapViewport() {
               pitch: INTRO_WAYPOINTS.globeSpin.pitch,
               bearing: INTRO_WAYPOINTS.globeSpin.bearing,
               duration: INTRO_WAYPOINTS.globeSpin.durationMs,
+              easing: globeSpinEasing,
               essential: true,
             });
 
-            // Stage 2: Acquire target lock over Mindanao & Camiguin
+            // Stage 2: Crisp target lock over Mindanao & Camiguin
             introTimers.push(
               window.setTimeout(() => {
                 if (introFinished) return;
@@ -2729,7 +2732,7 @@ export function MapViewport() {
                   essential: true,
                 });
 
-                // Stage 3: Dramatic descent straight into Camiguin 3D terrain
+                // Stage 3: Efficient dramatic descent straight into Camiguin 3D terrain
                 introTimers.push(
                   window.setTimeout(() => {
                     if (introFinished) return;
@@ -2740,7 +2743,7 @@ export function MapViewport() {
                       pitch: is3d ? ISLAND_HOME_PITCH_3D : 0,
                       bearing: is3d ? ISLAND_HOME_BEARING_3D : 0,
                       duration: INTRO_WAYPOINTS.descent.durationMs,
-                      curve: 1.45,
+                      curve: 1.4,
                       essential: true,
                     });
 
@@ -2748,11 +2751,11 @@ export function MapViewport() {
                     introTimers.push(
                       window.setTimeout(() => {
                         finalizeIntro(false);
-                      }, INTRO_WAYPOINTS.descent.durationMs + 140),
+                      }, INTRO_WAYPOINTS.descent.durationMs + 60),
                     );
-                  }, INTRO_WAYPOINTS.targetLock.durationMs + 120),
+                  }, INTRO_WAYPOINTS.targetLock.durationMs + INTRO_LOCK_HOLD_MS),
                 );
-              }, INTRO_WAYPOINTS.globeSpin.durationMs + 80),
+              }, INTRO_WAYPOINTS.globeSpin.durationMs),
             );
           }, bootDelay),
         );

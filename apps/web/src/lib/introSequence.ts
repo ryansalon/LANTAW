@@ -12,45 +12,52 @@ export interface IntroCameraWaypoint {
 }
 
 /**
- * Multi-stage orbital camera choreography:
- * 1. `start`: Full 3D Earth globe suspended in space over Asia / Western Pacific.
- * 2. `globeSpin`: Smooth orbital pan toward the Philippine archipelago.
- * 3. `targetLock`: Regional target acquisition over Mindanao & Camiguin.
- * 4. `descent`: Dramatic 3D descent onto Camiguin Island's volcanic terrain.
+ * Multi-stage orbital camera choreography with a true globe spin first:
+ * 1. `start`: Whole 3D Earth in space (~105° west of the Philippines).
+ * 2. `globeSpin`: Pure orbital planet spin across the Indian Ocean & Asia into the Philippines.
+ * 3. `targetLock`: Crisp target acquisition over Mindanao & Camiguin.
+ * 4. `descent`: Fast, dramatic 3D dive onto Camiguin Island's volcanic terrain.
  */
 export const INTRO_WAYPOINTS = {
   start: {
-    center: [92, 18] as [number, number],
-    zoom: 1.45,
+    center: [18, 18] as [number, number],
+    zoom: 1.5,
     pitch: 0,
     bearing: 0,
     durationMs: 0,
   },
   globeSpin: {
-    center: [120.8, 12.6] as [number, number],
-    zoom: 2.85,
-    pitch: 14,
+    center: [122.5, 11.8] as [number, number],
+    zoom: 1.85,
+    pitch: 8,
     bearing: -4,
-    durationMs: 1550,
+    durationMs: 2100,
   },
   targetLock: {
     center: [CAMIGUIN_CENTER.lng, CAMIGUIN_CENTER.lat] as [number, number],
-    zoom: 5.9,
+    zoom: 6.2,
     pitch: 28,
     bearing: -10,
-    durationMs: 1050,
+    durationMs: 780,
   },
   descent: {
     center: [CAMIGUIN_CENTER.lng, CAMIGUIN_CENTER.lat] as [number, number],
     zoom: 11.6,
     pitch: 55,
     bearing: -18,
-    durationMs: 2450,
+    durationMs: 1850,
   },
 } as const satisfies Record<string, IntroCameraWaypoint>;
 
-export const INTRO_BOOT_MIN_MS = 1250;
-export const INTRO_BOOT_MAX_MS = 2800;
+export const INTRO_BOOT_MIN_MS = 1050;
+export const INTRO_BOOT_MAX_MS = 2600;
+export const INTRO_LOCK_HOLD_MS = 140;
+
+/** Smooth sinusoidal ease-in-out for realistic planetary spin. */
+export function globeSpinEasing(t: number): number {
+  const clamped = Math.max(0, Math.min(1, t));
+  return -(Math.cos(Math.PI * clamped) - 1) / 2;
+}
 
 export function shouldSkipIntroOnLoad(opts: {
   reducedMotion: boolean;
