@@ -2,6 +2,7 @@ import {
   BellRing,
   ChevronDown,
   ChevronUp,
+  CloudRain,
   History,
   Info,
   MapPin,
@@ -17,6 +18,7 @@ import { useTwinStore } from '../state/useTwinStore';
 import { HistoryDrawer } from './drawers/HistoryDrawer';
 import { InfoDrawer } from './drawers/InfoDrawer';
 import { LiveAlertsDrawer } from './drawers/LiveAlertsDrawer';
+import { RainMonitorDrawer } from './drawers/RainMonitorDrawer';
 import { RiskInspectorDrawer } from './drawers/RiskInspectorDrawer';
 import { RouteDrawer } from './drawers/RouteDrawer';
 import { SurgeDrawer } from './drawers/SurgeDrawer';
@@ -51,6 +53,12 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
     summary: 'Live seismic, weather, thermal, and DOST-PHIVOLCS Mt. Hibok-Hibok telemetry feeds.',
   },
   {
+    id: 'rain',
+    label: 'RAIN',
+    icon: CloudRain,
+    summary: 'PAGASA-scale rain advisory, 48h past/forecast timeline, and 5-municipality rainfall monitor.',
+  },
+  {
     id: 'route',
     label: 'ROUTE',
     icon: Route,
@@ -79,6 +87,7 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
 const DRAWER_TITLES: Partial<Record<DrawerId, string>> = {
   pin: 'RISK INSPECTOR',
   alerts: 'LIVE ALERTS',
+  rain: 'RAIN MONITOR',
   route: 'EVACUATION ROUTE',
   surge: 'SURGE SCENARIO',
   history: 'ISLAND HISTORY',
@@ -175,6 +184,8 @@ function DrawerShell({
             <RiskInspectorDrawer />
           ) : drawerId === 'alerts' ? (
             <LiveAlertsDrawer />
+          ) : drawerId === 'rain' ? (
+            <RainMonitorDrawer />
           ) : drawerId === 'route' ? (
             <RouteDrawer />
           ) : drawerId === 'surge' ? (
@@ -191,8 +202,18 @@ function DrawerShell({
 }
 
 export function RightToolDock() {
-  const { activeDrawer, toggleDrawer, setActiveDrawer } = useTwinStore();
+  const { activeDrawer, toggleDrawer, setActiveDrawer, telemetry } = useTwinStore();
   const [alertsCollapsed, setAlertsCollapsed] = useState(false);
+
+  const rainLevel = telemetry.weather?.data.rainMonitor?.advisoryLevel;
+  const rainDotColor =
+    rainLevel === 'red'
+      ? 'bg-[#ff3d3d]'
+      : rainLevel === 'orange'
+        ? 'bg-[#ff9500]'
+        : rainLevel === 'yellow'
+          ? 'bg-[#facc15]'
+          : null;
 
   useEffect(() => {
     if (activeDrawer !== 'alerts') {
@@ -230,6 +251,12 @@ export function RightToolDock() {
                   />
                 )}
                 <Icon className="h-[17px] w-[17px]" strokeWidth={1.75} />
+                {tool.id === 'rain' && rainDotColor && (
+                  <span
+                    className={`lantaw-live-dot absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ${rainDotColor}`}
+                    aria-hidden="true"
+                  />
+                )}
                 <span className="lantaw-glass font-mono-hud pointer-events-none invisible absolute right-[50px] flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[9.5px] tracking-[0.14em] text-[#f5f0e0] opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 max-md:hidden">
                   <span>{tool.label}</span>
                   {tool.shortcut && (

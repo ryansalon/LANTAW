@@ -1,5 +1,6 @@
 import {
   AGENCY_LINKS,
+  buildRainMonitorFromOpenMeteo,
   CAMIGUIN_CENTER,
   CAMIGUIN_PORTS,
   LIFELINE_LINKS,
@@ -7,6 +8,7 @@ import {
   type MarinePortStatus,
   type MarineSeaStateData,
   type MarineSeaStateLevel,
+  type OpenMeteoHourlyGridItem,
   type QuakeItem,
   type TelemetryEnvelope,
   type TelemetryFeedName,
@@ -376,13 +378,17 @@ async function fetchUsgsQuakesFallback(
 async function fetchOpenMeteoFallback(
   signal: AbortSignal,
 ): Promise<TelemetryEnvelope<WeatherGridData>> {
-  const fetchedAt = new Date().toISOString();
+  const nowMs = Date.now();
+  const fetchedAt = new Date(nowMs).toISOString();
   const coords = buildGridCoords();
   const params = new URLSearchParams({
     latitude: coords.map((c) => c.lat).join(','),
     longitude: coords.map((c) => c.lng).join(','),
     current:
       'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,pressure_msl',
+    hourly: 'precipitation,precipitation_probability',
+    past_hours: '24',
+    forecast_hours: '24',
     timezone: 'Asia/Manila',
   });
 
@@ -393,6 +399,7 @@ async function fetchOpenMeteoFallback(
     );
     const list = Array.isArray(raw) ? raw : [raw];
     const points: WeatherGridPoint[] = [];
+    const hourlyGridItems: OpenMeteoHourlyGridItem[] = [];
 
     for (let i = 0; i < list.length; i += 1) {
       const item = list[i] as {
@@ -404,6 +411,11 @@ async function fetchOpenMeteoFallback(
           wind_speed_10m?: unknown;
           wind_direction_10m?: unknown;
           pressure_msl?: unknown;
+        };
+        hourly?: {
+          time?: unknown;
+          precipitation?: unknown;
+          precipitation_probability?: unknown;
         };
       } | null;
       const c = item?.current;
@@ -435,14 +447,42 @@ async function fetchOpenMeteoFallback(
         continue;
       }
 
+      const roundedRain = roundOne(rainMmH);
       points.push({
         lat,
         lng,
-        rainMmH: roundOne(rainMmH),
+        rainMmH: roundedRain,
         windSpeedKmh: roundOne(windSpeedKmh),
         windDirDeg: Math.round((windDirDeg + 360) % 360),
         temperatureC: roundOne(temperatureC),
         pressureHpa: roundOne(pressureHpa),
+      });
+
+      const hourlyTimes = Array.isArray(item?.hourly?.time)
+        ? item.hourly.time.filter((t): t is string => typeof t === 'string')
+        : [];
+      const hourlyPrecipitation = Array.isArray(item?.hourly?.precipitation)
+        ? item.hourly.precipitation.map((v) => {
+            const n = finiteNumber(v);
+            return Number.isFinite(n) && n >= 0 ? n : 0;
+          })
+        : [];
+      const hourlyProbability = Array.isArray(
+        item?.hourly?.precipitation_probability,
+      )
+        ? item.hourly.precipitation_probability.map((v) => {
+            const n = finiteNumber(v);
+            return Number.isFinite(n) ? n : null;
+          })
+        : undefined;
+
+      hourlyGridItems.push({
+        lat,
+        lng,
+        currentRainMmH: roundedRain,
+        hourlyTimes,
+        hourlyPrecipitation,
+        hourlyProbability,
       });
     }
 
@@ -455,6 +495,7 @@ async function fetchOpenMeteoFallback(
     const meanTemp = points.reduce((sum, p) => sum + p.temperatureC, 0) / points.length;
     const meanPressure =
       points.reduce((sum, p) => sum + p.pressureHpa, 0) / points.length;
+    const rainMonitor = buildRainMonitorFromOpenMeteo(hourlyGridItems, nowMs);
 
     return {
       feed: 'weather',
@@ -473,6 +514,7 @@ async function fetchOpenMeteoFallback(
           condition: describeCondition(maxRain, maxWind),
         },
         points,
+        rainMonitor,
       },
     };
   } catch {

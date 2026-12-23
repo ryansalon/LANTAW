@@ -1,7 +1,9 @@
-import type {
-  TelemetryEnvelope,
-  WeatherGridData,
-  WeatherGridPoint,
+import {
+  buildRainMonitorFromOpenMeteo,
+  type OpenMeteoHourlyGridItem,
+  type TelemetryEnvelope,
+  type WeatherGridData,
+  type WeatherGridPoint,
 } from '@lantaw/core';
 
 const OPEN_METEO_SOURCE_URL = 'https://open-meteo.com/';
@@ -142,6 +144,9 @@ export async function fetchWeather(
     longitude: coords.map((c) => c.lng).join(','),
     current:
       'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,pressure_msl',
+    hourly: 'precipitation,precipitation_probability',
+    past_hours: '24',
+    forecast_hours: '24',
     timezone: 'Asia/Manila',
   });
 
@@ -157,6 +162,7 @@ export async function fetchWeather(
     const raw: unknown = await res.json();
     const list = Array.isArray(raw) ? raw : [raw];
     const points: WeatherGridPoint[] = [];
+    const hourlyGridItems: OpenMeteoHourlyGridItem[] = [];
 
     for (let i = 0; i < list.length; i += 1) {
       const item = list[i] as {
@@ -168,6 +174,11 @@ export async function fetchWeather(
           wind_speed_10m?: unknown;
           wind_direction_10m?: unknown;
           pressure_msl?: unknown;
+        };
+        hourly?: {
+          time?: unknown;
+          precipitation?: unknown;
+          precipitation_probability?: unknown;
         };
       } | null;
 
@@ -199,20 +210,50 @@ export async function fetchWeather(
         continue;
       }
 
+      const roundedRain = roundOne(rainMmH);
       points.push({
         lat,
         lng,
-        rainMmH: roundOne(rainMmH),
+        rainMmH: roundedRain,
         windSpeedKmh: roundOne(windSpeedKmh),
         windDirDeg: Math.round((windDirDeg + 360) % 360),
         temperatureC: roundOne(temperatureC),
         pressureHpa: roundOne(pressureHpa),
+      });
+
+      const hourlyTimes = Array.isArray(item?.hourly?.time)
+        ? item.hourly.time.filter((t): t is string => typeof t === 'string')
+        : [];
+      const hourlyPrecipitation = Array.isArray(item?.hourly?.precipitation)
+        ? item.hourly.precipitation.map((v) => {
+            const n = finiteNumber(v);
+            return Number.isFinite(n) && n >= 0 ? n : 0;
+          })
+        : [];
+      const hourlyProbability = Array.isArray(
+        item?.hourly?.precipitation_probability,
+      )
+        ? item.hourly.precipitation_probability.map((v) => {
+            const n = finiteNumber(v);
+            return Number.isFinite(n) ? n : null;
+          })
+        : undefined;
+
+      hourlyGridItems.push({
+        lat,
+        lng,
+        currentRainMmH: roundedRain,
+        hourlyTimes,
+        hourlyPrecipitation,
+        hourlyProbability,
       });
     }
 
     if (points.length === 0) {
       throw new Error('Open-Meteo returned no valid grid points');
     }
+
+    const rainMonitor = buildRainMonitorFromOpenMeteo(hourlyGridItems, nowMs);
 
     return {
       feed: 'weather',
@@ -224,6 +265,7 @@ export async function fetchWeather(
       data: {
         islandSummary: summarizeWeather(points),
         points,
+        rainMonitor,
       },
     };
   } catch (err) {

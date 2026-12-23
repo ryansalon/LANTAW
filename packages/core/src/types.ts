@@ -190,6 +190,52 @@ export interface WeatherGridPoint {
   pressureHpa: number;
 }
 
+export type RainAdvisoryLevel = 'dry' | 'light' | 'yellow' | 'orange' | 'red';
+
+export type RainAccumulationWatchLevel = 'normal' | 'watch' | 'high';
+
+export interface RainAccumulationTotals {
+  past1hMm: number;
+  past3hMm: number;
+  past6hMm: number;
+  past24hMm: number;
+  next24hMm: number;
+}
+
+export interface RainHourlyPoint {
+  time: string;
+  rainMmH: number;
+  probPct: number | null;
+  isForecast: boolean;
+}
+
+export interface MunicipalityRainStatus {
+  id: 'mambajao' | 'mahinog' | 'catarman' | 'sagay' | 'guinsiliban';
+  name: string;
+  municipality: string;
+  basinHint: string;
+  lat: number;
+  lng: number;
+  currentMmH: number;
+  past3hMm: number;
+  past24hMm: number;
+  next24hMm: number;
+  advisoryLevel: RainAdvisoryLevel;
+}
+
+export interface RainMonitorSummary {
+  advisoryLevel: RainAdvisoryLevel;
+  rateLevel: RainAdvisoryLevel;
+  accumulationWatch: RainAccumulationWatchLevel;
+  currentMaxMmH: number;
+  totals: RainAccumulationTotals;
+  peakForecastMmH: number;
+  peakForecastTime: string | null;
+  hourly: RainHourlyPoint[];
+  municipalities: MunicipalityRainStatus[];
+  isSimulated?: boolean;
+}
+
 export interface WeatherGridData {
   islandSummary: {
     rainMmH: number;
@@ -200,6 +246,7 @@ export interface WeatherGridData {
     condition: string;
   };
   points: WeatherGridPoint[];
+  rainMonitor?: RainMonitorSummary;
 }
 
 export interface ThermalHotspot {

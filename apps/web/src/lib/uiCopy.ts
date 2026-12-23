@@ -284,6 +284,57 @@ export interface UiCopy {
     thermalDemoBanner: string;
     thermalDemoDismiss: string;
   };
+  rain: {
+    pillPrefix: string;
+    pillUnavailable: string;
+    drawerSummary: string;
+    modelDerivedBadge: string;
+    simulatedBanner: string;
+    simulatedExit: string;
+    refreshLabel: string;
+    radarToggleOn: string;
+    radarToggleOff: string;
+    levelDryLabel: string;
+    levelLightLabel: string;
+    levelYellowLabel: string;
+    levelOrangeLabel: string;
+    levelRedLabel: string;
+    levelDryGuidance: string;
+    levelLightGuidance: string;
+    levelYellowGuidance: string;
+    levelOrangeGuidance: string;
+    levelRedGuidance: string;
+    thresholdLegendHeading: string;
+    accumulationHeading: string;
+    watchNormal: string;
+    watchElevated: string;
+    watchHigh: string;
+    watchHighNote: string;
+    watchElevatedNote: string;
+    watchNormalNote: string;
+    past1hLabel: string;
+    past3hLabel: string;
+    past6hLabel: string;
+    past24hLabel: string;
+    next24hLabel: string;
+    timelineHeading: string;
+    timelinePastLabel: string;
+    timelineNowLabel: string;
+    timelineForecastLabel: string;
+    peakForecastPrefix: string;
+    noForecastPeak: string;
+    municipalitiesHeading: string;
+    municipalityFlyHint: string;
+    previewHeading: string;
+    previewLive: string;
+    officialLinksHeading: string;
+    pagasaMindanaoLabel: string;
+    pagasaRainfallLabel: string;
+    openLabel: string;
+    unavailableTitle: string;
+    unavailableBody: string;
+    updatedPrefix: string;
+  };
 }
 
 export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
@@ -600,6 +651,67 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       thermalDemoBanner: 'DEMO SIMULATION — NOT LIVE NASA FIRMS DATA',
       thermalDemoDismiss: 'DISMISS',
     },
+    rain: {
+      pillPrefix: 'RAIN:',
+      pillUnavailable: 'UNAV',
+      drawerSummary:
+        'Live PAGASA-scale rain advisory, 48h past/forecast timeline, and 5-municipality rainfall monitoring.',
+      modelDerivedBadge: 'MODEL-DERIVED GUIDANCE',
+      simulatedBanner: 'SIMULATION PREVIEW — NOT LIVE RAINFALL DATA',
+      simulatedExit: 'BACK TO LIVE',
+      refreshLabel: 'REFRESH',
+      radarToggleOn: 'HIDE RADAR LAYER',
+      radarToggleOff: 'SHOW RAIN RADAR',
+      levelDryLabel: 'DRY / MINIMAL',
+      levelLightLabel: 'LIGHT TO MODERATE',
+      levelYellowLabel: 'YELLOW RAIN ADVISORY',
+      levelOrangeLabel: 'ORANGE RAIN WARNING',
+      levelRedLabel: 'RED RAIN WARNING',
+      levelDryGuidance:
+        'No significant rainfall detected across the Open-Meteo Camiguin grid. Keep monitoring official PAGASA bulletins during weather disturbances.',
+      levelLightGuidance:
+        'Light to moderate rain over parts of the island (< 7.5 mm/h). Watch slick mountain roads and localized runoff.',
+      levelYellowGuidance:
+        'Heavy rain (7.5–15 mm/h) or high slope accumulation. Flooding is possible in low-lying barangays and near river channels.',
+      levelOrangeGuidance:
+        'Intense rain (15–30 mm/h). Flooding is threatening low-lying areas and mountain drainages—stay alert for possible evacuation.',
+      levelRedGuidance:
+        'Torrential rain (≥ 30 mm/h). Serious flooding and debris flows expected along steep river basins (e.g., Hubangon) and low-lying coasts. Evacuate immediately if advised.',
+      thresholdLegendHeading: 'PAGASA RAINFALL SCALE REFERENCE',
+      accumulationHeading: 'ACCUMULATION & FLASH-FLOOD WATCH',
+      watchNormal: 'NORMAL',
+      watchElevated: 'SLOPE WATCH',
+      watchHigh: 'HIGH FLASH-FLOOD WATCH',
+      watchHighNote:
+        'Sustained heavy totals can saturate volcanic slopes and trigger rapid flash floods or debris flows along steep catchments like Hubangon River.',
+      watchElevatedNote:
+        'Elevated multi-hour rainfall accumulation—monitor creeks, culverts, and hillside drainage.',
+      watchNormalNote:
+        'Multi-hour accumulation is within normal range across Camiguin catchments.',
+      past1hLabel: '1H',
+      past3hLabel: '3H',
+      past6hLabel: '6H',
+      past24hLabel: '24H',
+      next24hLabel: 'NEXT 24H',
+      timelineHeading: '48-HOUR RAINFALL TIMELINE (ISLAND PEAK)',
+      timelinePastLabel: 'PAST 24H',
+      timelineNowLabel: 'NOW',
+      timelineForecastLabel: 'NEXT 24H',
+      peakForecastPrefix: 'Peak forecast:',
+      noForecastPeak: 'Next 24h mostly dry',
+      municipalitiesHeading: 'BY MUNICIPALITY (CLICK TO FLY TO)',
+      municipalityFlyHint: 'Click to frame on 3D map',
+      previewHeading: 'PREVIEW ADVISORY TIERS',
+      previewLive: 'LIVE',
+      officialLinksHeading: 'OFFICIAL DOST-PAGASA BULLETINS',
+      pagasaMindanaoLabel: 'PAGASA Mindanao PRSD (Region X)',
+      pagasaRainfallLabel: 'PAGASA Heavy Rainfall Warning',
+      openLabel: 'OPEN',
+      unavailableTitle: 'RAIN TELEMETRY UNAVAILABLE',
+      unavailableBody:
+        'Live Open-Meteo rainfall telemetry could not be reached. Verify current rainfall advisories directly with DOST-PAGASA Mindanao PRSD and Camiguin PDRRMO.',
+      updatedPrefix: 'Grid updated:',
+    },
   },
   ceb: {
     hud: {
@@ -914,6 +1026,67 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       thermalDemoPreview: 'DEMO PREVIEW',
       thermalDemoBanner: 'DEMO SIMULATION — DILI TINOOD NGA NASA FIRMS DATOS',
       thermalDemoDismiss: 'ISIRA',
+    },
+    rain: {
+      pillPrefix: 'ULAN:',
+      pillUnavailable: 'WALAY DATOS',
+      drawerSummary:
+        'Live nga rain advisory subay sa PAGASA scale, 48-oras nga timeline sa ulan, ug monitoring sa 5 ka lungsod.',
+      modelDerivedBadge: 'MODEL NGA GIYA LANG',
+      simulatedBanner: 'SIMULATION PREVIEW — DILI TINOOD NGA LIVE NGA ULAN',
+      simulatedExit: 'BALIK SA LIVE',
+      refreshLabel: 'I-REFRESH',
+      radarToggleOn: 'TAGOI ANG RADAR',
+      radarToggleOff: 'IPAKITA ANG RAIN RADAR',
+      levelDryLabel: 'UGA / GAMAY LANG',
+      levelLightLabel: 'HINAY HANGTOD KASARANGAN',
+      levelYellowLabel: 'YELLOW RAIN ADVISORY',
+      levelOrangeLabel: 'ORANGE RAIN WARNING',
+      levelRedLabel: 'RED RAIN WARNING',
+      levelDryGuidance:
+        'Walay kusog nga ulan nga nakita sa Open-Meteo grid sa Camiguin. Padayon sa pagsusi sa opisyal nga bulletin sa PAGASA kon adunay bagyo o ulan.',
+      levelLightGuidance:
+        'Hinay hangtod kasarangan nga ulan (< 7.5 mm/h). Mag-amping sa dangog nga dalan ug baha sa mubu nga kanal.',
+      levelYellowGuidance:
+        'Kusog nga ulan (7.5–15 mm/h) o taas nga natigom nga ulan. Posible ang pagbaha sa mubu nga barangay ug daplin sa sapa.',
+      levelOrangeGuidance:
+        'Kusog kaayo nga ulan (15–30 mm/h). Peligro ang pagbaha sa mubu nga lugar ug bakilid—pangandam alang sa posibleng pagbakwit.',
+      levelRedGuidance:
+        'Grabe nga pagbunok sa ulan (≥ 30 mm/h). Grabe nga baha ug pagdahili posible sa mga sapa sama sa Hubangon ug mubu nga baybayon. Bakwit dayon kon gimando sa MDRRMO.',
+      thresholdLegendHeading: 'SUNDANAN SA PAGASA RAINFALL SCALE',
+      accumulationHeading: 'NATIGOM NGA ULAN UG FLASH-FLOOD WATCH',
+      watchNormal: 'NORMAL',
+      watchElevated: 'BANTAY SA BAKILID',
+      watchHigh: 'TAAS NGA FLASH-FLOOD WATCH',
+      watchHighNote:
+        'Ang padayon nga kusog nga ulan makapahumok sa yuta ug makahatag og kalit nga baha o debris flow sa mga sapa sama sa Hubangon.',
+      watchElevatedNote:
+        'Taas ang natigom nga ulan sa miaging mga oras—bantayi ang sapa, kanal, ug mga bakilid.',
+      watchNormalNote:
+        'Normal lang ang natigom nga ulan sa mga sapa ug bukid sa Camiguin karon.',
+      past1hLabel: '1 ORAS',
+      past3hLabel: '3 ORAS',
+      past6hLabel: '6 ORAS',
+      past24hLabel: '24 ORAS',
+      next24hLabel: 'SUNOD 24H',
+      timelineHeading: '48-ORAS NGA TIMELINE SA ULAN (ISLA)',
+      timelinePastLabel: 'MIAGING 24H',
+      timelineNowLabel: 'KARON',
+      timelineForecastLabel: 'SUNOD 24H',
+      peakForecastPrefix: 'Pinakakusog nga forecast:',
+      noForecastPeak: 'Halos uga sa sunod 24 oras',
+      municipalitiesHeading: 'KADA LUNGSOD (PINDOTA ARON ADTOAN)',
+      municipalityFlyHint: 'Pindota aron itutok ang 3D mapa',
+      previewHeading: 'TAN-AWA ANG MGA LEBEL (PREVIEW)',
+      previewLive: 'LIVE',
+      officialLinksHeading: 'OPISYAL NGA BULLETIN SA DOST-PAGASA',
+      pagasaMindanaoLabel: 'PAGASA Mindanao PRSD (Region X)',
+      pagasaRainfallLabel: 'PAGASA Heavy Rainfall Warning',
+      openLabel: 'ABLIHI',
+      unavailableTitle: 'WALAY MAKUHA NGA DATOS SA ULAN',
+      unavailableBody:
+        'Wala makuha ang live nga datos sa ulan gikan sa Open-Meteo karon. Palihug susiha direkta ang DOST-PAGASA Mindanao PRSD ug Camiguin PDRRMO.',
+      updatedPrefix: 'Katapusang update:',
     },
   },
 };

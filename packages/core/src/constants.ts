@@ -44,6 +44,9 @@ export const REFUGE_CATEGORIES: readonly PoiCategory[] = [
 
 export const AGENCY_LINKS = {
   PHIVOLCS: 'https://www.phivolcs.dost.gov.ph/',
+  PAGASA_WEATHER: 'https://bagong.pagasa.dost.gov.ph/',
+  PAGASA_RAINFALL: 'https://bagong.pagasa.dost.gov.ph/weather#heavy-rainfall-warning',
+  PAGASA_MINDANAO_PRSD: 'https://bagong.pagasa.dost.gov.ph/regional-forecast/minprsd',
   UP_NOAH: 'https://noah.up.edu.ph/',
   MGB: 'https://mgb.gov.ph/',
   USGS: 'https://earthquake.usgs.gov/',

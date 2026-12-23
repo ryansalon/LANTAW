@@ -1,3 +1,7 @@
+import {
+  classifyPagasaRainRate,
+  type RainAdvisoryLevel,
+} from '@lantaw/core';
 import { useEffect, useState } from 'react';
 import {
   deriveFeedConnectivity,
@@ -120,6 +124,36 @@ export function TopHudBar() {
       ? weatherEnv.data.islandSummary
       : null;
 
+  const rainLevel: RainAdvisoryLevel | null = weatherSummary
+    ? (weatherEnv?.data.rainMonitor?.advisoryLevel ??
+        classifyPagasaRainRate(weatherSummary.rainMmH))
+    : null;
+
+  let rainPillToneClass = 'text-[#9b978e] border-[rgba(245,240,224,0.18)]';
+  let rainPillDotClass = 'bg-[#9b978e]';
+  let rainPillShortText = copy.rain.pillUnavailable;
+  if (rainLevel === 'dry') {
+    rainPillToneClass = 'text-[#00e676] border-[rgba(0,230,118,0.3)]';
+    rainPillDotClass = 'bg-[#00e676]';
+    rainPillShortText = 'DRY';
+  } else if (rainLevel === 'light') {
+    rainPillToneClass = 'text-[#00e5ff] border-[rgba(0,229,255,0.38)]';
+    rainPillDotClass = 'bg-[#00e5ff]';
+    rainPillShortText = 'LIGHT';
+  } else if (rainLevel === 'yellow') {
+    rainPillToneClass = 'text-[#fde047] border-[rgba(250,204,21,0.55)]';
+    rainPillDotClass = 'bg-[#facc15] lantaw-live-dot';
+    rainPillShortText = 'YELLOW';
+  } else if (rainLevel === 'orange') {
+    rainPillToneClass = 'text-[#ffb347] border-[rgba(255,149,0,0.6)]';
+    rainPillDotClass = 'bg-[#ff9500] lantaw-live-dot';
+    rainPillShortText = 'ORANGE';
+  } else if (rainLevel === 'red') {
+    rainPillToneClass = 'text-[#ff6b6b] border-[rgba(255,61,61,0.68)]';
+    rainPillDotClass = 'bg-[#ff3d3d] lantaw-live-dot';
+    rainPillShortText = 'RED';
+  }
+
   const connectivity = deriveFeedConnectivity(
     telemetry,
     datasetsError,
@@ -218,12 +252,34 @@ export function TopHudBar() {
 
         <button
           type="button"
-          onClick={() => setActiveDrawer('alerts')}
-          className="lantaw-glass font-mono-hud hidden cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] tracking-[0.08em] text-[#e8e6e0] transition-colors hover:border-[rgba(212,175,55,0.45)] md:inline-flex"
+          onClick={() => setActiveDrawer('rain')}
+          className={`lantaw-glass font-mono-hud inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-medium tracking-[0.09em] transition-colors hover:brightness-110 max-md:px-2 max-md:py-1 max-md:text-[9px] ${rainPillToneClass}`}
           title={
             weatherSummary
-              ? `${weatherSummary.condition}${weatherEnv?.status !== 'live' ? ` (${weatherEnv?.status.toUpperCase()})` : ''}`
-              : 'Weather telemetry unavailable — open Live Alerts (I)'
+              ? `Model-derived rain advisory (${rainPillShortText} · ${weatherSummary.rainMmH.toFixed(1)} mm/h) — click to open Rain Monitor`
+              : 'Rain telemetry unavailable — click to open Rain Monitor'
+          }
+          aria-label={`${copy.rain.pillPrefix} ${rainPillShortText}. Open rain monitor drawer.`}
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${rainPillDotClass}`} aria-hidden="true" />
+          <span>
+            {copy.rain.pillPrefix} {rainPillShortText}
+          </span>
+          {weatherSummary && (
+            <span className="hidden opacity-85 sm:inline">
+              · {weatherSummary.rainMmH.toFixed(1)}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveDrawer('rain')}
+          className="lantaw-glass font-mono-hud hidden cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[10px] tracking-[0.08em] text-[#e8e6e0] transition-colors hover:border-[rgba(212,175,55,0.45)] lg:inline-flex"
+          title={
+            weatherSummary
+              ? `${weatherSummary.condition}${weatherEnv?.status !== 'live' ? ` (${weatherEnv?.status.toUpperCase()})` : ''} — click to open Rain Monitor`
+              : 'Weather telemetry unavailable — open Rain Monitor'
           }
         >
           <span className="text-[#9b978e]">WX</span>

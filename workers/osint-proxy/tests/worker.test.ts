@@ -426,6 +426,11 @@ describe('osint-proxy worker', () => {
     expect(Math.max(...lngs)).toBeCloseTo(124.8, 2);
 
     const body = (await res.json()) as TelemetryEnvelope<WeatherGridData>;
+    expect(urlObj.searchParams.get('hourly')).toBe(
+      'precipitation,precipitation_probability',
+    );
+    expect(urlObj.searchParams.get('past_hours')).toBe('24');
+    expect(urlObj.searchParams.get('forecast_hours')).toBe('24');
     expect(body.feed).toBe('weather');
     expect(body.status).toBe('live');
     expect(body.data.points).toHaveLength(25);
@@ -434,6 +439,9 @@ describe('osint-proxy worker', () => {
     expect(body.data.islandSummary.rainMmH).toBeCloseTo(6, 1);
     expect(body.data.islandSummary.windSpeedKmh).toBeGreaterThanOrEqual(12);
     expect(body.data.islandSummary.condition.length).toBeGreaterThan(0);
+    expect(body.data.rainMonitor).toBeDefined();
+    expect(body.data.rainMonitor?.advisoryLevel).toBe('light');
+    expect(body.data.rainMonitor?.municipalities).toHaveLength(5);
     expect(kv.store.has('feed:weather')).toBe(true);
   });
 
