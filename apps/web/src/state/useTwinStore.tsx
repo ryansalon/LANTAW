@@ -182,7 +182,9 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   );
   const [hazardOpacity, setHazardOpacityState] = useState<number>(0.62);
   const [liveNoahEnabled, setLiveNoahEnabledState] = useState<boolean>(true);
-  const [liveNoahStatus, setLiveNoahStatus] = useState<LiveNoahStatus>('loading');
+  const [liveNoahStatus, setLiveNoahStatus] = useState<LiveNoahStatus>(() =>
+    typeof navigator !== 'undefined' && navigator.onLine === false ? 'fallback' : 'loading',
+  );
   const [noahDataVersion, setNoahDataVersion] = useState<number>(0);
   const [basemap, setBasemap] = useState<BasemapMode>(initialUrl.basemap);
   const [viewMode, setViewMode] = useState<ViewMode>(initialUrl.viewMode);
@@ -289,7 +291,12 @@ export function TwinProvider({ children }: { children: ReactNode }) {
 
   const setLiveNoahEnabled = useCallback((enabled: boolean) => {
     setLiveNoahEnabledState(enabled);
-    setLiveNoahStatus(enabled ? 'loading' : 'fallback');
+    if (!enabled) {
+      setLiveNoahStatus('fallback');
+      return;
+    }
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    setLiveNoahStatus(isOffline ? 'fallback' : 'loading');
   }, []);
 
   const bumpNoahDataVersion = useCallback(() => {

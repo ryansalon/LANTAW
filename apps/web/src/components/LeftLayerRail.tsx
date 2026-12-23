@@ -354,7 +354,7 @@ export function LeftLayerRail() {
                       ? 'PMTiles: flood, landslide & surge'
                       : liveNoahStatus === 'fallback'
                         ? 'PMTiles unreachable — using local GeoJSON'
-                        : 'Connecting PMTiles (volcanic: PHIVOLCS)'}
+                        : 'Connecting PMTiles — local GeoJSON active'}
                 </div>
               </div>
               <span

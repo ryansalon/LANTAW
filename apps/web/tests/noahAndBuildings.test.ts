@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { HazardFeatureCollection } from '@lantaw/core';
+import type { HazardCategory, HazardFeatureCollection } from '@lantaw/core';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -16,6 +16,9 @@ import {
 import {
   applyBasemapMode,
   BASEMAP_HILLSHADE_PAINT,
+  BASEMAP_LAYER_IDS,
+  BASEMAP_NIGHT_REF_LAYER_ID,
+  buildBasemapStyle,
   buildTwinBaseStyle,
   TERRAIN_HILLSHADE_LAYER_ID,
   TERRAIN_SOURCE_ID,
@@ -232,6 +235,18 @@ describe('normalizeNoahVectorFeature', () => {
           },
           geometry: SAMPLE_POLYGON,
         },
+        {
+          type: 'Feature',
+          properties: {
+            hazard_category: 'storm_surge',
+            sub_type: 'storm_surge_ssa2',
+            severity_level: 2,
+            severity_label: 'Moderate',
+            source_agency: 'UP NOAH',
+            reference_year: 2023,
+          },
+          geometry: SAMPLE_POLYGON,
+        },
       ],
     };
 
@@ -240,14 +255,23 @@ describe('normalizeNoahVectorFeature', () => {
       properties: { Var: 3 },
     })!;
 
-    const replaced = mergeLiveNoahHazards(local, [liveFlood], true);
-    expect(replaced.features.map((f) => f.properties.source_agency)).toEqual([
-      'DOST-PHIVOLCS',
-      'UP NOAH (Live PMTiles)',
+    // When 'storm_surge' is hidden (omitted from replacedCategories), preserve its local polygons,
+    // use live UP NOAH features for visible 'flood', and never replace local 'volcanic' features.
+    const replaced = mergeLiveNoahHazards(
+      local,
+      [liveFlood],
+      new Set<HazardCategory>(['flood', 'volcanic']),
+    );
+    expect(
+      replaced.features.map((f) => [f.properties.hazard_category, f.properties.source_agency]),
+    ).toEqual([
+      ['volcanic', 'DOST-PHIVOLCS'],
+      ['storm_surge', 'UP NOAH'],
+      ['flood', 'UP NOAH (Live PMTiles)'],
     ]);
 
-    const appended = mergeLiveNoahHazards(local, [liveFlood], false);
-    expect(appended.features).toHaveLength(3);
+    const appended = mergeLiveNoahHazards(local, [liveFlood], new Set());
+    expect(appended.features).toHaveLength(4);
   });
 });
 
@@ -290,6 +314,19 @@ describe('buildTwinBaseStyle Mapterhorn hillshade layer', () => {
     ]);
     expect(shadows.size).toBe(3);
     expect(highlights.size).toBe(3);
+
+    const nightHillshadeIdx = night.layers.findIndex((l) => l.id === TERRAIN_HILLSHADE_LAYER_ID);
+    const nightBaseIdx = night.layers.findIndex((l) => l.id === BASEMAP_LAYER_IDS.night);
+    const nightRefIdx = night.layers.findIndex((l) => l.id === BASEMAP_NIGHT_REF_LAYER_ID);
+    expect(nightHillshadeIdx).toBeGreaterThan(nightBaseIdx);
+    expect(nightHillshadeIdx).toBeLessThan(nightRefIdx);
+
+    const standaloneNight = buildBasemapStyle('night', { terrainEnabled: true });
+    expect(
+      standaloneNight.layers.findIndex((l) => l.id === TERRAIN_HILLSHADE_LAYER_ID),
+    ).toBeLessThan(
+      standaloneNight.layers.findIndex((l) => l.id === BASEMAP_NIGHT_REF_LAYER_ID),
+    );
   });
 
   it('updates hillshade paint colors when applyBasemapMode switches modes', () => {

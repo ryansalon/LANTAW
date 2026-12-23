@@ -276,10 +276,10 @@ export function buildTwinBaseStyle(
         },
       },
       createBasemapRasterLayer('night', initialBasemap === 'night'),
-      createBasemapNightRefLayer(initialBasemap === 'night'),
       createBasemapRasterLayer('sat', initialBasemap === 'sat'),
       createBasemapRasterLayer('civic', initialBasemap === 'civic'),
       createTerrainHillshadeLayer(initialBasemap, terrainEnabled),
+      createBasemapNightRefLayer(initialBasemap === 'night'),
     ],
   };
 }
@@ -323,8 +323,8 @@ export function buildBasemapStyle(
         },
       },
       createBasemapRasterLayer(mode, true),
-      ...(mode === 'night' ? [createBasemapNightRefLayer(true)] : []),
       createTerrainHillshadeLayer(mode, terrainEnabled),
+      ...(mode === 'night' ? [createBasemapNightRefLayer(true)] : []),
     ],
   };
 }

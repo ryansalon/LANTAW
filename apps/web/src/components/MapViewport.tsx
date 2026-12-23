@@ -1130,6 +1130,18 @@ function getBuildingsExtrusionPaint(mode: BasemapMode): {
   };
 }
 
+function resetNoahPmtilesSource(map: MapLibreMap): void {
+  for (const spec of NOAH_VECTOR_LAYER_SPECS) {
+    const fillId = noahFillLayerId(spec.sourceLayer);
+    const lineId = noahLineLayerId(spec.sourceLayer);
+    if (map.getLayer(lineId)) map.removeLayer(lineId);
+    if (map.getLayer(fillId)) map.removeLayer(fillId);
+  }
+  if (map.getSource(NOAH_SOURCE_ID)) {
+    map.removeSource(NOAH_SOURCE_ID);
+  }
+}
+
 function syncNoahPmtilesLayers(
   map: MapLibreMap,
   activeLayers: ReadonlySet<LayerId>,
@@ -1647,6 +1659,7 @@ export function MapViewport() {
   const liveNoahStatusRef = useRef<LiveNoahStatus>(liveNoahStatus);
   const noahLoadedRef = useRef(false);
   const noahFailedRef = useRef(false);
+  const prevLiveNoahEnabledRef = useRef(liveNoahEnabled);
   const selectedBoundaryIdRef = useRef(selectedBoundaryId);
   const activeDrawerRef = useRef<DrawerId | null>(activeDrawer);
   const toggleBlockedEdgeRef = useRef(toggleBlockedEdge);
@@ -1683,10 +1696,7 @@ export function MapViewport() {
 
   useEffect(() => {
     liveNoahEnabledRef.current = liveNoahEnabled;
-    if (liveNoahEnabled && liveNoahStatus === 'loading') {
-      noahFailedRef.current = false;
-    }
-  }, [liveNoahEnabled, liveNoahStatus]);
+  }, [liveNoahEnabled]);
 
   useEffect(() => {
     liveNoahStatusRef.current = liveNoahStatus;
@@ -1920,11 +1930,14 @@ export function MapViewport() {
       if (event.sourceId === TERRAIN_SOURCE_ID && event.isSourceLoaded) {
         enrichPinFromTerrain();
       }
-      if (event.sourceId === NOAH_SOURCE_ID && event.isSourceLoaded && liveNoahEnabledRef.current) {
-        noahLoadedRef.current = true;
-        noahFailedRef.current = false;
-        setLiveNoahStatus('live');
-        bumpNoahDataVersion();
+      if (event.sourceId === NOAH_SOURCE_ID && event.isSourceLoaded) {
+        if (!noahFailedRef.current) {
+          noahLoadedRef.current = true;
+          if (liveNoahEnabledRef.current) {
+            setLiveNoahStatus('live');
+            bumpNoahDataVersion();
+          }
+        }
       }
     });
 
@@ -2175,8 +2188,24 @@ export function MapViewport() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    if (liveNoahEnabled && liveNoahStatus === 'loading' && noahLoadedRef.current && !noahFailedRef.current) {
-      setLiveNoahStatus('live');
+    const wasEnabled = prevLiveNoahEnabledRef.current;
+    prevLiveNoahEnabledRef.current = liveNoahEnabled;
+
+    if (liveNoahEnabled && liveNoahStatus === 'loading') {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setLiveNoahStatus('fallback');
+        syncNoahPmtilesLayers(map, activeLayers, hazardOpacity, liveNoahEnabled, 'fallback');
+        return;
+      }
+      if (noahLoadedRef.current && !noahFailedRef.current) {
+        setLiveNoahStatus('live');
+        syncNoahPmtilesLayers(map, activeLayers, hazardOpacity, liveNoahEnabled, 'live');
+        return;
+      }
+      if (!wasEnabled && noahFailedRef.current && !noahLoadedRef.current) {
+        noahFailedRef.current = false;
+        resetNoahPmtilesSource(map);
+      }
     }
     syncNoahPmtilesLayers(map, activeLayers, hazardOpacity, liveNoahEnabled, liveNoahStatus);
   }, [mapReady, activeLayers, hazardOpacity, liveNoahEnabled, liveNoahStatus, setLiveNoahStatus]);
@@ -2422,7 +2451,7 @@ export function MapViewport() {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
-    const showLocalNonVolcanic = !liveNoahEnabled || liveNoahStatus === 'fallback';
+    const showLocalNonVolcanic = !liveNoahEnabled || liveNoahStatus !== 'live';
     for (const style of HAZARD_STYLES) {
       const visible =
         activeLayers.has(style.category) &&

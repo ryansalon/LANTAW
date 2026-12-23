@@ -271,15 +271,17 @@ export function pointInHazardGeometry(
 /**
  * Merge live UP NOAH vector features into the local hazard collection.
  * Local `volcanic` features (DOST-PHIVOLCS) are always preserved untouched.
+ * Only non-volcanic categories in `replacedCategories` drop their local fallback polygons.
  */
 export function mergeLiveNoahHazards(
   localHazards: HazardFeatureCollection,
   liveFeatures: readonly HazardFeature[],
-  replaceLocalNonVolcanic: boolean,
+  replacedCategories: ReadonlySet<HazardCategory>,
 ): HazardFeatureCollection {
-  const retained = replaceLocalNonVolcanic
-    ? localHazards.features.filter((f) => f.properties.hazard_category === 'volcanic')
-    : localHazards.features;
+  const retained = localHazards.features.filter((f) => {
+    const category = f.properties.hazard_category;
+    return category === 'volcanic' || !replacedCategories.has(category);
+  });
 
   return {
     type: 'FeatureCollection',

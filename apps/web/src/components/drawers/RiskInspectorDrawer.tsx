@@ -309,13 +309,24 @@ export function RiskInspectorDrawer() {
 
   const pointReport = useMemo(() => {
     if (!selectedPin || !datasets) return null;
-    const liveFeatures = liveNoahEnabled
-      ? (mapControllerRef.current?.queryNoahHazardsAtPoint(selectedPin.lat, selectedPin.lng) ?? [])
-      : [];
-    const replaceLocalNonVolcanic = liveNoahEnabled && liveNoahStatus === 'live';
+    const replacedCategories = new Set<HazardCategory>();
+    if (liveNoahEnabled && liveNoahStatus === 'live') {
+      for (const category of ['flood', 'landslide', 'storm_surge'] as const) {
+        if (activeLayers.has(category)) {
+          replacedCategories.add(category);
+        }
+      }
+    }
+    const liveFeatures =
+      replacedCategories.size > 0
+        ? (
+            mapControllerRef.current?.queryNoahHazardsAtPoint(selectedPin.lat, selectedPin.lng) ??
+            []
+          ).filter((feature) => replacedCategories.has(feature.properties.hazard_category))
+        : [];
     const hazards =
-      liveFeatures.length > 0 || replaceLocalNonVolcanic
-        ? mergeLiveNoahHazards(datasets.hazards, liveFeatures, replaceLocalNonVolcanic)
+      replacedCategories.size > 0
+        ? mergeLiveNoahHazards(datasets.hazards, liveFeatures, replacedCategories)
         : datasets.hazards;
     return evaluatePointRisk(
       {
@@ -334,6 +345,7 @@ export function RiskInspectorDrawer() {
     selectedPin,
     datasets,
     lang,
+    activeLayers,
     liveNoahEnabled,
     liveNoahStatus,
     noahDataVersion,
