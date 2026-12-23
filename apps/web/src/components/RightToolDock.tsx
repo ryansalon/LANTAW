@@ -115,10 +115,10 @@ function DrawerShell({
   return (
     <aside
       aria-label={`${meta.label} drawer`}
-      className={`lantaw-glass-elevated fixed right-[66px] z-30 flex flex-col overflow-hidden rounded-xl transition-[max-height] ${
+      className={`lantaw-glass-elevated fixed z-30 flex flex-col overflow-hidden rounded-xl transition-[max-height] md:right-[66px] max-md:inset-x-2 max-md:bottom-9 max-md:top-auto max-md:z-40 ${
         isAlertsDrawer && collapsed
-          ? 'top-[68px] w-[300px]'
-          : 'top-1/2 max-h-[calc(100vh-196px)] w-[356px] -translate-y-1/2'
+          ? 'md:top-[68px] md:w-[300px]'
+          : 'md:top-1/2 md:max-h-[calc(100vh-196px)] md:w-[356px] md:-translate-y-1/2 max-md:max-h-[62vh]'
       }`}
     >
       <div
@@ -204,9 +204,9 @@ export function RightToolDock() {
     <>
       <nav
         aria-label="Tactical tool dock"
-        className="fixed right-3.5 top-1/2 z-30 -translate-y-1/2"
+        className="fixed right-3.5 top-1/2 z-30 md:-translate-y-1/2 max-md:right-2 max-md:top-[104px]"
       >
-        <div className="lantaw-glass flex w-[44px] flex-col items-center gap-1 rounded-xl py-1.5">
+        <div className="lantaw-glass flex w-[44px] flex-col items-center gap-1 rounded-xl py-1.5 max-md:w-[40px] max-md:py-1">
           {DOCK_TOOLS.map((tool) => {
             const Icon = tool.icon;
             const active = activeDrawer === tool.id;
@@ -217,7 +217,7 @@ export function RightToolDock() {
                 onClick={() => toggleDrawer(tool.id)}
                 aria-label={tool.label}
                 aria-pressed={active}
-                className={`group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+                className={`group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors max-md:h-9 max-md:w-8 ${
                   active
                     ? 'bg-[rgba(212,175,55,0.16)] text-[#f0d060]'
                     : 'text-[#e8e6e0]/80 hover:bg-[rgba(245,240,224,0.08)] hover:text-[#f5f0e0]'
@@ -230,7 +230,7 @@ export function RightToolDock() {
                   />
                 )}
                 <Icon className="h-[17px] w-[17px]" strokeWidth={1.75} />
-                <span className="lantaw-glass font-mono-hud pointer-events-none invisible absolute right-[50px] flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[9.5px] tracking-[0.14em] text-[#f5f0e0] opacity-0 transition-opacity group-hover:visible group-hover:opacity-100">
+                <span className="lantaw-glass font-mono-hud pointer-events-none invisible absolute right-[50px] flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[9.5px] tracking-[0.14em] text-[#f5f0e0] opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 max-md:hidden">
                   <span>{tool.label}</span>
                   {tool.shortcut && (
                     <span className="text-[#d4af37]">{tool.shortcut}</span>

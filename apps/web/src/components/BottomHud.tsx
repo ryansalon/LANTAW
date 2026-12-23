@@ -96,7 +96,7 @@ export function BottomHud() {
   return (
     <>
       {/* Bottom-left mode pills (3D|2D and NIGHT|SAT|CIVIC) */}
-      <div className="pointer-events-auto fixed bottom-[62px] left-3.5 z-30 flex items-center gap-2">
+      <div className="pointer-events-auto fixed bottom-[62px] left-3.5 z-30 flex items-center gap-2 max-md:bottom-[58px] max-md:left-2 max-md:gap-1">
         <div
           role="group"
           aria-label="Camera projection mode"
@@ -110,7 +110,7 @@ export function BottomHud() {
                 type="button"
                 onClick={() => setViewMode(option.id)}
                 aria-pressed={active}
-                className={`font-mono-hud cursor-pointer rounded-md border px-2.5 py-1 text-[10px] font-semibold tracking-[0.14em] transition-colors ${
+                className={`font-mono-hud cursor-pointer rounded-md border px-2.5 py-1 text-[10px] font-semibold tracking-[0.14em] transition-colors max-md:px-2 max-md:text-[9px] ${
                   active
                     ? 'border-[#d4af37] bg-[rgba(212,175,55,0.16)] text-[#f0d060]'
                     : 'border-transparent text-[#9b978e] hover:text-[#f5f0e0]'
@@ -135,7 +135,7 @@ export function BottomHud() {
                 type="button"
                 onClick={() => setBasemap(option.id)}
                 aria-pressed={active}
-                className={`font-mono-hud cursor-pointer rounded-md border px-2.5 py-1 text-[10px] font-semibold tracking-[0.14em] transition-colors ${
+                className={`font-mono-hud cursor-pointer rounded-md border px-2.5 py-1 text-[10px] font-semibold tracking-[0.14em] transition-colors max-md:px-2 max-md:text-[9px] ${
                   active
                     ? 'border-[#d4af37] bg-[rgba(212,175,55,0.16)] text-[#f0d060]'
                     : 'border-transparent text-[#9b978e] hover:text-[#f5f0e0]'
@@ -151,15 +151,15 @@ export function BottomHud() {
       {/* Bottom-right compact navigation pad (+/−, 4-way pan, R reset) */}
       <div
         aria-label="Map navigation controls"
-        className="lantaw-glass pointer-events-auto fixed bottom-[62px] right-3.5 z-30 flex items-center gap-1.5 rounded-xl p-1.5"
+        className="lantaw-glass pointer-events-auto fixed bottom-[62px] right-3.5 z-30 flex items-center gap-1.5 rounded-xl p-1.5 max-md:bottom-[58px] max-md:right-2 max-md:gap-1 max-md:p-1"
       >
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 max-md:flex-row">
           <button
             type="button"
             onClick={() => mapControllerRef.current?.zoomIn()}
             aria-label="Zoom in"
             title="Zoom in"
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.45)] text-[#e8e6e0] transition-colors hover:border-[#d4af37] hover:text-[#f0d060]"
+            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.45)] text-[#e8e6e0] transition-colors hover:border-[#d4af37] hover:text-[#f0d060] max-md:h-7 max-md:w-7"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -168,13 +168,22 @@ export function BottomHud() {
             onClick={() => mapControllerRef.current?.zoomOut()}
             aria-label="Zoom out"
             title="Zoom out"
-            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.45)] text-[#e8e6e0] transition-colors hover:border-[#d4af37] hover:text-[#f0d060]"
+            className="flex h-6 w-6 cursor-pointer items-center justify-center rounded border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.45)] text-[#e8e6e0] transition-colors hover:border-[#d4af37] hover:text-[#f0d060] max-md:h-7 max-md:w-7"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
+          <button
+            type="button"
+            onClick={() => mapControllerRef.current?.resetIslandView()}
+            aria-label="Reset island view"
+            title="Reset island view (R)"
+            className="font-mono-hud flex h-7 w-7 cursor-pointer items-center justify-center rounded border border-[rgba(212,175,55,0.34)] bg-[rgba(212,175,55,0.1)] text-[9px] font-bold text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.22)] md:hidden"
+          >
+            <RotateCcw className="h-3 w-3" />
+          </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-0.5">
+        <div className="hidden grid-cols-3 gap-0.5 md:grid">
           <span />
           <button
             type="button"
@@ -228,31 +237,31 @@ export function BottomHud() {
       </div>
 
       {/* Telemetry readout strip directly above the slim ticker */}
-      <div className="font-mono-hud pointer-events-none fixed bottom-[28px] left-0 right-0 z-30 flex h-[24px] items-center justify-between border-t border-[rgba(212,175,55,0.16)] bg-[rgba(4,4,10,0.82)] px-3.5 text-[9.5px] tracking-[0.09em] backdrop-blur-md">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="text-[#9b978e]">
+      <div className="font-mono-hud pointer-events-none fixed bottom-[28px] left-0 right-0 z-30 flex h-[24px] items-center justify-between overflow-hidden border-t border-[rgba(212,175,55,0.16)] bg-[rgba(4,4,10,0.82)] px-3.5 text-[9.5px] tracking-[0.09em] backdrop-blur-md max-md:px-2 max-md:text-[8.5px]">
+        <div className="flex min-w-0 items-center gap-2.5 max-md:gap-1.5">
+          <span className="hidden text-[#9b978e] sm:inline">
             CURSOR{' '}
             <span className="text-[#e8e6e0]">
               {cursorInfo.lat.toFixed(4)}, {cursorInfo.lng.toFixed(4)}
             </span>
           </span>
-          <span className="text-[#d4af37]/40" aria-hidden="true">
+          <span className="hidden text-[#d4af37]/40 sm:inline" aria-hidden="true">
             ·
           </span>
           <span className="truncate font-semibold text-[#00e5ff]">{locationLabel}</span>
           <span className="text-[#d4af37]/40" aria-hidden="true">
             ·
           </span>
-          <span className="text-[#9b978e]">
+          <span className="shrink-0 text-[#9b978e]">
             ELEV{' '}
             <span className="text-[#e8e6e0]">
               {cursorInfo.elevationM !== null ? `${cursorInfo.elevationM}m` : '—'}
             </span>
           </span>
-          <span className="text-[#d4af37]/40" aria-hidden="true">
+          <span className="hidden text-[#d4af37]/40 sm:inline" aria-hidden="true">
             ·
           </span>
-          <span className="text-[#9b978e]">
+          <span className="hidden shrink-0 text-[#9b978e] sm:inline">
             ZOOM <span className="text-[#e8e6e0]">{cursorInfo.zoom.toFixed(1)}</span>
           </span>
         </div>
@@ -279,7 +288,7 @@ export function BottomHud() {
           <button
             type="button"
             onClick={() => setActiveDrawer('info')}
-            className="h-full cursor-pointer px-3 text-[#d4af37] transition-colors hover:bg-[rgba(212,175,55,0.12)] hover:text-[#f0d060]"
+            className="h-full cursor-pointer px-3 text-[#d4af37] transition-colors hover:bg-[rgba(212,175,55,0.12)] hover:text-[#f0d060] max-md:px-2 max-md:text-[8.5px]"
           >
             SOURCES
           </button>
@@ -287,7 +296,7 @@ export function BottomHud() {
           <button
             type="button"
             onClick={() => setActiveDrawer('info')}
-            className="h-full cursor-pointer px-3 text-[#e8e6e0]/80 transition-colors hover:bg-[rgba(212,175,55,0.12)] hover:text-[#f5f0e0]"
+            className="h-full cursor-pointer px-3 text-[#e8e6e0]/80 transition-colors hover:bg-[rgba(212,175,55,0.12)] hover:text-[#f5f0e0] max-md:px-2 max-md:text-[8.5px]"
           >
             DISCLAIMER
           </button>
@@ -331,7 +340,7 @@ export function BottomHud() {
         <button
           type="button"
           onClick={() => setActiveDrawer('alerts')}
-          className={`flex h-full shrink-0 cursor-pointer items-center gap-1.5 border-l border-[rgba(212,175,55,0.2)] px-3.5 transition-colors hover:bg-[rgba(212,175,55,0.08)] ${pillStyle.text}`}
+          className={`flex h-full shrink-0 cursor-pointer items-center gap-1.5 border-l border-[rgba(212,175,55,0.2)] px-3.5 transition-colors hover:bg-[rgba(212,175,55,0.08)] max-md:px-2 max-md:text-[8.5px] ${pillStyle.text}`}
           title="Open live telemetry alerts (I)"
         >
           <span

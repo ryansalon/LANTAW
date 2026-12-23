@@ -38,6 +38,21 @@ export interface UiCopy {
     copyShareLink: string;
     copiedLink: string;
     copiedShareLink: string;
+    savePng: string;
+    savingPng: string;
+    savedPng: string;
+    printBrief: string;
+    exportError: string;
+    cardHeading: string;
+    cardModePoint: string;
+    cardModeArea: string;
+    cardGeneratedPrefix: string;
+    cardNoRefugeMapped: string;
+    cardAreaElevSlope: string;
+    cardAreaDistance: string;
+    cardHazardsHeading: string;
+    cardFacilitiesHeading: string;
+    cardCreditsHeading: string;
     outOfBoundsHeading: string;
     outOfBoundsBody: string;
     searchCamiguin: string;
@@ -158,6 +173,18 @@ export interface UiCopy {
     roleOsm: string;
     roleMapterhorn: string;
     roleProtomaps: string;
+    offlineTitle: string;
+    onlineBadge: string;
+    offlineBadge: string;
+    swActiveBadge: string;
+    swPendingBadge: string;
+    swUnsupportedBadge: string;
+    cachedFilesLabel: string;
+    precacheButton: string;
+    precachingButton: string;
+    precacheComplete: string;
+    precachePartial: string;
+    offlineHint: string;
   };
   lifelines: {
     tabLabel: string;
@@ -231,6 +258,21 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       copyShareLink: 'Copy Share Link',
       copiedLink: 'Copied Link',
       copiedShareLink: 'Copied Share Link',
+      savePng: 'Save PNG',
+      savingPng: 'Saving…',
+      savedPng: 'Saved PNG',
+      printBrief: 'Print Brief',
+      exportError: 'Export failed — try again or use your browser screenshot/print.',
+      cardHeading: 'HOUSEHOLD RISK CARD',
+      cardModePoint: 'POINT INSPECT',
+      cardModeArea: 'AREA OVERVIEW',
+      cardGeneratedPrefix: 'Generated',
+      cardNoRefugeMapped: 'No refuge mapped — verify with Camiguin PDRRMO/MDRRMO',
+      cardAreaElevSlope: 'Varies (click home on map)',
+      cardAreaDistance: 'Boundary summary',
+      cardHazardsHeading: 'HAZARD ASSESSMENT SUMMARY',
+      cardFacilitiesHeading: 'NEAREST REFUGE & HOSPITAL',
+      cardCreditsHeading: 'OFFICIAL AGENCY CREDITS & VERIFICATION',
       outOfBoundsHeading: 'Outside Camiguin Island coverage',
       outOfBoundsBody:
         "This coordinate lies outside LANTAW's Camiguin Island bounding box (9.02–9.35°N, 124.55–124.90°E). Hazard status cannot be evaluated here.",
@@ -373,6 +415,19 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       roleOsm: 'Roads, facilities & civic context',
       roleMapterhorn: '3D terrain elevation DEM tiles',
       roleProtomaps: 'PMTiles vector & terrain archive format',
+      offlineTitle: 'OFFLINE RESILIENCE / PWA CACHE',
+      onlineBadge: 'ONLINE',
+      offlineBadge: 'OFFLINE',
+      swActiveBadge: 'SW READY',
+      swPendingBadge: 'SW STANDBY',
+      swUnsupportedBadge: 'NO SW',
+      cachedFilesLabel: 'Cached Camiguin Data',
+      precacheButton: 'Pre-Cache Island Data',
+      precachingButton: 'Caching Island Data…',
+      precacheComplete: 'Island hazard & road data cached for offline use.',
+      precachePartial: 'Some dataset files could not be cached — check connection and retry.',
+      offlineHint:
+        'Pre-cache static Camiguin boundaries, hazards, roads, POIs, and history before typhoons or outages.',
     },
     lifelines: {
       tabLabel: 'LIFELINES',
@@ -448,6 +503,21 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       copyShareLink: 'Kopyaha ang Link',
       copiedLink: 'Nakopya na',
       copiedShareLink: 'Nakopya na ang Link',
+      savePng: 'I-save ang PNG',
+      savingPng: 'Gi-save…',
+      savedPng: 'Na-save na PNG',
+      printBrief: 'I-print ang Giya',
+      exportError: 'Napakyas ang pag-export — sulayi pag-usab o gamita ang screenshot/print sa browser.',
+      cardHeading: 'RISK CARD SA PANIMALAY',
+      cardModePoint: 'SUSI SA LUGAR',
+      cardModeArea: 'SUMADA SA LUGAR',
+      cardGeneratedPrefix: 'Gihimo',
+      cardNoRefugeMapped: 'Walay namapa nga kasilungan — susiha sa Camiguin PDRRMO/MDRRMO',
+      cardAreaElevSlope: 'Nagkalain-lain (pindota ang mapa)',
+      cardAreaDistance: 'Sumada sa utlanan',
+      cardHazardsHeading: 'SUMADA SA MGA HAZARD',
+      cardFacilitiesHeading: 'PINAKADUOL NGA KASILUNGAN UG OSPITAL',
+      cardCreditsHeading: 'OPISYAL NGA TINUBDAN UG PAGBERIPIKA',
       outOfBoundsHeading: 'Gawas sa sakop sa Isla sa Camiguin',
       outOfBoundsBody:
         'Kini nga punto naa sa gawas sa sakop sa LANTAW alang sa Isla sa Camiguin (9.02–9.35°N, 124.55–124.90°E). Dili masusi ang hazard status dinhi.',
@@ -590,6 +660,19 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       roleOsm: 'Mga dalan, pasilidad ug mapa sa komunidad',
       roleMapterhorn: '3D elevation terrain tiles (DEM)',
       roleProtomaps: 'Format sa vector ug terrain tiles (PMTiles)',
+      offlineTitle: 'OFFLINE NGA PANGANDAM / PWA CACHE',
+      onlineBadge: 'ONLINE',
+      offlineBadge: 'OFFLINE',
+      swActiveBadge: 'ANDAM ANG SW',
+      swPendingBadge: 'NAGHULAT ANG SW',
+      swUnsupportedBadge: 'WALAY SW',
+      cachedFilesLabel: 'Na-cache nga Datos sa Camiguin',
+      precacheButton: 'I-cache ang Datos sa Isla',
+      precachingButton: 'Gi-cache ang Datos…',
+      precacheComplete: 'Na-cache na ang mapa sa hazard ug dalan para sa offline nga paggamit.',
+      precachePartial: 'Naay pipila ka file nga wala ma-cache — susiha ang koneksyon ug sulayi pag-usab.',
+      offlineHint:
+        'I-cache daan ang utlanan, hazard, dalan, pasilidad, ug kasaysayan sa Camiguin sa dili pa ang bagyo o brownout.',
     },
     lifelines: {
       tabLabel: 'LIFELINES',

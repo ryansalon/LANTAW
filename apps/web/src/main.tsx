@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { registerLantawServiceWorker } from './lib/pwa';
 import './styles/index.css';
 
 const rootEl = document.getElementById('root');
@@ -13,3 +14,5 @@ createRoot(rootEl).render(
     <App />
   </StrictMode>,
 );
+
+void registerLantawServiceWorker();

@@ -195,8 +195,8 @@ body,
   filter: invert(0.85) sepia(0.25) saturate(1.2);
 }
 
-/* Keep TopHudBar, collapsed Alerts drawer, and compact AttributionControl clear at 1024px–1280px */
-@media (max-width: 1280px) {
+/* Keep TopHudBar, collapsed Alerts drawer, and compact AttributionControl clear at 768px–1280px */
+@media (min-width: 768px) and (max-width: 1280px) {
   header {
     gap: 0.5rem;
   }
@@ -235,9 +235,23 @@ body,
   }
 }
 
-@media (max-width: 1120px) {
+@media (min-width: 768px) and (max-width: 1120px) {
   header > div:first-child span.tracking-\[0\.2em\] {
     display: none;
+  }
+}
+
+/* Mobile-responsive HUD adjustments (<768px) */
+@media (max-width: 767px) {
+  .maplibregl-ctrl-bottom-left {
+    bottom: 98px !important;
+    left: 8px !important;
+  }
+
+  .maplibregl-ctrl-bottom-right {
+    bottom: 98px !important;
+    right: 8px !important;
+    max-width: calc(100vw - 120px);
   }
 }
 

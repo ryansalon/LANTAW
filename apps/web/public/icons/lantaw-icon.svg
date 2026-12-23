@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="LANTAW icon">
+  <defs>
+    <radialGradient id="obsidianGlow" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#14182b" />
+      <stop offset="65%" stop-color="#070914" />
+      <stop offset="100%" stop-color="#04040a" />
+    </radialGradient>
+    <linearGradient id="goldPeak" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#f0d060" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#d4af37" stop-opacity="0.06" />
+    </linearGradient>
+    <filter id="cyanGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="7" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Obsidian rounded square backdrop -->
+  <rect x="0" y="0" width="512" height="512" rx="108" fill="url(#obsidianGlow)" />
+  <rect x="18" y="18" width="476" height="476" rx="92" fill="none" stroke="#d4af37" stroke-opacity="0.35" stroke-width="4" />
+
+  <!-- Outer orbital reticle rings -->
+  <circle cx="256" cy="256" r="186" fill="none" stroke="#d4af37" stroke-opacity="0.48" stroke-width="5" />
+  <circle cx="256" cy="256" r="154" fill="none" stroke="#d4af37" stroke-opacity="0.22" stroke-width="3" stroke-dasharray="14 18" />
+
+  <!-- Horizon eye upper arc -->
+  <path d="M84 304 C142 214 198 176 256 176 C314 176 370 214 428 304" fill="none" stroke="#f0d060" stroke-width="10" stroke-linecap="round" />
+
+  <!-- Volcanic island silhouette (Mt. Hibok-Hibok motif) -->
+  <path d="M126 324 L212 206 L256 146 L300 206 L386 324 Z" fill="url(#goldPeak)" stroke="#d4af37" stroke-width="11" stroke-linejoin="round" />
+
+  <!-- Crater ridge line -->
+  <line x1="212" y1="206" x2="300" y2="206" stroke="#f0d060" stroke-width="7" stroke-linecap="round" stroke-opacity="0.88" />
+
+  <!-- Subtle slope ridge facets -->
+  <line x1="256" y1="146" x2="226" y2="324" stroke="#d4af37" stroke-opacity="0.32" stroke-width="4" />
+  <line x1="256" y1="146" x2="286" y2="324" stroke="#d4af37" stroke-opacity="0.32" stroke-width="4" />
+
+  <!-- Sea horizon baseline -->
+  <line x1="94" y1="352" x2="418" y2="352" stroke="#d4af37" stroke-opacity="0.55" stroke-width="6" stroke-linecap="round" />
+  <line x1="148" y1="382" x2="364" y2="382" stroke="#00e5ff" stroke-opacity="0.38" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Tactical cyan summit beacon -->
+  <circle cx="256" cy="116" r="18" fill="#00e5ff" filter="url(#cyanGlow)" />
+  <circle cx="256" cy="116" r="8" fill="#e6fcff" />
+</svg>

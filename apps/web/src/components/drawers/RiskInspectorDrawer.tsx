@@ -16,19 +16,26 @@ import {
   Check,
   CheckCircle2,
   Compass,
+  Download,
   ExternalLink,
   Flame,
   Hospital,
   Link2,
   MapPin,
   Mountain,
+  Printer,
   Route,
   Search,
   ShieldAlert,
   Waves,
   type LucideIcon,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  buildRiskCardSummaryModel,
+  exportRiskCardPng,
+  printRiskCard,
+} from '../../lib/riskCardExport';
 import { getUiCopy, type UiCopy } from '../../lib/uiCopy';
 import { serializeUrlState } from '../../lib/urlState';
 import { useTwinStore } from '../../state/useTwinStore';
@@ -288,6 +295,13 @@ export function RiskInspectorDrawer() {
   const copy = getUiCopy(lang);
   const localizedDisclaimer = getDisclaimer(lang);
   const [copied, setCopied] = useState(false);
+  const [pngState, setPngState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setExportError(null);
+    setPngState('idle');
+  }, [selectedPin?.lat, selectedPin?.lng, selectedBoundaryId, lang]);
 
   const pointReport = useMemo(() => {
     if (!selectedPin || !datasets) return null;
@@ -349,6 +363,48 @@ export function RiskInspectorDrawer() {
       lng: facility.lng,
       zoom: 14.8,
     });
+  };
+
+  const buildCurrentCardModel = () => {
+    if (selectedPin && pointReport) {
+      return buildRiskCardSummaryModel(
+        { mode: 'point', report: pointReport },
+        lang,
+      );
+    }
+    if (areaReport) {
+      return buildRiskCardSummaryModel(
+        { mode: 'area', report: areaReport },
+        lang,
+      );
+    }
+    return null;
+  };
+
+  const handleSavePng = async () => {
+    const model = buildCurrentCardModel();
+    if (!model) return;
+    setExportError(null);
+    setPngState('saving');
+    try {
+      await exportRiskCardPng(model);
+      setPngState('saved');
+      window.setTimeout(() => setPngState('idle'), 2200);
+    } catch {
+      setPngState('idle');
+      setExportError(copy.risk.exportError);
+    }
+  };
+
+  const handlePrintBrief = () => {
+    const model = buildCurrentCardModel();
+    if (!model) return;
+    setExportError(null);
+    try {
+      printRiskCard(model);
+    } catch {
+      setExportError(copy.risk.exportError);
+    }
   };
 
   if (!datasets && datasetsError) {
@@ -512,7 +568,42 @@ export function RiskInspectorDrawer() {
               </>
             )}
           </button>
+          <button
+            type="button"
+            disabled={pngState === 'saving'}
+            onClick={() => void handleSavePng()}
+            className="font-mono-hud inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(212,175,55,0.4)] bg-[rgba(4,4,10,0.55)] px-2.5 py-2 text-[10px] font-medium tracking-[0.1em] text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.14)] disabled:cursor-wait disabled:opacity-70"
+          >
+            {pngState === 'saved' ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[#00e676]" />
+                <span className="text-[#00e676]">{copy.risk.savedPng}</span>
+              </>
+            ) : (
+              <>
+                <Download className="h-3.5 w-3.5" />
+                <span>{pngState === 'saving' ? copy.risk.savingPng : copy.risk.savePng}</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handlePrintBrief}
+            className="font-mono-hud inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(245,240,224,0.2)] bg-[rgba(4,4,10,0.55)] px-2.5 py-2 text-[10px] font-medium tracking-[0.1em] text-[#e8e6e0] transition-colors hover:border-[#00e5ff] hover:text-[#00e5ff]"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>{copy.risk.printBrief}</span>
+          </button>
         </div>
+
+        {exportError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-[rgba(255,61,61,0.4)] bg-[rgba(255,61,61,0.1)] px-2.5 py-2 text-[10.5px] text-[#ffb3b3]"
+          >
+            {exportError}
+          </div>
+        )}
 
         {/* Out-of-bounds or Offshore clean cards */}
         {isOutOfBounds && (
@@ -637,23 +728,60 @@ export function RiskInspectorDrawer() {
           {copy.risk.areaOverviewCallout}
         </div>
 
-        <button
-          type="button"
-          onClick={handleCopyShareLink}
-          className="font-mono-hud inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(245,240,224,0.2)] bg-[rgba(4,4,10,0.55)] px-3 py-2 text-[10px] font-medium tracking-[0.1em] text-[#e8e6e0] transition-colors hover:border-[#00e5ff] hover:text-[#00e5ff]"
-        >
-          {copied ? (
-            <>
-              <Check className="h-3.5 w-3.5 text-[#00e676]" />
-              <span className="text-[#00e676]">{copy.risk.copiedShareLink}</span>
-            </>
-          ) : (
-            <>
-              <Link2 className="h-3.5 w-3.5" />
-              <span>{copy.risk.copyShareLink}</span>
-            </>
-          )}
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={handleCopyShareLink}
+            className="font-mono-hud col-span-2 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(245,240,224,0.2)] bg-[rgba(4,4,10,0.55)] px-3 py-2 text-[10px] font-medium tracking-[0.1em] text-[#e8e6e0] transition-colors hover:border-[#00e5ff] hover:text-[#00e5ff]"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[#00e676]" />
+                <span className="text-[#00e676]">{copy.risk.copiedShareLink}</span>
+              </>
+            ) : (
+              <>
+                <Link2 className="h-3.5 w-3.5" />
+                <span>{copy.risk.copyShareLink}</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            disabled={pngState === 'saving'}
+            onClick={() => void handleSavePng()}
+            className="font-mono-hud inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(212,175,55,0.4)] bg-[rgba(4,4,10,0.55)] px-2.5 py-2 text-[10px] font-medium tracking-[0.1em] text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.14)] disabled:cursor-wait disabled:opacity-70"
+          >
+            {pngState === 'saved' ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[#00e676]" />
+                <span className="text-[#00e676]">{copy.risk.savedPng}</span>
+              </>
+            ) : (
+              <>
+                <Download className="h-3.5 w-3.5" />
+                <span>{pngState === 'saving' ? copy.risk.savingPng : copy.risk.savePng}</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handlePrintBrief}
+            className="font-mono-hud inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(245,240,224,0.2)] bg-[rgba(4,4,10,0.55)] px-2.5 py-2 text-[10px] font-medium tracking-[0.1em] text-[#e8e6e0] transition-colors hover:border-[#00e5ff] hover:text-[#00e5ff]"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>{copy.risk.printBrief}</span>
+          </button>
+        </div>
+
+        {exportError && (
+          <div
+            role="alert"
+            className="rounded-lg border border-[rgba(255,61,61,0.4)] bg-[rgba(255,61,61,0.1)] px-2.5 py-2 text-[10.5px] text-[#ffb3b3]"
+          >
+            {exportError}
+          </div>
+        )}
 
         <div
           className={`rounded-lg border p-3 text-[12px] font-medium leading-snug ${overallBannerClass(areaReport.categories)}`}

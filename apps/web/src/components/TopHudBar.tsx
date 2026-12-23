@@ -37,7 +37,7 @@ function LantawEmblem() {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className="shrink-0"
+      className="shrink-0 max-md:h-6 max-md:w-6"
     >
       <circle cx="18" cy="18" r="16" stroke="#d4af37" strokeOpacity="0.48" strokeWidth="1" />
       <circle
@@ -129,13 +129,13 @@ export function TopHudBar() {
   const statusText = `${copy.hud.statusPrefix} ${connectivity.label}`;
 
   return (
-    <header className="pointer-events-none fixed left-3.5 right-3.5 top-3 z-30 flex items-start justify-between gap-3">
+    <header className="pointer-events-none fixed left-3.5 right-3.5 top-3 z-30 flex items-start justify-between gap-3 max-md:left-2 max-md:right-2 max-md:top-2 max-md:flex-wrap max-md:items-center max-md:gap-1.5">
       {/* Top-left brand identity */}
-      <div className="lantaw-glass pointer-events-auto flex items-center gap-3 rounded-lg px-3.5 py-2">
+      <div className="lantaw-glass pointer-events-auto flex items-center gap-3 rounded-lg px-3.5 py-2 max-md:gap-2 max-md:px-2.5 max-md:py-1.5">
         <LantawEmblem />
         <div className="flex flex-col leading-none">
           <div className="flex items-baseline gap-2.5">
-            <h1 className="font-mono-hud text-[16px] font-semibold tracking-[0.28em] text-[#f5f0e0]">
+            <h1 className="font-mono-hud text-[16px] font-semibold tracking-[0.28em] text-[#f5f0e0] max-md:text-[13px] max-md:tracking-[0.2em]">
               LANTAW
             </h1>
             <span className="font-mono-hud hidden text-[9px] font-medium tracking-[0.2em] text-[#d4af37] sm:inline">
@@ -159,19 +159,19 @@ export function TopHudBar() {
       </div>
 
       {/* Top-right telemetry status strip */}
-      <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
-        <div className="lantaw-glass font-mono-hud flex items-center gap-3 rounded-lg px-3 py-1.5 text-[10px] tracking-[0.1em]">
-          <span className="text-[#e8e6e0]">
+      <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 max-md:gap-1.5">
+        <div className="lantaw-glass font-mono-hud flex items-center gap-3 rounded-lg px-3 py-1.5 text-[10px] tracking-[0.1em] max-md:gap-2 max-md:px-2 max-md:py-1 max-md:text-[9px]">
+          <span className="hidden text-[#e8e6e0] sm:inline">
             <span className="text-[#9b978e]">PHT </span>
             {phtTime}
           </span>
-          <span className="h-3 w-px bg-[rgba(212,175,55,0.24)]" aria-hidden="true" />
+          <span className="hidden h-3 w-px bg-[rgba(212,175,55,0.24)] sm:inline" aria-hidden="true" />
           <span className={`inline-flex items-center gap-1.5 font-medium ${statusStyle.text}`}>
             <span className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`} aria-hidden="true" />
             {statusText}
           </span>
-          <span className="h-3 w-px bg-[rgba(212,175,55,0.24)]" aria-hidden="true" />
-          <span className="font-medium text-[#00e5ff]">
+          <span className="hidden h-3 w-px bg-[rgba(212,175,55,0.24)] sm:inline" aria-hidden="true" />
+          <span className="hidden font-medium text-[#00e5ff] sm:inline">
             {activeLayers.size} {copy.hud.layersLabel}
           </span>
         </div>
@@ -204,7 +204,7 @@ export function TopHudBar() {
         <button
           type="button"
           onClick={() => setActiveDrawer('alerts')}
-          className={`lantaw-glass font-mono-hud inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-medium tracking-[0.09em] transition-colors hover:brightness-110 ${volcanoToneClass}`}
+          className={`lantaw-glass font-mono-hud inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[10px] font-medium tracking-[0.09em] transition-colors hover:brightness-110 max-md:px-2 max-md:py-1 max-md:text-[9px] ${volcanoToneClass}`}
           title={
             volcanoBadge.tone === 'unavailable'
               ? `Mt. Hibok-Hibok status unavailable — open Live Alerts (I) or verify at ${volcanoBadge.href}`

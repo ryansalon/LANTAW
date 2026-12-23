@@ -219,10 +219,10 @@ export function LeftLayerRail() {
   return (
     <nav
       aria-label="Map layer categories"
-      className="fixed left-3.5 top-1/2 z-30 flex -translate-y-1/2 items-center"
+      className="fixed left-3.5 top-1/2 z-30 flex items-center md:-translate-y-1/2 max-md:left-2 max-md:top-[104px]"
     >
       {/* Vertical ~44px floating rail */}
-      <div className="lantaw-glass flex w-[44px] flex-col items-center gap-1 rounded-xl py-1.5">
+      <div className="lantaw-glass flex w-[44px] flex-col items-center gap-1 rounded-xl py-1.5 max-md:w-[40px] max-md:py-1">
         {LAYER_CATEGORIES.map((category) => {
           const Icon = category.icon;
           const activeCount = category.layers.filter((l) => activeLayers.has(l.id)).length;
@@ -236,7 +236,7 @@ export function LeftLayerRail() {
               aria-label={`${category.shortLabel} (${activeCount} active)`}
               aria-expanded={isOpen}
               title={category.title}
-              className={`group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors ${
+              className={`group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg transition-colors max-md:h-9 max-md:w-8 ${
                 isOpen
                   ? 'bg-[rgba(212,175,55,0.16)] text-[#f0d060]'
                   : 'text-[#e8e6e0]/80 hover:bg-[rgba(245,240,224,0.08)] hover:text-[#f5f0e0]'
@@ -259,11 +259,11 @@ export function LeftLayerRail() {
         })}
       </div>
 
-      {/* Floating glass flyout popover */}
+      {/* Floating glass flyout popover (bottom sheet on mobile <768px) */}
       {currentCategory && (
         <aside
           aria-label={currentCategory.title}
-          className="lantaw-glass-elevated absolute left-[54px] top-1/2 w-[274px] -translate-y-1/2 rounded-xl p-3.5"
+          className="lantaw-glass-elevated absolute rounded-xl p-3.5 md:left-[54px] md:top-1/2 md:w-[274px] md:-translate-y-1/2 max-md:fixed max-md:inset-x-2 max-md:bottom-9 max-md:top-auto max-md:z-40 max-md:flex max-md:max-h-[60vh] max-md:flex-col"
         >
           <div className="flex items-center justify-between border-b border-[rgba(212,175,55,0.2)] pb-2.5">
             <div className="flex items-center gap-2">

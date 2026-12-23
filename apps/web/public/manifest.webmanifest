@@ -1,0 +1,25 @@
+{
+  "name": "LANTAW — Camiguin Island Awareness Twin",
+  "short_name": "LANTAW",
+  "description": "Camiguin Island 3D Hazard & Situational Awareness Digital Twin",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#04040a",
+  "theme_color": "#04040a",
+  "icons": [
+    {
+      "src": "/icons/lantaw-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/lantaw-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

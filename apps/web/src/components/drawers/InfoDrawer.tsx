@@ -3,9 +3,19 @@ import {
   AlertTriangle,
   Database,
   ExternalLink,
+  HardDriveDownload,
   Languages,
   ShieldAlert,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  getOfflineCacheStatus,
+  LANTAW_DATA_FILENAMES,
+  precacheIslandData,
+  type OfflineCacheStatus,
+} from '../../lib/pwa';
 import {
   formatPhtTimestamp,
   sanitizeExternalUrl,
@@ -62,6 +72,52 @@ export function InfoDrawer() {
   const copy = getUiCopy(lang);
   const manifest = datasets?.manifest ?? null;
   const generatedLabel = formatPhtTimestamp(manifest?.generatedAt);
+  const [cacheStatus, setCacheStatus] = useState<OfflineCacheStatus>({
+    supported: false,
+    registered: false,
+    cachedDataFiles: 0,
+    totalDataFiles: LANTAW_DATA_FILENAMES.length,
+    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+  });
+  const [precaching, setPrecaching] = useState(false);
+  const [precacheNote, setPrecacheNote] = useState<{
+    tone: 'ok' | 'warn';
+    text: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const refreshStatus = () => {
+      void getOfflineCacheStatus().then((status) => {
+        if (active) setCacheStatus(status);
+      });
+    };
+    refreshStatus();
+    window.addEventListener('online', refreshStatus);
+    window.addEventListener('offline', refreshStatus);
+    return () => {
+      active = false;
+      window.removeEventListener('online', refreshStatus);
+      window.removeEventListener('offline', refreshStatus);
+    };
+  }, []);
+
+  const handlePrecacheData = async () => {
+    setPrecaching(true);
+    setPrecacheNote(null);
+    try {
+      const result = await precacheIslandData();
+      const updated = await getOfflineCacheStatus();
+      setCacheStatus(updated);
+      if (result.failedUrls.length === 0 && result.cachedCount === result.totalCount) {
+        setPrecacheNote({ tone: 'ok', text: copy.info.precacheComplete });
+      } else {
+        setPrecacheNote({ tone: 'warn', text: copy.info.precachePartial });
+      }
+    } finally {
+      setPrecaching(false);
+    }
+  };
 
   return (
     <div className="space-y-3">
@@ -88,6 +144,84 @@ export function InfoDrawer() {
           <span>{copy.info.translationNote}</span>
         </div>
       )}
+
+      {/* Offline Resilience / PWA Cache Status */}
+      <div className="space-y-2 rounded-lg border border-[rgba(0,229,255,0.28)] bg-[rgba(4,4,10,0.52)] p-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            {cacheStatus.isOnline ? (
+              <Wifi className="h-3.5 w-3.5 text-[#00e676]" />
+            ) : (
+              <WifiOff className="h-3.5 w-3.5 text-[#ff9500]" />
+            )}
+            <span className="font-mono-hud text-[9.5px] font-semibold tracking-[0.14em] text-[#f5f0e0]">
+              {copy.info.offlineTitle}
+            </span>
+          </div>
+          <span
+            className={`font-mono-hud rounded border px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.1em] ${
+              cacheStatus.isOnline
+                ? 'border-[rgba(0,230,118,0.4)] bg-[rgba(0,230,118,0.12)] text-[#00e676]'
+                : 'border-[rgba(255,149,0,0.44)] bg-[rgba(255,149,0,0.12)] text-[#ffb347]'
+            }`}
+          >
+            {cacheStatus.isOnline ? copy.info.onlineBadge : copy.info.offlineBadge}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 rounded border border-[rgba(245,240,224,0.08)] bg-[rgba(8,10,20,0.62)] px-2.5 py-2">
+          <div>
+            <div className="font-mono-hud text-[8.5px] tracking-[0.1em] text-[#9b978e]">
+              {copy.info.cachedFilesLabel}
+            </div>
+            <div className="font-mono-hud mt-0.5 text-[12px] font-semibold text-[#00e5ff]">
+              {cacheStatus.cachedDataFiles} / {cacheStatus.totalDataFiles}
+            </div>
+          </div>
+          <span
+            className={`font-mono-hud rounded border px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.1em] ${
+              cacheStatus.registered
+                ? 'border-[rgba(0,229,255,0.4)] bg-[rgba(0,229,255,0.1)] text-[#00e5ff]'
+                : 'border-[rgba(245,240,224,0.16)] bg-[rgba(245,240,224,0.05)] text-[#9b978e]'
+            }`}
+          >
+            {!cacheStatus.supported
+              ? copy.info.swUnsupportedBadge
+              : cacheStatus.registered
+                ? copy.info.swActiveBadge
+                : copy.info.swPendingBadge}
+          </span>
+        </div>
+
+        <p className="text-[10.5px] leading-relaxed text-[#9b978e]">
+          {copy.info.offlineHint}
+        </p>
+
+        <button
+          type="button"
+          disabled={precaching || !cacheStatus.supported}
+          onClick={() => void handlePrecacheData()}
+          className="font-mono-hud inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#d4af37] bg-[rgba(212,175,55,0.14)] px-3 py-2 text-[10px] font-semibold tracking-[0.1em] text-[#f0d060] transition-colors hover:bg-[rgba(212,175,55,0.24)] disabled:cursor-not-allowed disabled:border-[rgba(245,240,224,0.16)] disabled:bg-[rgba(4,4,10,0.45)] disabled:text-[#9b978e]"
+        >
+          <HardDriveDownload className="h-3.5 w-3.5" />
+          <span>
+            {precaching ? copy.info.precachingButton : copy.info.precacheButton}
+          </span>
+        </button>
+
+        {precacheNote && (
+          <div
+            role="status"
+            className={`rounded border px-2.5 py-1.5 text-[10.5px] leading-snug ${
+              precacheNote.tone === 'ok'
+                ? 'border-[rgba(0,230,118,0.34)] bg-[rgba(0,230,118,0.08)] text-[#8ef5c0]'
+                : 'border-[rgba(255,149,0,0.4)] bg-[rgba(255,149,0,0.1)] text-[#ffc978]'
+            }`}
+          >
+            {precacheNote.text}
+          </div>
+        )}
+      </div>
 
       {/* Live dataset-manifest.json availability table */}
       <div className="space-y-2 rounded-lg border border-[rgba(212,175,55,0.22)] bg-[rgba(4,4,10,0.5)] p-3">
