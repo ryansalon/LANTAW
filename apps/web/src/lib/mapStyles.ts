@@ -49,6 +49,14 @@ export function resolveTerrainTileUrl(
 
 export const BASEMAP_NIGHT_REF_LAYER_ID = 'lantaw-basemap-night-ref';
 
+/**
+ * Native Esri tile coverage over Camiguin Island & the Bohol Sea caps at z=16
+ * (z>=17 returns gray "Map data not yet available" placeholder PNGs).
+ * Capping raster source maxzoom lets MapLibre smoothly overzoom crisp z=16 tiles
+ * all the way to street level without ever showing placeholder tiles.
+ */
+export const ESRI_CAMIGUIN_MAX_ZOOM = 16;
+
 const BASEMAP_SOURCES: Record<BasemapMode, SourceSpecification> = {
   night: {
     type: 'raster',
@@ -56,7 +64,7 @@ const BASEMAP_SOURCES: Record<BasemapMode, SourceSpecification> = {
       'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
     ],
     tileSize: 256,
-    maxzoom: 16,
+    maxzoom: ESRI_CAMIGUIN_MAX_ZOOM,
     attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap contributors',
   },
   sat: {
@@ -65,7 +73,7 @@ const BASEMAP_SOURCES: Record<BasemapMode, SourceSpecification> = {
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     ],
     tileSize: 256,
-    maxzoom: 19,
+    maxzoom: ESRI_CAMIGUIN_MAX_ZOOM,
     attribution: 'Source: Esri, Maxar, Earthstar Geographics, GIS User Community',
   },
   civic: {
@@ -74,7 +82,7 @@ const BASEMAP_SOURCES: Record<BasemapMode, SourceSpecification> = {
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
     ],
     tileSize: 256,
-    maxzoom: 19,
+    maxzoom: ESRI_CAMIGUIN_MAX_ZOOM,
     attribution: 'Tiles © Esri — Esri, DeLorme, NAVTEQ, TomTom, USGS, © OpenStreetMap contributors',
   },
 };
@@ -85,7 +93,7 @@ const BASEMAP_NIGHT_REF_SOURCE: SourceSpecification = {
     'https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
   ],
   tileSize: 256,
-  maxzoom: 16,
+  maxzoom: 15,
   attribution: 'Tiles © Esri',
 };
 
