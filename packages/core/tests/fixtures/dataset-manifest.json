@@ -1,0 +1,61 @@
+{
+  "generatedAt": "2026-12-22T00:00:00.000Z",
+  "datasetMode": "dev_fixture",
+  "categories": {
+    "flood": {
+      "status": "available",
+      "agencies": [
+        "UP NOAH"
+      ],
+      "referenceYear": 2023,
+      "note": "Bundled Camiguin dev fixture representing 5/25/100-year flood polygons. Replace via GIS pipeline for official extracts."
+    },
+    "landslide": {
+      "status": "available",
+      "agencies": [
+        "UP NOAH",
+        "MGB"
+      ],
+      "referenceYear": 2023,
+      "note": "Bundled Camiguin dev fixture including an overlapping UP NOAH Moderate and MGB High zone."
+    },
+    "storm_surge": {
+      "status": "available",
+      "agencies": [
+        "UP NOAH"
+      ],
+      "referenceYear": 2023,
+      "note": "Bundled Camiguin dev fixture representing storm surge advisory levels 1–4."
+    },
+    "volcanic": {
+      "status": "available",
+      "agencies": [
+        "DOST-PHIVOLCS"
+      ],
+      "referenceYear": 2021,
+      "note": "Bundled Camiguin dev fixture representing Mt. Hibok-Hibok pyroclastic, lava, lahar, and tephra zones."
+    }
+  },
+  "files": {
+    "boundaries": {
+      "path": "/data/camiguin-boundaries.geojson",
+      "description": "5 Camiguin municipalities and 13 representative coastal/highland barangays (dev fixture)."
+    },
+    "hazardsQuery": {
+      "path": "/data/camiguin-hazards-query.geojson",
+      "description": "Simplified polygon hazard query dataset covering flood, landslide, storm surge, and volcanic zones (dev fixture)."
+    },
+    "poi": {
+      "path": "/data/camiguin-poi.geojson",
+      "description": "OSM-referenced hospitals, schools, barangay halls, ports, airport, and landmarks (osm_unverified)."
+    },
+    "roads": {
+      "path": "/data/camiguin-roads.geojson",
+      "description": "Connected circumferential Camiguin ring road and 3 snapped inland barangay spurs (dev fixture)."
+    },
+    "history": {
+      "path": "/data/camiguin-history.geojson",
+      "description": "Illustrative 1951 Mt. Hibok-Hibok and 1871 Old Vulcan / Sunken Cemetery historical overlays."
+    }
+  }
+}

@@ -23,7 +23,7 @@ import {
 } from '../src/index';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '../../../apps/web/public/data');
+const DATA_DIR = path.resolve(__dirname, './fixtures');
 
 function loadJson<T>(filename: string): T {
   const fullPath = path.join(DATA_DIR, filename);
@@ -286,6 +286,71 @@ describe('evaluateAreaRisk', () => {
       manifest: baseManifest,
     });
     expect(report).toBeNull();
+  });
+
+  it('supports MultiPolygon boundaries (e.g., coastal barangay with offshore islet)', () => {
+    const multiBoundaries: BoundaryFeatureCollection = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            id: 'brgy-mambajao-yumbing-multi',
+            name: 'Yumbing',
+            level: 'barangay',
+            municipality: 'Mambajao',
+            psgc_code: '1001804015',
+            center: [124.655, 9.235],
+          },
+          geometry: {
+            type: 'MultiPolygon',
+            coordinates: [
+              [
+                [
+                  [124.645, 9.225],
+                  [124.665, 9.225],
+                  [124.665, 9.242],
+                  [124.645, 9.242],
+                  [124.645, 9.225],
+                ],
+              ],
+              [
+                [
+                  [124.652, 9.254],
+                  [124.66, 9.254],
+                  [124.66, 9.261],
+                  [124.652, 9.261],
+                  [124.652, 9.254],
+                ],
+              ],
+            ],
+          },
+        },
+      ],
+    };
+
+    const isletPoint = { lat: 9.257, lng: 124.656 };
+    expect(findBarangayAtPoint(isletPoint, multiBoundaries)).toEqual({
+      barangay: 'Yumbing',
+      municipality: 'Mambajao',
+      id: 'brgy-mambajao-yumbing-multi',
+    });
+
+    const pointReport = evaluatePointRisk(
+      { ...isletPoint, elevationM: 2, slopeDeg: 1 },
+      { hazards, boundaries: multiBoundaries, pois, manifest: baseManifest },
+    );
+    expect(pointReport.locationStatus).toBe('on_island');
+    expect(pointReport.barangay).toBe('Yumbing');
+    expect(pointReport.municipality).toBe('Mambajao');
+
+    const areaReport = evaluateAreaRisk('brgy-mambajao-yumbing-multi', {
+      hazards,
+      boundaries: multiBoundaries,
+      manifest: baseManifest,
+    });
+    expect(areaReport).not.toBeNull();
+    expect(areaReport?.name).toBe('Yumbing');
   });
 
   it('supports Cebuano (ceb) localization while keeping omitted lang identical to en', () => {

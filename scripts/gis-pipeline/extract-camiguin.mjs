@@ -13,7 +13,26 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, 'apps/web/public/data');
 
-const VALID_STEPS = ['all', 'terrain', 'base', 'osm', 'noah', 'volcanic'];
+const VALID_STEPS = ['all', 'boundaries', 'terrain', 'base', 'osm', 'noah', 'volcanic'];
+const PSGC_MUNICITIES_URL =
+  'https://raw.githubusercontent.com/faeldon/philippines-json-maps/master/latest/geojson/provdists/medres/municities-provdist-1001800000.0.01.json';
+const CAMIGUIN_MUNICIPALITY_PSGC = Object.freeze([
+  '1001801000',
+  '1001802000',
+  '1001803000',
+  '1001804000',
+  '1001805000',
+]);
+const PSGC_MUNICIPALITY_NAMES = Object.freeze({
+  '1001801000': 'Catarman',
+  '1001802000': 'Guinsiliban',
+  '1001803000': 'Mahinog',
+  '1001804000': 'Mambajao',
+  '1001805000': 'Sagay',
+});
+function psgcBarangayUrl(psgcCode) {
+  return `https://raw.githubusercontent.com/faeldon/philippines-json-maps/master/latest/geojson/municities/medres/bgysubmuns-municity-${psgcCode}.0.01.json`;
+}
 const MAPTERHORN_PLANET_URL = 'https://download.mapterhorn.com/planet.pmtiles';
 const NOAH_HF_DATASET_URL =
   'https://huggingface.co/datasets/bettergovph/project-noah-hazard-maps';
@@ -63,7 +82,7 @@ Usage:
   node scripts/gis-pipeline/extract-camiguin.mjs [options]
 
 Options:
-  --step=<step>           all | terrain | base | osm | noah | volcanic (default: all)
+  --step=<step>           all | boundaries | terrain | base | osm | noah | volcanic (default: all)
   --dry-run               Print planned commands & steps without executing or writing files
   --protomaps-url=<url>   Protomaps planet PMTiles URL for --step=base
   --noah-dir=<dir>        Local directory containing UP NOAH shapefiles/GeoJSONs (from ${NOAH_HF_DATASET_URL})
@@ -300,6 +319,340 @@ function loadJsonIfExists(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
 }
 
+function padPsgc(value) {
+  if (value === undefined || value === null) return '';
+  const digits = String(value).trim().replace(/\D+/g, '');
+  if (!digits) return '';
+  return digits.padStart(10, '0');
+}
+
+function slugifyName(name) {
+  return String(name ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function extractBoundaryName(props, keys) {
+  for (const key of keys) {
+    const raw = props?.[key];
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+      return raw.trim();
+    }
+  }
+  return '';
+}
+
+function ringSignedArea(ring) {
+  let sum = 0;
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    sum += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+  }
+  return sum / 2;
+}
+
+function ringBbox(ring) {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const [x, y] of ring) {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  return [minX, minY, maxX, maxY];
+}
+
+function ringCentroid(ring) {
+  const area = ringSignedArea(ring);
+  if (Math.abs(area) < 1e-12) {
+    const [minX, minY, maxX, maxY] = ringBbox(ring);
+    return [(minX + maxX) / 2, (minY + maxY) / 2];
+  }
+  let cx = 0;
+  let cy = 0;
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    const [x0, y0] = ring[i];
+    const [x1, y1] = ring[i + 1];
+    const cross = x0 * y1 - x1 * y0;
+    cx += (x0 + x1) * cross;
+    cy += (y0 + y1) * cross;
+  }
+  const factor = 1 / (6 * area);
+  return [cx * factor, cy * factor];
+}
+
+function largestPolygonCoords(geometry) {
+  if (geometry.type === 'Polygon') return geometry.coordinates;
+  let best = geometry.coordinates[0];
+  let bestArea = -1;
+  for (const poly of geometry.coordinates) {
+    const area = Math.abs(ringSignedArea(poly[0] ?? []));
+    if (area > bestArea) {
+      bestArea = area;
+      best = poly;
+    }
+  }
+  return best;
+}
+
+function findInteriorPoint(polyCoords) {
+  const polyGeom = { type: 'Polygon', coordinates: polyCoords };
+  const outer = polyCoords[0];
+  const centroid = ringCentroid(outer);
+  const roundedCentroid = [roundCoord(centroid[0]), roundCoord(centroid[1])];
+  if (pointInPolygonGeometry(roundedCentroid, polyGeom)) {
+    return roundedCentroid;
+  }
+
+  const [minX, minY, maxX, maxY] = ringBbox(outer);
+  const steps = 19;
+  let bestPt = null;
+  let bestSpan = -1;
+
+  for (let s = 1; s <= steps; s += 1) {
+    const y = minY + ((maxY - minY) * s) / (steps + 1);
+    const xs = [];
+    for (const ring of polyCoords) {
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+        const [xi, yi] = ring[i];
+        const [xj, yj] = ring[j];
+        if (yi > y !== yj > y) {
+          xs.push(((xj - xi) * (y - yi)) / (yj - yi) + xi);
+        }
+      }
+    }
+    xs.sort((a, b) => a - b);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const span = xs[k + 1] - xs[k];
+      if (span <= bestSpan) continue;
+      const candidate = [roundCoord((xs[k] + xs[k + 1]) / 2), roundCoord(y)];
+      if (pointInPolygonGeometry(candidate, polyGeom)) {
+        bestSpan = span;
+        bestPt = candidate;
+      }
+    }
+  }
+
+  if (bestPt) return bestPt;
+  return [roundCoord((minX + maxX) / 2), roundCoord((minY + maxY) / 2)];
+}
+
+function normalizeRing(rawRing, label) {
+  if (!Array.isArray(rawRing) || rawRing.length < 3) {
+    throw new Error(`${label}: polygon ring must contain at least 3 coordinates`);
+  }
+  const ring = [];
+  for (const pos of rawRing) {
+    if (!Array.isArray(pos) || pos.length < 2) {
+      throw new Error(`${label}: invalid coordinate entry`);
+    }
+    const lng = Number(pos[0]);
+    const lat = Number(pos[1]);
+    if (!inCamiguinBbox(lng, lat)) {
+      throw new Error(
+        `${label}: coordinate [${lng}, ${lat}] is outside CAMIGUIN_BBOX [${BBOX_COMMA}]`,
+      );
+    }
+    ring.push([roundCoord(lng), roundCoord(lat)]);
+  }
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  if (first[0] !== last[0] || first[1] !== last[1]) {
+    ring.push([first[0], first[1]]);
+  }
+  if (ring.length < 4) {
+    throw new Error(`${label}: closed polygon ring must contain at least 4 coordinates`);
+  }
+  return ring;
+}
+
+function normalizeBoundaryGeometry(geometry, label) {
+  if (!geometry || typeof geometry !== 'object') {
+    throw new Error(`${label}: missing geometry`);
+  }
+  if (geometry.type === 'Polygon') {
+    if (!Array.isArray(geometry.coordinates) || geometry.coordinates.length === 0) {
+      throw new Error(`${label}: Polygon has no rings`);
+    }
+    return {
+      type: 'Polygon',
+      coordinates: geometry.coordinates.map((ring, idx) =>
+        normalizeRing(ring, `${label} ring[${idx}]`),
+      ),
+    };
+  }
+  if (geometry.type === 'MultiPolygon') {
+    if (!Array.isArray(geometry.coordinates) || geometry.coordinates.length === 0) {
+      throw new Error(`${label}: MultiPolygon has no polygons`);
+    }
+    return {
+      type: 'MultiPolygon',
+      coordinates: geometry.coordinates.map((poly, pIdx) => {
+        if (!Array.isArray(poly) || poly.length === 0) {
+          throw new Error(`${label} polygon[${pIdx}]: empty polygon`);
+        }
+        return poly.map((ring, rIdx) =>
+          normalizeRing(ring, `${label} polygon[${pIdx}] ring[${rIdx}]`),
+        );
+      }),
+    };
+  }
+  throw new Error(
+    `${label}: unsupported geometry type "${String(geometry.type)}" (expected Polygon or MultiPolygon)`,
+  );
+}
+
+/**
+ * Normalize PSA/PSGC municipality and barangay GeoJSONs from `faeldon/philippines-json-maps`
+ * into LANTAW's `BoundaryFeatureCollection`, preserving `Polygon | MultiPolygon` geometries
+ * (for offshore islets such as White Island and Mantigue Island).
+ */
+export function normalizePsgcBoundaries(municityGeoJson, barangayGeoJsons = []) {
+  if (!municityGeoJson || !Array.isArray(municityGeoJson.features)) {
+    throw new Error('municityGeoJson must be a GeoJSON FeatureCollection with a features array.');
+  }
+  if (!Array.isArray(barangayGeoJsons)) {
+    throw new Error('barangayGeoJsons must be an array of GeoJSON FeatureCollections.');
+  }
+
+  const muniNameByPsgc = new Map(Object.entries(PSGC_MUNICIPALITY_NAMES));
+  const usedIds = new Set();
+  const makeUniqueId = (baseId, psgcCode) => {
+    if (!usedIds.has(baseId)) {
+      usedIds.add(baseId);
+      return baseId;
+    }
+    const fallback = psgcCode ? `${baseId}-${psgcCode}` : `${baseId}-${usedIds.size + 1}`;
+    usedIds.add(fallback);
+    return fallback;
+  };
+
+  const municipalities = [];
+  for (const [idx, rawFeature] of municityGeoJson.features.entries()) {
+    const props = rawFeature?.properties ?? {};
+    const psgcCode = padPsgc(
+      props.adm3_psgc ?? props.ADM3_PSGC ?? props.psgc_code ?? props.psgc ?? props.code,
+    );
+    const muniName = extractBoundaryName(props, [
+      'adm3_en',
+      'ADM3_EN',
+      'municipality',
+      'name',
+      'NAME_3',
+    ]);
+    if (!muniName) {
+      throw new Error(`municipality[${idx}]: missing municipality name property`);
+    }
+    if (psgcCode) {
+      muniNameByPsgc.set(psgcCode, muniName);
+    }
+    const geometry = normalizeBoundaryGeometry(
+      rawFeature.geometry,
+      `municipality:${muniName}`,
+    );
+    const center = findInteriorPoint(largestPolygonCoords(geometry));
+    const id = makeUniqueId(`muni-${slugifyName(muniName) || idx}`, psgcCode);
+
+    municipalities.push({
+      type: 'Feature',
+      properties: {
+        id,
+        name: muniName,
+        level: 'municipality',
+        municipality: muniName,
+        ...(psgcCode ? { psgc_code: psgcCode } : {}),
+        center,
+      },
+      geometry,
+    });
+  }
+
+  const barangays = [];
+  for (const [fcIdx, fc] of barangayGeoJsons.entries()) {
+    if (!fc || !Array.isArray(fc.features)) {
+      throw new Error(`barangayGeoJsons[${fcIdx}] must be a GeoJSON FeatureCollection.`);
+    }
+    for (const [idx, rawFeature] of fc.features.entries()) {
+      const props = rawFeature?.properties ?? {};
+      const geoLevel =
+        typeof props.geo_level === 'string' ? props.geo_level.trim().toLowerCase() : '';
+      if (geoLevel && geoLevel !== 'bgy' && geoLevel !== 'barangay') {
+        continue;
+      }
+
+      const psgcCode = padPsgc(
+        props.adm4_psgc ?? props.ADM4_PSGC ?? props.psgc_code ?? props.psgc ?? props.code,
+      );
+      const muniPsgcFromProps = padPsgc(props.adm3_psgc ?? props.ADM3_PSGC);
+      const derivedMuniPsgc =
+        psgcCode.length === 10 ? `${psgcCode.slice(0, 7)}000` : '';
+      const municipality =
+        muniNameByPsgc.get(muniPsgcFromProps) ||
+        muniNameByPsgc.get(derivedMuniPsgc) ||
+        extractBoundaryName(props, ['adm3_en', 'ADM3_EN', 'municipality', 'NAME_3']);
+      if (!municipality) {
+        throw new Error(
+          `barangayGeoJsons[${fcIdx}][${idx}]: unable to resolve parent municipality`,
+        );
+      }
+
+      const brgyName = extractBoundaryName(props, [
+        'adm4_en',
+        'ADM4_EN',
+        'name',
+        'NAME_4',
+        'barangay',
+      ]);
+      if (!brgyName) {
+        throw new Error(
+          `barangayGeoJsons[${fcIdx}][${idx}]: missing barangay name property`,
+        );
+      }
+
+      const geometry = normalizeBoundaryGeometry(
+        rawFeature.geometry,
+        `barangay:${municipality}/${brgyName}`,
+      );
+      const center = findInteriorPoint(largestPolygonCoords(geometry));
+      const muniSlug = slugifyName(municipality) || 'unknown';
+      const brgySlug = slugifyName(brgyName) || String(idx);
+      const id = makeUniqueId(`brgy-${muniSlug}-${brgySlug}`, psgcCode);
+
+      barangays.push({
+        type: 'Feature',
+        properties: {
+          id,
+          name: brgyName,
+          level: 'barangay',
+          municipality,
+          ...(psgcCode ? { psgc_code: psgcCode } : {}),
+          center,
+        },
+        geometry,
+      });
+    }
+  }
+
+  const sortByPsgcThenId = (a, b) => {
+    const codeA = a.properties.psgc_code ?? '';
+    const codeB = b.properties.psgc_code ?? '';
+    if (codeA !== codeB) return codeA.localeCompare(codeB);
+    return a.properties.id.localeCompare(b.properties.id);
+  };
+  municipalities.sort(sortByPsgcThenId);
+  barangays.sort(sortByPsgcThenId);
+
+  return {
+    type: 'FeatureCollection',
+    features: [...municipalities, ...barangays],
+  };
+}
+
 function buildOverpassQuery() {
   const bbox = `${MIN_LAT},${MIN_LNG},${MAX_LAT},${MAX_LNG}`;
   return `[out:json][timeout:60];
@@ -309,8 +662,10 @@ function buildOverpassQuery() {
   node["aeroway"="aerodrome"](${bbox});
   way["aeroway"="aerodrome"](${bbox});
   node["man_made"="pier"](${bbox});
+  way["man_made"="pier"](${bbox});
   node["tourism"="attraction"](${bbox});
   node["historic"](${bbox});
+  way["historic"](${bbox});
   way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential)$"](${bbox});
 );
 out body center geom;`;
@@ -328,6 +683,26 @@ function mapOsmPoiCategory(tags = {}) {
   return null;
 }
 
+function minDistanceMetersToGeometry(lng, lat, geometry) {
+  if (!geometry) return Number.POSITIVE_INFINITY;
+  const polys =
+    geometry.type === 'Polygon'
+      ? [geometry.coordinates]
+      : geometry.type === 'MultiPolygon'
+        ? geometry.coordinates
+        : [];
+  let minDist = Number.POSITIVE_INFINITY;
+  for (const poly of polys) {
+    for (const ring of poly) {
+      for (const pos of ring) {
+        const d = haversineMeters([lng, lat], pos);
+        if (d < minDist) minDist = d;
+      }
+    }
+  }
+  return minDist;
+}
+
 function resolveAdminLocation(lng, lat, boundariesFc) {
   if (!boundariesFc || !Array.isArray(boundariesFc.features)) {
     return { municipality: 'Unknown', barangay: 'Unassigned' };
@@ -343,6 +718,37 @@ function resolveAdminLocation(lng, lat, boundariesFc) {
       municipality = feature.properties.name || municipality;
     }
   }
+
+  // Fallback for coastal piers/ports extending slightly past simplified medres shorelines.
+  if (barangay === 'Unassigned' || municipality === 'Unknown') {
+    const MAX_SNAP_M = 1500;
+    let bestBrgy = null;
+    let bestBrgyDist = MAX_SNAP_M;
+    let bestMuni = null;
+    let bestMuniDist = MAX_SNAP_M;
+
+    for (const feature of boundariesFc.features) {
+      const dist = minDistanceMetersToGeometry(lng, lat, feature.geometry);
+      if (feature.properties?.level === 'barangay' && dist <= bestBrgyDist) {
+        bestBrgyDist = dist;
+        bestBrgy = feature;
+      } else if (feature.properties?.level === 'municipality' && dist <= bestMuniDist) {
+        bestMuniDist = dist;
+        bestMuni = feature;
+      }
+    }
+
+    if (barangay === 'Unassigned' && bestBrgy) {
+      barangay = bestBrgy.properties.name || barangay;
+      if (municipality === 'Unknown') {
+        municipality = bestBrgy.properties.municipality || municipality;
+      }
+    }
+    if (municipality === 'Unknown' && bestMuni) {
+      municipality = bestMuni.properties.name || municipality;
+    }
+  }
+
   return { municipality, barangay };
 }
 
@@ -354,8 +760,32 @@ export function normalizeOsmResponse(data, boundariesFc, hazardsFc) {
   for (const el of elements) {
     const category = mapOsmPoiCategory(el.tags);
     if (!category) continue;
-    const lng = el.lon ?? el.center?.lon;
-    const lat = el.lat ?? el.center?.lat;
+    let lng = el.lon ?? el.center?.lon;
+    let lat = el.lat ?? el.center?.lat;
+    if ((lng === undefined || lat === undefined) && el.bounds) {
+      lng = (Number(el.bounds.minlon) + Number(el.bounds.maxlon)) / 2;
+      lat = (Number(el.bounds.minlat) + Number(el.bounds.maxlat)) / 2;
+    }
+    if (
+      (lng === undefined || lat === undefined) &&
+      Array.isArray(el.geometry) &&
+      el.geometry.length > 0
+    ) {
+      let sumLon = 0;
+      let sumLat = 0;
+      let count = 0;
+      for (const pt of el.geometry) {
+        if (Number.isFinite(pt?.lon) && Number.isFinite(pt?.lat)) {
+          sumLon += pt.lon;
+          sumLat += pt.lat;
+          count += 1;
+        }
+      }
+      if (count > 0) {
+        lng = sumLon / count;
+        lat = sumLat / count;
+      }
+    }
     if (!inCamiguinBbox(lng, lat)) continue;
     const name = el.tags?.name?.trim();
     if (!name) continue;
@@ -393,7 +823,7 @@ export function normalizeOsmResponse(data, boundariesFc, hazardsFc) {
     });
   }
 
-  // Count node usage across road ways so shared junctions become exact split endpoints.
+  // Split each highway way into contiguous in-bbox runs with consecutive duplicates removed.
   const highwayWays = elements.filter(
     (el) =>
       el.type === 'way' &&
@@ -401,24 +831,41 @@ export function normalizeOsmResponse(data, boundariesFc, hazardsFc) {
       Array.isArray(el.geometry) &&
       el.geometry.length >= 2,
   );
+  const preparedWays = [];
   const nodeCounts = new Map();
+
   for (const way of highwayWays) {
+    const runs = [];
+    let currentRun = [];
     for (const pt of way.geometry) {
-      if (!inCamiguinBbox(pt.lon, pt.lat)) continue;
-      const key = coordKey(pt.lon, pt.lat);
-      nodeCounts.set(key, (nodeCounts.get(key) ?? 0) + 1);
+      if (!inCamiguinBbox(pt.lon, pt.lat)) {
+        if (currentRun.length >= 2) runs.push(currentRun);
+        currentRun = [];
+        continue;
+      }
+      const rounded = [roundCoord(pt.lon), roundCoord(pt.lat)];
+      const prev = currentRun[currentRun.length - 1];
+      if (prev && coordKey(prev[0], prev[1]) === coordKey(rounded[0], rounded[1])) {
+        continue;
+      }
+      currentRun.push(rounded);
     }
+    if (currentRun.length >= 2) runs.push(currentRun);
+    if (runs.length === 0) continue;
+
+    for (const run of runs) {
+      for (const coord of run) {
+        const key = coordKey(coord[0], coord[1]);
+        nodeCounts.set(key, (nodeCounts.get(key) ?? 0) + 1);
+      }
+    }
+    preparedWays.push({ way, runs });
   }
 
   const hazardFeatures = Array.isArray(hazardsFc?.features) ? hazardsFc.features : [];
   const roads = [];
 
-  for (const way of highwayWays) {
-    const snapped = way.geometry
-      .filter((pt) => inCamiguinBbox(pt.lon, pt.lat))
-      .map((pt) => [roundCoord(pt.lon), roundCoord(pt.lat)]);
-    if (snapped.length < 2) continue;
-
+  for (const { way, runs } of preparedWays) {
     const highwayClass = way.tags.highway;
     const rawName = way.tags.name?.trim() || `Camiguin Road (${highwayClass})`;
     const isCircumferential =
@@ -426,53 +873,55 @@ export function normalizeOsmResponse(data, boundariesFc, hazardsFc) {
       highwayClass === 'primary' ||
       /circumferential|national highway/i.test(rawName);
 
-    let segStart = 0;
     let segIdx = 0;
-    for (let i = 1; i < snapped.length; i += 1) {
-      const key = coordKey(snapped[i][0], snapped[i][1]);
-      const isSharedJunction = (nodeCounts.get(key) ?? 0) > 1;
-      const isEnd = i === snapped.length - 1;
-      if (!isSharedJunction && !isEnd) continue;
+    for (const snapped of runs) {
+      let segStart = 0;
+      for (let i = 1; i < snapped.length; i += 1) {
+        const key = coordKey(snapped[i][0], snapped[i][1]);
+        const isSharedJunction = (nodeCounts.get(key) ?? 0) > 1;
+        const isEnd = i === snapped.length - 1;
+        if (!isSharedJunction && !isEnd) continue;
 
-      const coords = snapped.slice(segStart, i + 1);
-      segStart = i;
-      if (coords.length < 2) continue;
-      if (
-        coordKey(coords[0][0], coords[0][1]) ===
-        coordKey(coords[coords.length - 1][0], coords[coords.length - 1][1]) &&
-        coords.length === 2
-      ) {
-        continue;
+        const coords = snapped.slice(segStart, i + 1);
+        segStart = i;
+        if (coords.length < 2) continue;
+        if (
+          coordKey(coords[0][0], coords[0][1]) ===
+            coordKey(coords[coords.length - 1][0], coords[coords.length - 1][1]) &&
+          coords.length === 2
+        ) {
+          continue;
+        }
+
+        const hazards = [
+          ...new Set(
+            hazardFeatures
+              .filter(
+                (h) =>
+                  h.properties?.hazard_category &&
+                  lineIntersectsPolygonGeometry(coords, h.geometry),
+              )
+              .map((h) => h.properties.hazard_category),
+          ),
+        ].sort();
+
+        roads.push({
+          type: 'Feature',
+          properties: {
+            edge_id: `osm-way-${way.id}-${segIdx}`,
+            name: rawName,
+            highway_class: highwayClass,
+            is_circumferential: isCircumferential,
+            length_m: computeLineLengthMeters(coords),
+            hazards,
+          },
+          geometry: {
+            type: 'LineString',
+            coordinates: coords,
+          },
+        });
+        segIdx += 1;
       }
-
-      const hazards = [
-        ...new Set(
-          hazardFeatures
-            .filter(
-              (h) =>
-                h.properties?.hazard_category &&
-                lineIntersectsPolygonGeometry(coords, h.geometry),
-            )
-            .map((h) => h.properties.hazard_category),
-        ),
-      ].sort();
-
-      roads.push({
-        type: 'Feature',
-        properties: {
-          edge_id: `osm-way-${way.id}-${segIdx}`,
-          name: rawName,
-          highway_class: highwayClass,
-          is_circumferential: isCircumferential,
-          length_m: computeLineLengthMeters(coords),
-          hazards,
-        },
-        geometry: {
-          type: 'LineString',
-          coordinates: coords,
-        },
-      });
-      segIdx += 1;
     }
   }
 
@@ -754,6 +1203,61 @@ export function updateDatasetManifest(outDir, options = {}) {
   console.log(`Updated manifest: ${manifestPath}`);
 }
 
+async function fetchJsonOrThrow(url, label) {
+  const response = await fetch(url, {
+    headers: {
+      'User-Agent': 'LANTAW-Camiguin-GIS-Pipeline/0.1',
+    },
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!response.ok) {
+    throw new Error(`${label} request failed (${url}): ${response.status} ${response.statusText}`);
+  }
+  return response.json();
+}
+
+async function runBoundariesStep(opts, fileUpdates) {
+  console.log('\n[step: boundaries] PSA/PSGC (faeldon/philippines-json-maps) -> camiguin-boundaries.geojson');
+  const outPath = path.join(opts.outDir, 'camiguin-boundaries.geojson');
+  const barangayUrls = CAMIGUIN_MUNICIPALITY_PSGC.map(psgcBarangayUrl);
+
+  if (opts.dryRun) {
+    console.log(`  [dry-run] GET ${PSGC_MUNICITIES_URL}`);
+    for (const url of barangayUrls) {
+      console.log(`  [dry-run] GET ${url}`);
+    }
+    console.log(`  [dry-run] Normalize 5 municipalities + 58 barangays (Polygon | MultiPolygon) inside CAMIGUIN_BBOX -> ${outPath}`);
+    console.log('  [dry-run] Register manifest files.boundaries -> /data/camiguin-boundaries.geojson');
+    return;
+  }
+
+  console.log(`Fetching Camiguin municipalities from ${PSGC_MUNICITIES_URL}...`);
+  const municityFc = await fetchJsonOrThrow(PSGC_MUNICITIES_URL, 'PSGC municipalities');
+  const barangayFcs = [];
+  for (const psgcCode of CAMIGUIN_MUNICIPALITY_PSGC) {
+    const url = psgcBarangayUrl(psgcCode);
+    console.log(`Fetching barangays for ${PSGC_MUNICIPALITY_NAMES[psgcCode]} (${psgcCode})...`);
+    barangayFcs.push(await fetchJsonOrThrow(url, `PSGC barangays (${psgcCode})`));
+  }
+
+  const normalized = normalizePsgcBoundaries(municityFc, barangayFcs);
+  const muniCount = normalized.features.filter((f) => f.properties.level === 'municipality').length;
+  const brgyCount = normalized.features.filter((f) => f.properties.level === 'barangay').length;
+  if (muniCount !== 5) {
+    throw new Error(`Expected 5 Camiguin municipalities, got ${muniCount}.`);
+  }
+  if (brgyCount !== 58) {
+    throw new Error(`Expected 58 Camiguin PSA/PSGC barangays, got ${brgyCount}.`);
+  }
+
+  fs.writeFileSync(outPath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8');
+  console.log(`  Wrote ${muniCount} municipalities and ${brgyCount} barangays -> ${outPath}`);
+  fileUpdates.boundaries = {
+    path: '/data/camiguin-boundaries.geojson',
+    description: `${muniCount} Camiguin municipalities and ${brgyCount} official PSA/PSGC barangays (faeldon/philippines-json-maps medres).`,
+  };
+}
+
 async function runTerrainStep(opts, fileUpdates) {
   console.log('\n[step: terrain] Mapterhorn DEM -> camiguin-terrain.pmtiles');
   const outPath = path.join(opts.outDir, 'camiguin-terrain.pmtiles');
@@ -837,6 +1341,15 @@ async function runOsmStep(opts, fileUpdates) {
     throw new Error(`Overpass API request failed: ${response.status} ${response.statusText}`);
   }
   const data = await response.json();
+  if (typeof data?.remark === 'string' && data.remark.trim().length > 0) {
+    if (/error|timed? out|out of memory|abort|limit/i.test(data.remark)) {
+      throw new Error(`Overpass API returned error remark: ${data.remark}`);
+    }
+    console.warn(`  Overpass remark: ${data.remark}`);
+  }
+  if (!Array.isArray(data?.elements)) {
+    throw new Error('Overpass API response is missing an elements array.');
+  }
   const boundariesFc = loadJsonIfExists(path.join(opts.outDir, 'camiguin-boundaries.geojson'));
   const hazardsFc = loadJsonIfExists(path.join(opts.outDir, 'camiguin-hazards-query.geojson'));
   const { poiCollection, roadCollection } = normalizeOsmResponse(data, boundariesFc, hazardsFc);
@@ -1133,12 +1646,16 @@ async function main() {
   }
 
   const stepsToRun =
-    opts.step === 'all' ? ['terrain', 'base', 'osm', 'noah', 'volcanic'] : [opts.step];
+    opts.step === 'all'
+      ? ['boundaries', 'terrain', 'base', 'noah', 'volcanic', 'osm']
+      : [opts.step];
   const fileUpdates = {};
   const refreshedCategories = new Set();
 
   for (const step of stepsToRun) {
-    if (step === 'terrain') {
+    if (step === 'boundaries') {
+      await runBoundariesStep(opts, fileUpdates);
+    } else if (step === 'terrain') {
       await runTerrainStep(opts, fileUpdates);
     } else if (step === 'base') {
       await runBaseStep(opts, fileUpdates);

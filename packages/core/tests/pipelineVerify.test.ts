@@ -11,9 +11,11 @@ import {
   inferSeverityLevel,
   inferVolcanicSubType,
   normalizeOsmResponse,
+  normalizePsgcBoundaries,
   parseOgrinfoLayers,
   updateDatasetManifest,
 } from '../../../scripts/gis-pipeline/extract-camiguin.mjs';
+import booleanPointInPolygon from '@turf/boolean-point-in-polygon';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REAL_DATA_DIR = path.resolve(__dirname, '../../../apps/web/public/data');
@@ -310,7 +312,7 @@ describe('extract-camiguin pure helpers', () => {
     ]);
   });
 
-  it('preserves distinct identically named OSM POIs across Camiguin', () => {
+  it('preserves distinct identically named OSM POIs across Camiguin and splits intersecting road ways', () => {
     const data = {
       elements: [
         {
@@ -334,10 +336,29 @@ describe('extract-camiguin pure helpers', () => {
           lon: 124.78,
           tags: { amenity: 'townhall', name: 'Barangay Hall' },
         },
+        {
+          type: 'way',
+          id: 500,
+          tags: { highway: 'primary', name: 'Camiguin Circumferential Road' },
+          geometry: [
+            { lon: 124.71, lat: 9.24 },
+            { lon: 124.72, lat: 9.24 },
+            { lon: 124.73, lat: 9.24 },
+          ],
+        },
+        {
+          type: 'way',
+          id: 501,
+          tags: { highway: 'secondary', name: 'Inland Spur' },
+          geometry: [
+            { lon: 124.72, lat: 9.24 },
+            { lon: 124.72, lat: 9.22 },
+          ],
+        },
       ],
     };
 
-    const { poiCollection } = normalizeOsmResponse(data, null, null);
+    const { poiCollection, roadCollection } = normalizeOsmResponse(data, null, null);
     expect(poiCollection.features).toHaveLength(2);
     expect(poiCollection.features.map((f: { properties: { id: string } }) => f.properties.id)).toEqual([
       'osm-node-101',
@@ -346,6 +367,235 @@ describe('extract-camiguin pure helpers', () => {
     for (const feat of poiCollection.features) {
       expect(feat.properties.verification_status).toBe('osm_unverified');
     }
+    expect(roadCollection.features.map((e: { properties: { edge_id: string } }) => e.properties.edge_id)).toEqual([
+      'osm-way-500-0',
+      'osm-way-500-1',
+      'osm-way-501-0',
+    ]);
+  });
+
+  it('normalizes PSA/PSGC Polygon and MultiPolygon boundaries with interior centers and CAMIGUIN_BBOX validation', () => {
+    const municityFc = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          properties: {
+            adm3_psgc: 1001804000,
+            adm3_en: 'Mambajao',
+            geo_level: 'Mun',
+          },
+          geometry: {
+            type: 'MultiPolygon',
+            coordinates: [
+              [
+                [
+                  [124.64, 9.21],
+                  [124.77, 9.21],
+                  [124.77, 9.25],
+                  [124.64, 9.25],
+                  [124.64, 9.21],
+                ],
+              ],
+              [
+                [
+                  [124.652, 9.255],
+                  [124.66, 9.255],
+                  [124.66, 9.261],
+                  [124.652, 9.261],
+                  [124.652, 9.255],
+                ],
+              ],
+            ],
+          },
+        },
+        {
+          type: 'Feature',
+          properties: {
+            adm3_psgc: 1001803000,
+            adm3_en: 'Mahinog',
+            geo_level: 'Mun',
+          },
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [124.76, 9.13],
+                [124.795, 9.13],
+                [124.795, 9.19],
+                [124.76, 9.19],
+                [124.76, 9.13],
+              ],
+            ],
+          },
+        },
+      ],
+    };
+
+    const barangayFcs = [
+      {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: {
+              adm3_psgc: 1001804000,
+              adm4_psgc: 1001804001,
+              adm4_en: 'Agoho',
+              geo_level: 'Bgy',
+            },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [124.67, 9.23],
+                  [124.7, 9.23],
+                  [124.7, 9.25],
+                  [124.67, 9.25],
+                ],
+              ],
+            },
+          },
+          {
+            type: 'Feature',
+            properties: {
+              adm3_psgc: 1001804000,
+              adm4_psgc: 1001804015,
+              adm4_en: 'Yumbing',
+              geo_level: 'Bgy',
+            },
+            geometry: {
+              type: 'MultiPolygon',
+              coordinates: [
+                [
+                  [
+                    [124.64, 9.22],
+                    [124.665, 9.22],
+                    [124.665, 9.242],
+                    [124.64, 9.242],
+                    [124.64, 9.22],
+                  ],
+                ],
+                [
+                  [
+                    [124.652, 9.255],
+                    [124.66, 9.255],
+                    [124.66, 9.261],
+                    [124.652, 9.261],
+                    [124.652, 9.255],
+                  ],
+                ],
+              ],
+            },
+          },
+          {
+            type: 'Feature',
+            properties: {
+              adm3_psgc: 1001804000,
+              adm4_psgc: 1001804999,
+              adm4_en: 'Ignored SubMun',
+              geo_level: 'SubMun',
+            },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [124.67, 9.23],
+                  [124.68, 9.23],
+                  [124.68, 9.24],
+                  [124.67, 9.24],
+                  [124.67, 9.23],
+                ],
+              ],
+            },
+          },
+        ],
+      },
+      {
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: {
+              adm3_psgc: 1001803000,
+              adm4_psgc: 1001803001,
+              adm4_en: 'Benoni',
+              geo_level: 'Bgy',
+            },
+            geometry: {
+              type: 'MultiPolygon',
+              coordinates: [
+                // Concave C-shape whose bbox midpoint/centroid sits outside the ring.
+                [
+                  [
+                    [124.77, 9.13],
+                    [124.795, 9.13],
+                    [124.795, 9.134],
+                    [124.775, 9.134],
+                    [124.775, 9.146],
+                    [124.795, 9.146],
+                    [124.795, 9.15],
+                    [124.77, 9.15],
+                    [124.77, 9.13],
+                  ],
+                ],
+              ],
+            },
+          },
+        ],
+      },
+    ];
+
+    const normalized = normalizePsgcBoundaries(municityFc, barangayFcs);
+    expect(normalized.type).toBe('FeatureCollection');
+    expect(normalized.features).toHaveLength(5);
+
+    const mambajao = normalized.features.find((f: { properties: { id: string } }) => f.properties.id === 'muni-mambajao');
+    expect(mambajao?.geometry.type).toBe('MultiPolygon');
+    expect(mambajao?.properties).toMatchObject({
+      name: 'Mambajao',
+      level: 'municipality',
+      municipality: 'Mambajao',
+      psgc_code: '1001804000',
+    });
+
+    const mahinog = normalized.features.find((f: { properties: { id: string } }) => f.properties.id === 'muni-mahinog');
+    expect(mahinog?.geometry.type).toBe('Polygon');
+
+    const agoho = normalized.features.find((f: { properties: { id: string } }) => f.properties.id === 'brgy-mambajao-agoho');
+    expect(agoho?.geometry.type).toBe('Polygon');
+    const agohoRing = agoho.geometry.coordinates[0];
+    expect(agohoRing[0]).toEqual(agohoRing[agohoRing.length - 1]);
+
+    const yumbing = normalized.features.find((f: { properties: { id: string } }) => f.properties.id === 'brgy-mambajao-yumbing');
+    expect(yumbing?.geometry.type).toBe('MultiPolygon');
+
+    for (const feature of normalized.features) {
+      expect(booleanPointInPolygon(feature.properties.center, feature)).toBe(true);
+    }
+
+    expect(() =>
+      normalizePsgcBoundaries({
+        type: 'FeatureCollection',
+        features: [
+          {
+            type: 'Feature',
+            properties: { adm3_psgc: 1001804000, adm3_en: 'Outside' },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [125.1, 9.2],
+                  [125.2, 9.2],
+                  [125.2, 9.3],
+                  [125.1, 9.2],
+                ],
+              ],
+            },
+          },
+        ],
+      }),
+    ).toThrow(/CAMIGUIN_BBOX/);
   });
 
   it('keeps dev_fixture on partial official extracts and preserves untouched category notes', () => {

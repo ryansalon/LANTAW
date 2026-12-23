@@ -11,7 +11,7 @@ import type {
 import { buildRoadGraph, findEvacuationRoute } from '../src/index';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '../../../apps/web/public/data');
+const DATA_DIR = path.resolve(__dirname, './fixtures');
 
 function loadJson<T>(filename: string): T {
   const fullPath = path.join(DATA_DIR, filename);

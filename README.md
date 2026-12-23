@@ -1,6 +1,6 @@
 # LANTAW · Camiguin Island Awareness Twin
 
-**LANTAW** is a 3D hazard and situational awareness digital twin for **Camiguin Island, Philippines**. It combines public volcanic, flood, landslide, and storm surge overlays with live seismic, weather, and thermal telemetry feeds, interactive evacuation routing, coastal surge scenarios, and historical eruption context in a translucent OSIRIS obsidian/gold/cyan interface.
+**LANTAW** is a 3D hazard and situational awareness digital twin for **Camiguin Island, Philippines**. It combines official PSA/PSGC 58-barangay boundaries, real OpenStreetMap Camiguin roads & facilities, volcanic/flood/landslide/storm-surge overlays, live seismic/weather/marine/thermal feeds, interactive evacuation routing, coastal surge scenarios, bilingual **English / Bisaya (`EN | CEB`)** risk explanations, shareable PNG/Print household risk cards, and offline PWA caching in an OSIRIS-inspired obsidian/gold/cyan interface.
 
 > **Verification notice:** LANTAW is an informational situational awareness tool. Bundled development fixtures and OSM-derived facilities are **not** official advisories. Always confirm active alerts, danger zones, and evacuation orders directly with DOST-PHIVOLCS, UP NOAH, PAGASA, and your local MDRRMO/PDRRMO.
 
@@ -10,10 +10,11 @@
 
 | Path | Workspace | Purpose |
 | --- | --- | --- |
-| `packages/core` | `@lantaw/core` | Shared types, Camiguin bounds & presets, hazard queries, and road-graph evacuation routing (`@turf/*`). |
-| `apps/web` | `@lantaw/web` | React 19 + Vite + Tailwind + MapLibre GL 3D HUD (`NIGHT`/`SAT`/`CIVIC` basemaps, Spotlight search, drawers, shortcuts modal). |
-| `workers/osint-proxy` | `@lantaw/osint-proxy` | Cloudflare Worker + KV proxy aggregating DOST-PHIVOLCS, USGS, Open-Meteo, and optional NASA FIRMS feeds under `/api/v1/*`. |
-| `scripts/gis-pipeline` | — | Dependency-free Node.js ESM pipeline to extract, normalize, and verify Camiguin `.geojson` / `.pmtiles` assets. |
+| `packages/core` | `@lantaw/core` | Shared zero-DOM types, Camiguin bounds & presets, English/Cebuano risk translator, hazard queries, and binary-heap road-graph evacuation routing (`@turf/*`). |
+| `apps/web` | `@lantaw/web` | React 19 + Vite + Tailwind + MapLibre GL 3D HUD (`NIGHT`/`SAT`/`CIVIC` basemaps, `EN | CEB` toggle, Spotlight search, 4-point DEM slope, PNG/Print risk card, offline PWA & mobile bottom-sheet UI). |
+| `workers/osint-proxy` | `@lantaw/osint-proxy` | Cloudflare Worker + KV proxy aggregating DOST-PHIVOLCS, USGS, Open-Meteo weather & marine sea-state (`/api/v1/marine`), and optional NASA FIRMS feeds under `/api/v1/*`. |
+| `scripts/gis-pipeline` | — | Dependency-free Node.js ESM pipeline to extract, normalize, and verify Camiguin PSA/PSGC boundaries, OSM roads/POIs, and `.geojson` / `.pmtiles` assets. |
+| `.github/workflows` | — | Optional scheduled (`*/30 * * * *`) PHIVOLCS-to-KV backup ingestor (`sync-phivolcs-kv.yml` -> `backup:phivolcs:quakes` & `backup:phivolcs:volcano`). |
 
 ---
 
@@ -72,7 +73,7 @@ npm run verify:assets  # Validate <25 MiB ceiling, bbox, schema, and PMTiles hea
 
 ## Swapping Official GIS & PDRRMO Data
 
-The bundled files under `apps/web/public/data/` are flagged `"datasetMode": "dev_fixture"`. To refresh hazard polygons from UP NOAH / DOST-PHIVOLCS, extract OpenStreetMap POIs and roads, build local `.pmtiles`, or add verified `official_mdrrmo` evacuation centers, follow [scripts/gis-pipeline/README.md](scripts/gis-pipeline/README.md).
+`apps/web/public/data/` ships with **real PSA/PSGC 3Q 2026 boundaries** (all 5 Camiguin municipalities and all 58 barangays), **real OpenStreetMap Camiguin roads (1,214 edges) and facilities (77 POIs, `osm_unverified`)**, and bundled hazard/history overlays (`"datasetMode": "dev_fixture"`). To refresh boundaries (`--step=boundaries`), OSM roads/POIs (`--step=osm`), UP NOAH / DOST-PHIVOLCS hazard polygons, build local `.pmtiles`, or swap in verified `official_mdrrmo` evacuation centers, follow [scripts/gis-pipeline/README.md](scripts/gis-pipeline/README.md).
 
 After any data change, run `npm run verify:assets` and `npm test`.
 
@@ -105,4 +106,5 @@ After any data change, run `npm run verify:assets` and `npm test`.
 
 ### 3. Optional Cloudflare R2 (Only if Assets Exceed 25 MiB)
 - [ ] Upload `*.pmtiles`, `*.geojson`, and `dataset-manifest.json` to an R2 bucket with CORS enabled for your app origin and `Range` header support (required for PMTiles).
-- [ ] Build `@lantaw/web` with `VITE_ASSET_BASE_URL=https://<your-r2-domain>` (both GeoJSON loading and local `.pmtiles` terrain URLs read `VITE_ASSET_BASE_URL` automatically).
+### 4. Optional PHIVOLCS GitHub Actions Backup (`sync-phivolcs-kv.yml`)
+- [ ] If PHIVOLCS ever blocks Cloudflare Worker IPs/TLS, add repository secrets `CF_ACCOUNT_ID`, `CF_KV_NAMESPACE_ID`, and `CF_API_TOKEN` in GitHub Settings → Secrets and Variables → Actions. The workflow automatically refreshes `backup:phivolcs:quakes` and `backup:phivolcs:volcano` every 30 minutes (and safely skips with exit 0 if secrets are unset).

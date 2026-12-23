@@ -1,0 +1,587 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "flood",
+        "sub_type": "flood_100yr",
+        "severity_level": 3,
+        "severity_label": "High",
+        "source_agency": "UP NOAH",
+        "reference_year": 2023
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.713,
+              9.242
+            ],
+            [
+              124.731,
+              9.242
+            ],
+            [
+              124.731,
+              9.253
+            ],
+            [
+              124.713,
+              9.254
+            ],
+            [
+              124.713,
+              9.242
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "flood",
+        "sub_type": "flood_25yr",
+        "severity_level": 2,
+        "severity_label": "Moderate",
+        "source_agency": "UP NOAH",
+        "reference_year": 2023
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.774,
+              9.134
+            ],
+            [
+              124.789,
+              9.134
+            ],
+            [
+              124.788,
+              9.152
+            ],
+            [
+              124.774,
+              9.152
+            ],
+            [
+              124.774,
+              9.134
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "flood",
+        "sub_type": "flood_5yr",
+        "severity_level": 1,
+        "severity_label": "Low",
+        "source_agency": "UP NOAH",
+        "reference_year": 2023
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.708,
+              9.102
+            ],
+            [
+              124.725,
+              9.102
+            ],
+            [
+              124.725,
+              9.113
+            ],
+            [
+              124.708,
+              9.113
+            ],
+            [
+              124.708,
+              9.102
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "landslide",
+        "sub_type": "rain_induced",
+        "severity_level": 2,
+        "severity_label": "Moderate",
+        "source_agency": "UP NOAH",
+        "reference_year": 2023
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.685,
+              9.19
+            ],
+            [
+              124.714,
+              9.19
+            ],
+            [
+              124.716,
+              9.218
+            ],
+            [
+              124.685,
+              9.218
+            ],
+            [
+              124.685,
+              9.19
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "landslide",
+        "sub_type": "rain_induced",
+        "severity_level": 3,
+        "severity_label": "High",
+        "source_agency": "MGB",
+        "reference_year": 2022
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.692,
+              9.196
+            ],
+            [
+              124.718,
+              9.196
+            ],
+            [
+              124.718,
+              9.216
+            ],
+            [
+              124.692,
+              9.216
+            ],
+            [
+              124.692,
+              9.196
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "landslide",
+        "sub_type": "rain_induced",
+        "severity_level": 4,
+        "severity_label": "Very High",
+        "source_agency": "MGB",
+        "reference_year": 2022
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.695,
+              9.16
+            ],
+            [
+              124.728,
+              9.16
+            ],
+            [
+              124.726,
+              9.188
+            ],
+            [
+              124.695,
+              9.188
+            ],
+            [
+              124.695,
+              9.16
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "landslide",
+        "sub_type": "rain_induced",
+        "severity_level": 2,
+        "severity_label": "Moderate",
+        "source_agency": "UP NOAH",
+        "reference_year": 2023
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.66,
+              9.128
+            ],
+            [
+              124.688,
+              9.128
+            ],
+            [
+              124.688,
+              9.156
+            ],
+            [
+              124.66,
+              9.156
+            ],
+            [
+              124.66,
+              9.128
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "storm_surge",
+        "sub_type": "surge_adv4",
+        "severity_level": 4,
+        "severity_label": "Very High",
+        "source_agency": "UP NOAH",
+        "reference_year": 2023
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.668,
+              9.242
+            ],
+            [
+              124.738,
+              9.242
+            ],
+            [
+              124.738,
+              9.253
+            ],
+            [
+              124.707,
+              9.256
+            ],
+            [
+              124.674,
+              9.249
+            ],
+            [
+              124.668,
+              9.242
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "storm_surge",
+        "sub_type": "surge_adv3",
+        "severity_level": 3,
+        "severity_label": "High",
+        "source_agency": "UP NOAH",
+        "reference_year": 2023
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.742,
+              9.24
+            ],
+            [
+              124.768,
+              9.211
+            ],
+            [
+              124.777,
+              9.218
+            ],
+            [
+              124.753,
+              9.25
+            ],
+            [
+              124.742,
+              9.251
+            ],
+            [
+              124.742,
+              9.24
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "storm_surge",
+        "sub_type": "surge_adv2",
+        "severity_level": 2,
+        "severity_label": "Moderate",
+        "source_agency": "UP NOAH",
+        "reference_year": 2023
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.778,
+              9.13
+            ],
+            [
+              124.791,
+              9.13
+            ],
+            [
+              124.792,
+              9.139
+            ],
+            [
+              124.787,
+              9.166
+            ],
+            [
+              124.778,
+              9.166
+            ],
+            [
+              124.778,
+              9.13
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "storm_surge",
+        "sub_type": "surge_adv1",
+        "severity_level": 1,
+        "severity_label": "Low",
+        "source_agency": "UP NOAH",
+        "reference_year": 2023
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.631,
+              9.13
+            ],
+            [
+              124.645,
+              9.13
+            ],
+            [
+              124.642,
+              9.195
+            ],
+            [
+              124.631,
+              9.194
+            ],
+            [
+              124.631,
+              9.13
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "volcanic",
+        "sub_type": "pyroclastic",
+        "severity_level": 4,
+        "severity_label": "Very High",
+        "source_agency": "DOST-PHIVOLCS",
+        "reference_year": 2021
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.662,
+              9.192
+            ],
+            [
+              124.696,
+              9.192
+            ],
+            [
+              124.704,
+              9.228
+            ],
+            [
+              124.666,
+              9.23
+            ],
+            [
+              124.662,
+              9.192
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "volcanic",
+        "sub_type": "lava",
+        "severity_level": 3,
+        "severity_label": "High",
+        "source_agency": "DOST-PHIVOLCS",
+        "reference_year": 2021
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.643,
+              9.19
+            ],
+            [
+              124.678,
+              9.19
+            ],
+            [
+              124.675,
+              9.232
+            ],
+            [
+              124.645,
+              9.224
+            ],
+            [
+              124.643,
+              9.19
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "volcanic",
+        "sub_type": "lahar",
+        "severity_level": 3,
+        "severity_label": "High",
+        "source_agency": "DOST-PHIVOLCS",
+        "reference_year": 2021
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.675,
+              9.218
+            ],
+            [
+              124.698,
+              9.215
+            ],
+            [
+              124.714,
+              9.247
+            ],
+            [
+              124.682,
+              9.248
+            ],
+            [
+              124.675,
+              9.218
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "hazard_category": "volcanic",
+        "sub_type": "tephra",
+        "severity_level": 1,
+        "severity_label": "Low",
+        "source_agency": "DOST-PHIVOLCS",
+        "reference_year": 2021
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              124.636,
+              9.168
+            ],
+            [
+              124.742,
+              9.168
+            ],
+            [
+              124.746,
+              9.246
+            ],
+            [
+              124.646,
+              9.244
+            ],
+            [
+              124.636,
+              9.168
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,501 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-mam-bal",
+        "name": "Camiguin Circumferential Rd (Mambajao–Balbagon)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 2991,
+        "hazards": [
+          "flood",
+          "storm_surge",
+          "volcanic"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.7219,
+            9.2504
+          ],
+          [
+            124.735,
+            9.2485
+          ],
+          [
+            124.7485,
+            9.2448
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-bal-tup",
+        "name": "Camiguin Circumferential Rd (Balbagon–Tupsan)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 4099,
+        "hazards": [
+          "storm_surge"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.7485,
+            9.2448
+          ],
+          [
+            124.7615,
+            9.232
+          ],
+          [
+            124.7705,
+            9.2155
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-tup-hub",
+        "name": "Camiguin Circumferential Rd (Tupsan–Hubangon)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 4247,
+        "hazards": [
+          "storm_surge"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.7705,
+            9.2155
+          ],
+          [
+            124.7775,
+            9.1975
+          ],
+          [
+            124.7815,
+            9.179
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-hub-mah",
+        "name": "Camiguin Circumferential Rd (Hubangon–Mahinog)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 3003,
+        "hazards": [
+          "flood",
+          "storm_surge"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.7815,
+            9.179
+          ],
+          [
+            124.7815,
+            9.1655
+          ],
+          [
+            124.781,
+            9.152
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-mah-ben",
+        "name": "Camiguin Circumferential Rd (Mahinog–Benoni)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 1654,
+        "hazards": [
+          "flood",
+          "storm_surge"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.781,
+            9.152
+          ],
+          [
+            124.784,
+            9.145
+          ],
+          [
+            124.786,
+            9.138
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-ben-gui",
+        "name": "Camiguin Circumferential Rd (Benoni–Guinsiliban)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 4574,
+        "hazards": [
+          "flood",
+          "storm_surge"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.786,
+            9.138
+          ],
+          [
+            124.783,
+            9.1185
+          ],
+          [
+            124.773,
+            9.0995
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-gui-sag",
+        "name": "Camiguin Circumferential Rd (Guinsiliban–Sagay)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 6325,
+        "hazards": [
+          "flood"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.773,
+            9.0995
+          ],
+          [
+            124.745,
+            9.1015
+          ],
+          [
+            124.716,
+            9.107
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-sag-tan",
+        "name": "Camiguin Circumferential Rd (Sagay–Tangaro)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 6403,
+        "hazards": [
+          "flood"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.716,
+            9.107
+          ],
+          [
+            124.687,
+            9.112
+          ],
+          [
+            124.659,
+            9.119
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-tan-cat",
+        "name": "Camiguin Circumferential Rd (Tangaro–Catarman)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 2004,
+        "hazards": []
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.659,
+            9.119
+          ],
+          [
+            124.6515,
+            9.1245
+          ],
+          [
+            124.6455,
+            9.131
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-cat-bon",
+        "name": "Camiguin Circumferential Rd (Catarman–Bonbon)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 5697,
+        "hazards": [
+          "storm_surge",
+          "volcanic"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.6455,
+            9.131
+          ],
+          [
+            124.6375,
+            9.156
+          ],
+          [
+            124.6365,
+            9.181
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-bon-yum",
+        "name": "Camiguin Circumferential Rd (Bonbon–Yumbing)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 6511,
+        "hazards": [
+          "storm_surge",
+          "volcanic"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.6365,
+            9.181
+          ],
+          [
+            124.6365,
+            9.194
+          ],
+          [
+            124.646,
+            9.216
+          ],
+          [
+            124.6565,
+            9.235
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-yum-ago",
+        "name": "Camiguin Circumferential Rd (Yumbing–Agoho)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 2949,
+        "hazards": [
+          "storm_surge",
+          "volcanic"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.6565,
+            9.235
+          ],
+          [
+            124.6685,
+            9.2425
+          ],
+          [
+            124.6805,
+            9.2465
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-circ-ago-mam",
+        "name": "Camiguin Circumferential Rd (Agoho–Mambajao)",
+        "highway_class": "primary",
+        "is_circumferential": true,
+        "length_m": 4568,
+        "hazards": [
+          "flood",
+          "storm_surge",
+          "volcanic"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.6805,
+            9.2465
+          ],
+          [
+            124.7035,
+            9.2495
+          ],
+          [
+            124.7219,
+            9.2504
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-spur-mambajao-inland",
+        "name": "Mambajao–Hibok-Hibok Foothill Rd",
+        "highway_class": "secondary",
+        "is_circumferential": false,
+        "length_m": 5158,
+        "hazards": [
+          "flood",
+          "landslide",
+          "storm_surge",
+          "volcanic"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.7219,
+            9.2504
+          ],
+          [
+            124.714,
+            9.226
+          ],
+          [
+            124.7035,
+            9.208
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-spur-benoni-upland",
+        "name": "Mahinog Upland Access Rd",
+        "highway_class": "tertiary",
+        "is_circumferential": false,
+        "length_m": 4627,
+        "hazards": [
+          "flood",
+          "storm_surge"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.786,
+            9.138
+          ],
+          [
+            124.765,
+            9.148
+          ],
+          [
+            124.748,
+            9.156
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "edge_id": "edge-spur-catarman-highland",
+        "name": "Catarman Highland Barangay Rd",
+        "highway_class": "tertiary",
+        "is_circumferential": false,
+        "length_m": 4651,
+        "hazards": [
+          "landslide"
+        ]
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            124.6455,
+            9.131
+          ],
+          [
+            124.666,
+            9.141
+          ],
+          [
+            124.682,
+            9.152
+          ]
+        ]
+      }
+    }
+  ]
+}

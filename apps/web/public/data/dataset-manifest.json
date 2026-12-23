@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T00:00:00.000Z",
+  "generatedAt": "2026-12-23T02:27:54.660Z",
   "datasetMode": "dev_fixture",
   "categories": {
     "flood": {
@@ -39,7 +39,7 @@
   "files": {
     "boundaries": {
       "path": "/data/camiguin-boundaries.geojson",
-      "description": "5 Camiguin municipalities and 13 representative coastal/highland barangays (dev fixture)."
+      "description": "5 Camiguin municipalities and 58 official PSA/PSGC barangays (faeldon/philippines-json-maps medres)."
     },
     "hazardsQuery": {
       "path": "/data/camiguin-hazards-query.geojson",
@@ -47,11 +47,11 @@
     },
     "poi": {
       "path": "/data/camiguin-poi.geojson",
-      "description": "OSM-referenced hospitals, schools, barangay halls, ports, airport, and landmarks (osm_unverified)."
+      "description": "OSM-extracted hospitals, schools, halls, ports, airport, and landmarks (osm_unverified)."
     },
     "roads": {
       "path": "/data/camiguin-roads.geojson",
-      "description": "Connected circumferential Camiguin ring road and 3 snapped inland barangay spurs (dev fixture)."
+      "description": "OSM-extracted snapped Camiguin road network with hazard intersection tags."
     },
     "history": {
       "path": "/data/camiguin-history.geojson",

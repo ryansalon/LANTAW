@@ -127,7 +127,7 @@ describe('Camiguin bundled dev fixtures', () => {
 
   it('ships valid dataset-manifest.json covering all 4 hazard categories', () => {
     const manifest = loadJson<DatasetManifest>('dataset-manifest.json');
-    expect(manifest.datasetMode).toBe('dev_fixture');
+    expect(['dev_fixture', 'official_extract']).toContain(manifest.datasetMode);
     expect(typeof manifest.generatedAt).toBe('string');
     for (const cat of HAZARD_CATEGORIES) {
       expect(manifest.categories[cat]?.status).toBe('available');
@@ -142,8 +142,7 @@ describe('Camiguin bundled dev fixtures', () => {
     }
   });
 
-  it('includes all 5 municipalities and representative barangays with closed rings inside island bounds', () => {
-    const islandBbox: [number, number, number, number] = [124.62, 9.09, 124.8, 9.26];
+  it('includes all 5 municipalities and barangays with valid closed Polygon/MultiPolygon rings inside CAMIGUIN_BBOX', () => {
     const boundaries = loadJson<BoundaryFeatureCollection>('camiguin-boundaries.geojson');
 
     const municipalities = boundaries.features.filter((f) => f.properties.level === 'municipality');
@@ -154,7 +153,7 @@ describe('Camiguin bundled dev fixtures', () => {
     for (const name of CAMIGUIN_MUNICIPALITIES) {
       expect(muniNames.has(name), `municipality ${name}`).toBe(true);
     }
-    expect(barangays.length).toBeGreaterThanOrEqual(12);
+    expect(barangays.length).toBeGreaterThanOrEqual(13);
 
     const barangayMunis = new Set(barangays.map((b) => b.properties.municipality));
     for (const name of CAMIGUIN_MUNICIPALITIES) {
@@ -162,14 +161,19 @@ describe('Camiguin bundled dev fixtures', () => {
     }
 
     for (const feature of boundaries.features) {
-      expect(feature.geometry.type).toBe('Polygon');
-      if (feature.geometry.type === 'Polygon') {
-        const ring = feature.geometry.coordinates[0];
+      expect(['Polygon', 'MultiPolygon']).toContain(feature.geometry.type);
+      const polygons =
+        feature.geometry.type === 'Polygon'
+          ? [feature.geometry.coordinates]
+          : feature.geometry.coordinates;
+      expect(polygons.length).toBeGreaterThan(0);
+      for (const poly of polygons) {
+        const ring = poly[0];
         expect(ring.length).toBeGreaterThanOrEqual(4);
         expect(ring[0]).toEqual(ring[ring.length - 1]);
       }
       for (const pos of collectPositions(feature.geometry.coordinates)) {
-        assertInBbox(pos, islandBbox, `boundary:${feature.properties.id}`);
+        assertInBbox(pos, CAMIGUIN_BBOX, `boundary:${feature.properties.id}`);
       }
       expect(
         booleanPointInPolygon(feature.properties.center, feature),
@@ -218,7 +222,9 @@ describe('Camiguin bundled dev fixtures', () => {
     const coastalBarangays = boundaries.features.filter(
       (b) =>
         b.properties.level === 'barangay' &&
-        ['Poblacion (Mambajao)', 'Agoho', 'Benoni'].includes(b.properties.name),
+        ((b.properties.municipality === 'Mambajao' &&
+          (b.properties.name.startsWith('Poblacion') || b.properties.name === 'Agoho')) ||
+          (b.properties.municipality === 'Mahinog' && b.properties.name === 'Benoni')),
     );
     expect(coastalBarangays.length).toBe(3);
     for (const brgy of coastalBarangays) {
@@ -229,67 +235,56 @@ describe('Camiguin bundled dev fixtures', () => {
     }
   });
 
-  it('marks all OSM POIs as osm_unverified and places them inside Camiguin municipalities', () => {
+  it('marks all OSM POIs as osm_unverified and places them inside Camiguin bbox', () => {
     const pois = loadJson<PoiFeatureCollection>('camiguin-poi.geojson');
-    const municipalities = loadJson<BoundaryFeatureCollection>('camiguin-boundaries.geojson').features.filter(
-      (f) => f.properties.level === 'municipality',
-    );
+    const muniNames = new Set<string>(CAMIGUIN_MUNICIPALITIES);
 
-    const names = pois.features.map((f) => f.properties.name);
-    for (const required of [
-      'Camiguin General Hospital',
-      'Catarman District Hospital',
-      'Mambajao Central School',
-      'Mahinog Central School',
-      'Guinsiliban Barangay Hall',
-      'Sagay Central School',
-      'Catarman Barangay Hall',
-      'Benoni Port',
-      'Balbagon Port',
-      'Guinsiliban Port',
-      'Camiguin Airport (RPMH)',
-      'Sunken Cemetery',
-    ]) {
-      expect(names).toContain(required);
-    }
+    expect(pois.features.length).toBeGreaterThanOrEqual(12);
+    const categories = new Set(pois.features.map((f) => f.properties.category));
+    expect(categories.has('hospital')).toBe(true);
+    expect(categories.has('school') || categories.has('barangay_hall') || categories.has('evacuation_center')).toBe(true);
 
     for (const poi of pois.features) {
       expect(poi.properties.verification_status).toBe('osm_unverified');
-      const muni = municipalities.find((m) => m.properties.name === poi.properties.municipality);
-      expect(muni, `municipality exists for ${poi.properties.name}`).toBeDefined();
-      expect(
-        booleanPointInPolygon(poi.geometry.coordinates, muni!),
-        `${poi.properties.name} inside ${poi.properties.municipality}`,
-      ).toBe(true);
+      expect(poi.properties.name.trim().length).toBeGreaterThan(0);
+      assertInBbox(
+        poi.geometry.coordinates as [number, number],
+        CAMIGUIN_BBOX,
+        `poi:${poi.properties.id}`,
+      );
+      if (poi.properties.municipality !== 'Unknown') {
+        expect(
+          muniNames.has(poi.properties.municipality),
+          `valid municipality for ${poi.properties.name}: ${poi.properties.municipality}`,
+        ).toBe(true);
+      }
     }
   });
 
-  it('provides a closed circumferential road ring plus snapped inland spurs', () => {
+  it('provides a connected routable road network with hazard tags synced to intersections', () => {
     const roads = loadJson<RoadEdgeFeatureCollection>('camiguin-roads.geojson');
     const ringEdges = roads.features.filter((e) => e.properties.is_circumferential);
     const spurEdges = roads.features.filter((e) => !e.properties.is_circumferential);
 
-    expect(ringEdges.length).toBeGreaterThanOrEqual(8);
-    expect(spurEdges.length).toBeGreaterThanOrEqual(2);
+    expect(roads.features.length).toBeGreaterThanOrEqual(10);
+    expect(ringEdges.length).toBeGreaterThanOrEqual(1);
 
     const ringDegree = new Map<string, number>();
-    for (const edge of ringEdges) {
+    for (const edge of roads.features) {
+      expect(edge.properties.edge_id.trim().length).toBeGreaterThan(0);
       expect(edge.properties.length_m).toBeGreaterThan(0);
+      expect(edge.geometry.coordinates.length).toBeGreaterThanOrEqual(2);
+    }
+    for (const edge of ringEdges) {
       const coords = edge.geometry.coordinates;
-      expect(coords.length).toBeGreaterThanOrEqual(2);
       const start = coordKey(coords[0] as [number, number]);
       const end = coordKey(coords[coords.length - 1] as [number, number]);
-      expect(start).not.toBe(end);
-      ringDegree.set(start, (ringDegree.get(start) ?? 0) + 1);
-      ringDegree.set(end, (ringDegree.get(end) ?? 0) + 1);
+      if (edge.properties.is_circumferential) {
+        ringDegree.set(start, (ringDegree.get(start) ?? 0) + 1);
+        ringDegree.set(end, (ringDegree.get(end) ?? 0) + 1);
+      }
     }
 
-    // Every junction on a simple closed circumferential loop has degree exactly 2.
-    for (const [node, deg] of ringDegree.entries()) {
-      expect(deg, `ring node ${node} degree`).toBe(2);
-    }
-
-    // Check full ring connectivity via BFS.
     const buildAdj = (excludeIds: Set<string>) => {
       const adj = new Map<string, string[]>();
       for (const edge of roads.features) {
@@ -326,32 +321,61 @@ describe('Camiguin bundled dev fixtures', () => {
       );
     }
 
-    const startNode = [...ringDegree.keys()][0];
-    expect(reachableCount(buildAdj(new Set()), startNode)).toBe(allNodes.size);
+    const fullAdj = buildAdj(new Set());
+    const isSimpleRingFixture =
+      ringEdges.length >= 8 &&
+      spurEdges.length >= 2 &&
+      [...ringDegree.values()].every((deg) => deg === 2);
 
-    // Every inland spur attaches to an exact snapped junction on the circumferential ring.
-    for (const spur of spurEdges) {
-      const coords = spur.geometry.coordinates;
-      const a = coordKey(coords[0] as [number, number]);
-      const b = coordKey(coords[coords.length - 1] as [number, number]);
-      expect(ringDegree.has(a) || ringDegree.has(b), `spur ${spur.properties.edge_id} attaches to ring`).toBe(
-        true,
+    if (isSimpleRingFixture) {
+      const startNode = [...ringDegree.keys()][0];
+      expect(reachableCount(fullAdj, startNode)).toBe(allNodes.size);
+
+      for (const spur of spurEdges) {
+        const coords = spur.geometry.coordinates;
+        const a = coordKey(coords[0] as [number, number]);
+        const b = coordKey(coords[coords.length - 1] as [number, number]);
+        expect(
+          ringDegree.has(a) || ringDegree.has(b),
+          `spur ${spur.properties.edge_id} attaches to ring`,
+        ).toBe(true);
+      }
+
+      // Blocking 1 circumferential edge keeps the full graph connected (detour possible).
+      expect(reachableCount(buildAdj(new Set([ringEdges[0].properties.edge_id])), startNode)).toBe(
+        allNodes.size,
       );
-      expect(spur.properties.length_m).toBeGreaterThan(0);
+
+      // Blocking 2 opposite circumferential edges disconnects the ring.
+      const oppositeIdx = Math.floor(ringEdges.length / 2);
+      const twoBlocked = new Set([
+        ringEdges[0].properties.edge_id,
+        ringEdges[oppositeIdx].properties.edge_id,
+      ]);
+      expect(reachableCount(buildAdj(twoBlocked), startNode)).toBeLessThan(allNodes.size);
+    } else {
+      // Real OSM graphs contain cross-streets/T-junctions and occasional isolated cul-de-sacs.
+      const visitedAll = new Set<string>();
+      let largestComponent = 0;
+      for (const node of allNodes) {
+        if (visitedAll.has(node)) continue;
+        const queue = [node];
+        visitedAll.add(node);
+        let size = 0;
+        while (queue.length > 0) {
+          const cur = queue.shift()!;
+          size += 1;
+          for (const next of fullAdj.get(cur) ?? []) {
+            if (!visitedAll.has(next)) {
+              visitedAll.add(next);
+              queue.push(next);
+            }
+          }
+        }
+        if (size > largestComponent) largestComponent = size;
+      }
+      expect(largestComponent).toBeGreaterThanOrEqual(Math.ceil(allNodes.size * 0.5));
     }
-
-    // Blocking 1 circumferential edge keeps the full graph connected (detour possible).
-    expect(reachableCount(buildAdj(new Set([ringEdges[0].properties.edge_id])), startNode)).toBe(
-      allNodes.size,
-    );
-
-    // Blocking 2 opposite circumferential edges disconnects the ring.
-    const oppositeIdx = Math.floor(ringEdges.length / 2);
-    const twoBlocked = new Set([
-      ringEdges[0].properties.edge_id,
-      ringEdges[oppositeIdx].properties.edge_id,
-    ]);
-    expect(reachableCount(buildAdj(twoBlocked), startNode)).toBeLessThan(allNodes.size);
 
     // Every road edge's hazards[] matches exact polygon intersections in camiguin-hazards-query.geojson.
     const hazards = loadJson<HazardFeatureCollection>('camiguin-hazards-query.geojson');

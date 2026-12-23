@@ -4,228 +4,1463 @@
     {
       "type": "Feature",
       "properties": {
-        "id": "poi-cgh",
-        "name": "Camiguin General Hospital",
-        "category": "hospital",
-        "municipality": "Mambajao",
-        "barangay": "Poblacion (Mambajao)",
-        "verification_status": "osm_unverified",
-        "notes": "Primary provincial hospital (OSM reference — verify capacity with PDRRMO)."
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          124.7195,
-          9.2485
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "poi-cdh",
-        "name": "Catarman District Hospital",
-        "category": "hospital",
-        "municipality": "Catarman",
-        "barangay": "Poblacion (Catarman)",
-        "verification_status": "osm_unverified",
-        "notes": "District hospital serving west & south Camiguin."
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          124.6468,
-          9.1328
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "poi-mambajao-cs",
-        "name": "Mambajao Central School",
-        "category": "school",
-        "municipality": "Mambajao",
-        "barangay": "Poblacion (Mambajao)",
-        "verification_status": "osm_unverified",
-        "notes": "School campus; confirm official evacuation designation with MDRRMO Mambajao."
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          124.7232,
-          9.2498
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "poi-mahinog-cs",
-        "name": "Mahinog Central School",
-        "category": "school",
+        "id": "osm-node-25363595",
+        "name": "San Roque",
+        "category": "port",
         "municipality": "Mahinog",
-        "barangay": "Poblacion (Mahinog)",
+        "barangay": "San Roque",
         "verification_status": "osm_unverified",
-        "notes": "School campus; confirm official evacuation designation with MDRRMO Mahinog."
+        "notes": "Extracted from OpenStreetMap (node/25363595). Verify official status with Camiguin PDRRMO/MDRRMO."
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          124.7805,
-          9.1525
+          124.79513,
+          9.15164
         ]
       }
     },
     {
       "type": "Feature",
       "properties": {
-        "id": "poi-guinsiliban-bh",
-        "name": "Guinsiliban Barangay Hall",
-        "category": "barangay_hall",
-        "municipality": "Guinsiliban",
-        "barangay": "Poblacion (Guinsiliban)",
+        "id": "osm-node-279330300",
+        "name": "Mantigue",
+        "category": "port",
+        "municipality": "Mahinog",
+        "barangay": "Unassigned",
         "verification_status": "osm_unverified",
-        "notes": "Barangay hall assembly reference point."
+        "notes": "Extracted from OpenStreetMap (node/279330300). Verify official status with Camiguin PDRRMO/MDRRMO."
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          124.7735,
-          9.0998
+          124.82317,
+          9.17138
         ]
       }
     },
     {
       "type": "Feature",
       "properties": {
-        "id": "poi-sagay-cs",
-        "name": "Sagay Central School",
-        "category": "school",
-        "municipality": "Sagay",
-        "barangay": "Poblacion (Sagay)",
-        "verification_status": "osm_unverified",
-        "notes": "School campus; confirm official evacuation designation with MDRRMO Sagay."
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          124.7165,
-          9.1072
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "poi-catarman-bh",
-        "name": "Catarman Barangay Hall",
-        "category": "barangay_hall",
-        "municipality": "Catarman",
-        "barangay": "Poblacion (Catarman)",
-        "verification_status": "osm_unverified",
-        "notes": "Barangay hall assembly reference point."
-      },
-      "geometry": {
-        "type": "Point",
-        "coordinates": [
-          124.6455,
-          9.1305
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "id": "poi-benoni-port",
-        "name": "Benoni Port",
+        "id": "osm-node-527866202",
+        "name": "Benoni",
         "category": "port",
         "municipality": "Mahinog",
         "barangay": "Benoni",
         "verification_status": "osm_unverified",
-        "notes": "Primary ferry gateway connecting Camiguin to Balingoan, Misamis Oriental."
+        "notes": "Extracted from OpenStreetMap (node/527866202). Verify official status with Camiguin PDRRMO/MDRRMO."
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          124.7895,
-          9.1385
+          124.7942,
+          9.13904
         ]
       }
     },
     {
       "type": "Feature",
       "properties": {
-        "id": "poi-balbagon-port",
-        "name": "Balbagon Port",
+        "id": "osm-node-582447002",
+        "name": "Balbagon",
         "category": "port",
         "municipality": "Mambajao",
         "barangay": "Balbagon",
         "verification_status": "osm_unverified",
-        "notes": "Northern ferry port in Mambajao."
+        "notes": "Extracted from OpenStreetMap (node/582447002). Verify official status with Camiguin PDRRMO/MDRRMO."
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          124.7495,
-          9.247
+          124.73794,
+          9.2439
         ]
       }
     },
     {
       "type": "Feature",
       "properties": {
-        "id": "poi-guinsiliban-port",
-        "name": "Guinsiliban Port",
+        "id": "osm-node-2171582783",
+        "name": "Kibila Giant Clam Sanctuary",
+        "category": "landmark",
+        "municipality": "Guinsiliban",
+        "barangay": "Cantaan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (node/2171582783). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.80301,
+          9.10614
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-node-2180141631",
+        "name": "Yumbing Dock",
+        "category": "port",
+        "municipality": "Mambajao",
+        "barangay": "Yumbing",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (node/2180141631). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.6609,
+          9.24368
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-node-4846773821",
+        "name": "Moro Watch Tower",
+        "category": "landmark",
+        "municipality": "Guinsiliban",
+        "barangay": "North Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (node/4846773821). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.78614,
+          9.09805
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-node-5630475922",
+        "name": "Mainit Multi-purpose Building",
+        "category": "barangay_hall",
+        "municipality": "Catarman",
+        "barangay": "Mainit",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (node/5630475922). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.6578,
+          9.15913
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-node-5630476522",
+        "name": "South Poblacion Barangay Hall",
+        "category": "barangay_hall",
+        "municipality": "Guinsiliban",
+        "barangay": "South Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (node/5630476522). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.78453,
+          9.09564
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-node-5630476726",
+        "name": "Blue Lagoon",
+        "category": "landmark",
+        "municipality": "Catarman",
+        "barangay": "Lawigan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (node/5630476726). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.63683,
+          9.16712
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-node-5630477925",
+        "name": "Fish Port",
+        "category": "landmark",
+        "municipality": "Catarman",
+        "barangay": "Lawigan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (node/5630477925). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.6372,
+          9.1676
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-node-9220094028",
+        "name": "Guinsiliban",
         "category": "port",
         "municipality": "Guinsiliban",
-        "barangay": "Poblacion (Guinsiliban)",
+        "barangay": "North Poblacion",
         "verification_status": "osm_unverified",
-        "notes": "Southeastern ferry port."
+        "notes": "Extracted from OpenStreetMap (node/9220094028). Verify official status with Camiguin PDRRMO/MDRRMO."
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          124.7865,
-          9.0975
+          124.78824,
+          9.09873
         ]
       }
     },
     {
       "type": "Feature",
       "properties": {
-        "id": "poi-camiguin-airport",
-        "name": "Camiguin Airport (RPMH)",
-        "category": "airport",
+        "id": "osm-node-11826436969",
+        "name": "AB5",
+        "category": "landmark",
+        "municipality": "Catarman",
+        "barangay": "Santo Niño",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (node/11826436969). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.67903,
+          9.16491
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-210017288",
+        "name": "Camiguin General Hospital",
+        "category": "hospital",
+        "municipality": "Mambajao",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/210017288). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.72159,
+          9.24847
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-210736562",
+        "name": "Anito Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Anito",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/210736562). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.74509,
+          9.22928
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-210736563",
+        "name": "Benoni Elementary School",
+        "category": "school",
+        "municipality": "Mahinog",
+        "barangay": "Benoni",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/210736563). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.79517,
+          9.14404
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-210736565",
+        "name": "Catohugan Elementary School",
+        "category": "school",
+        "municipality": "Mahinog",
+        "barangay": "Catohugan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/210736565). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.78282,
+          9.18754
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-210736566",
+        "name": "Guinsiliban Central School",
+        "category": "school",
+        "municipality": "Guinsiliban",
+        "barangay": "North Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/210736566). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.78585,
+          9.09811
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-210736568",
+        "name": "Hubangon Elementary School",
+        "category": "school",
+        "municipality": "Mahinog",
+        "barangay": "Hubangon",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/210736568). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.78521,
+          9.17394
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-210736570",
+        "name": "Magting Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Magting",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/210736570). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.75147,
+          9.22428
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-210736571",
+        "name": "Mahinog National High School",
+        "category": "school",
+        "municipality": "Mahinog",
+        "barangay": "Hubangon",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/210736571). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.7864,
+          9.17134
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-242950222",
+        "name": "Holy Rosary High School",
+        "category": "school",
+        "municipality": "Sagay",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/242950222). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.72522,
+          9.10437
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-242950225",
+        "name": "Sagay Central School",
+        "category": "school",
+        "municipality": "Sagay",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/242950225). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.72937,
+          9.10436
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-242950227",
+        "name": "Sagay Municipal Hall",
+        "category": "barangay_hall",
+        "municipality": "Sagay",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/242950227). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.72449,
+          9.10494
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-405039284",
+        "name": "Mahinog Central School",
+        "category": "school",
+        "municipality": "Mahinog",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/405039284). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.78856,
+          9.15408
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-405039621",
+        "name": "Mahinog Municipal Hall",
+        "category": "barangay_hall",
+        "municipality": "Mahinog",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/405039621). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.78736,
+          9.15614
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-406118055",
+        "name": "Guinsiliban Municipal Hall",
+        "category": "barangay_hall",
+        "municipality": "Guinsiliban",
+        "barangay": "South Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/406118055). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.78503,
+          9.09629
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-406121648",
+        "name": "Catarman Central School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/406121648). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.67281,
+          9.12842
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-406134667",
+        "name": "Bahay Pamahalaan ng Barangay Baylao",
+        "category": "barangay_hall",
+        "municipality": "Mambajao",
+        "barangay": "Baylao",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/406134667). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.69478,
+          9.24977
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-406696493",
+        "name": "Casa Corrales",
+        "category": "landmark",
+        "municipality": "Mambajao",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/406696493). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.72916,
+          9.2492
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-406893396",
+        "name": "Mambajao Municipal Hall",
+        "category": "barangay_hall",
+        "municipality": "Mambajao",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/406893396). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.72664,
+          9.24475
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-714993429",
+        "name": "Agoho Barangay Hall",
+        "category": "barangay_hall",
         "municipality": "Mambajao",
         "barangay": "Agoho",
         "verification_status": "osm_unverified",
-        "notes": "Domestic airport serving Mambajao and northern Camiguin."
+        "notes": "Extracted from OpenStreetMap (way/714993429). Verify official status with Camiguin PDRRMO/MDRRMO."
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          124.707,
-          9.2535
+          124.66866,
+          9.24504
         ]
       }
     },
     {
       "type": "Feature",
       "properties": {
-        "id": "poi-sunken-cemetery",
-        "name": "Sunken Cemetery",
+        "id": "osm-way-728030678",
+        "name": "Lawigan-Bura National High School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Lawigan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728030678). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.64069,
+          9.16401
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728239634",
+        "name": "Kuguita Integrated School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Kuguita",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728239634). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.68508,
+          9.24954
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728240797",
+        "name": "Panghiawan Elementary School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Panghiawan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728240797). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.64874,
+          9.14828
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728250638",
+        "name": "Owakan Elementary School",
+        "category": "school",
+        "municipality": "Mahinog",
+        "barangay": "Owakan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728250638). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.76578,
+          9.15609
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728250645",
+        "name": "Tupsan Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Tupsan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728250645). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.77705,
+          9.20055
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728251161",
+        "name": "Alga Elementary School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Alga",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728251161). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.68364,
+          9.11795
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728252306",
+        "name": "Maac Elementary School",
+        "category": "school",
+        "municipality": "Guinsiliban",
+        "barangay": "Maac",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728252306). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.79483,
+          9.12729
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728252355",
+        "name": "Mambajao National High School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728252355). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.71943,
+          9.25217
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728252410",
+        "name": "Cabuan Elementary School",
+        "category": "school",
+        "municipality": "Guinsiliban",
+        "barangay": "Cabuan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728252410). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.79517,
+          9.11751
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728252459",
+        "name": "Bug-ong Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Bug-ong",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728252459). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.67942,
+          9.25055
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728252590",
+        "name": "Subocan Elementary School",
+        "category": "school",
+        "municipality": "Sagay",
+        "barangay": "Cuna",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728252590). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.74452,
+          9.12528
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728252789",
+        "name": "Naasag Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Naasag",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728252789). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.64962,
+          9.23548
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728252918",
+        "name": "Manduao Elementary School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Manduao",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728252918). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.676,
+          9.13634
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728252919",
+        "name": "Tacangon Elementary School",
+        "category": "school",
+        "municipality": "Guinsiliban",
+        "barangay": "Maac",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728252919). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.76858,
+          9.14098
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253006",
+        "name": "Benhaan Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Benhaan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253006). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.76631,
+          9.20298
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253025",
+        "name": "Tangaro Elementary School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Tangaro",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253025). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.69642,
+          9.11148
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253083",
+        "name": "Quiboro Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253083). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.71334,
+          9.23358
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253264",
+        "name": "Compol Elementary School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Compol",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253264). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.65593,
+          9.14213
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253266",
+        "name": "Balbagon Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Balbagon",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253266). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.73903,
+          9.23625
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253302",
+        "name": "Yumbing National High School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Yumbing",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253302). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.66381,
+          9.24386
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253583",
+        "name": "Guinsiliban National High School",
+        "category": "school",
+        "municipality": "Guinsiliban",
+        "barangay": "North Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253583). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.78507,
+          9.09804
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253590",
+        "name": "Tagdo Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Tagdo",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253590). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.68814,
+          9.23569
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253654",
+        "name": "Manuyog Elementary School",
+        "category": "school",
+        "municipality": "Sagay",
+        "barangay": "Manuyog",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253654). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.75339,
+          9.0947
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253716",
+        "name": "Bura Elementary School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Bura",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253716). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.65129,
+          9.17656
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728253728",
+        "name": "Catibac Elementary School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Catibac",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728253728). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.63625,
+          9.1762
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728254064",
+        "name": "Agoho Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Agoho",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728254064). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.67004,
+          9.24625
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728254480",
+        "name": "Yumbing Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Yumbing",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728254480). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.65712,
+          9.2382
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-728258383",
+        "name": "Volcan Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Naasag",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/728258383). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.64989,
+          9.22506
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-730687588",
+        "name": "Cantaan Primary School",
+        "category": "school",
+        "municipality": "Guinsiliban",
+        "barangay": "Cantaan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/730687588). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.79736,
+          9.10848
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-730688545",
+        "name": "Mahinog National High School II",
+        "category": "school",
+        "municipality": "Mahinog",
+        "barangay": "Puntod",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/730688545). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.77792,
+          9.15868
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-730899483",
+        "name": "Tupsan National High School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Tupsan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/730899483). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.77605,
+          9.20099
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-730915727",
+        "name": "Baylao Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Baylao",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/730915727). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.69519,
+          9.24916
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-730917509",
+        "name": "Bugang Integrated School",
+        "category": "school",
+        "municipality": "Sagay",
+        "barangay": "Bugang",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/730917509). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.70567,
+          9.10771
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-784119241",
+        "name": "Eulalio U. Pabillore National High School",
+        "category": "school",
+        "municipality": "Sagay",
+        "barangay": "Bonbon",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/784119241). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.73094,
+          9.10435
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-798552576",
+        "name": "Butay Elementary School",
+        "category": "school",
+        "municipality": "Guinsiliban",
+        "barangay": "Butay",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/798552576). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.76966,
+          9.10371
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1001631531",
+        "name": "Camiguin National High School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/1001631531). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.67219,
+          9.1294
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1001633429",
+        "name": "Catarman Municipal Hall",
+        "category": "barangay_hall",
+        "municipality": "Catarman",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/1001633429). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.67579,
+          9.12419
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1037002895",
+        "name": "Maac National High School",
+        "category": "school",
+        "municipality": "Guinsiliban",
+        "barangay": "Maac",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/1037002895). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.79305,
+          9.12341
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1064984550",
+        "name": "Mapa Elementary School",
+        "category": "school",
+        "municipality": "Mahinog",
+        "barangay": "Tupsan Pequeño",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/1064984550). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.77028,
+          9.18956
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1108956895",
+        "name": "Camiguin Provincial Capitol",
+        "category": "barangay_hall",
+        "municipality": "Mambajao",
+        "barangay": "Poblacion",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/1108956895). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.72725,
+          9.24417
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1219660887",
+        "name": "Bahay Pamahalaan ng Barangay Yumbing",
+        "category": "barangay_hall",
+        "municipality": "Mambajao",
+        "barangay": "Yumbing",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/1219660887). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.66317,
+          9.24339
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1290439776",
+        "name": "Gui-ob Church Ruins",
         "category": "landmark",
         "municipality": "Catarman",
         "barangay": "Bonbon",
         "verification_status": "osm_unverified",
-        "notes": "Coastal subsidence landmark from the 1871 Mt. Vulcan eruption."
+        "notes": "Extracted from OpenStreetMap (way/1290439776). Verify official status with Camiguin PDRRMO/MDRRMO."
       },
       "geometry": {
         "type": "Point",
         "coordinates": [
-          124.6335,
-          9.1938
+          124.63457,
+          9.20183
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1362266791",
+        "name": "Bonbon Elementary School",
+        "category": "school",
+        "municipality": "Catarman",
+        "barangay": "Bonbon",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/1362266791). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.63906,
+          9.19401
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1414338100",
+        "name": "Bacnit Elementary School",
+        "category": "school",
+        "municipality": "Sagay",
+        "barangay": "Bacnit",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/1414338100). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.71041,
+          9.12482
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "osm-way-1443638258",
+        "name": "Pandan Elementary School",
+        "category": "school",
+        "municipality": "Mambajao",
+        "barangay": "Pandan",
+        "verification_status": "osm_unverified",
+        "notes": "Extracted from OpenStreetMap (way/1443638258). Verify official status with Camiguin PDRRMO/MDRRMO."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          124.72746,
+          9.23734
         ]
       }
     }
