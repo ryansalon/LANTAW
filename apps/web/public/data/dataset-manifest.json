@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T02:27:54.660Z",
+  "generatedAt": "2026-12-23T04:28:36.183Z",
   "datasetMode": "dev_fixture",
   "categories": {
     "flood": {
@@ -56,6 +56,10 @@
     "history": {
       "path": "/data/camiguin-history.geojson",
       "description": "Illustrative 1951 Mt. Hibok-Hibok and 1871 Old Vulcan / Sunken Cemetery historical overlays."
+    },
+    "buildings": {
+      "path": "/data/camiguin-buildings.geojson",
+      "description": "OSM-extracted Camiguin building footprints with estimated height_m for 3D extrusion."
     }
   }
 }

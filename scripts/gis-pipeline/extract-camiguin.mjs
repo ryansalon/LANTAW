@@ -45,6 +45,11 @@ const MAPTERHORN_PLANET_URL = 'https://download.mapterhorn.com/planet.pmtiles';
 const NOAH_HF_DATASET_URL =
   'https://huggingface.co/datasets/bettergovph/project-noah-hazard-maps';
 const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
+const OVERPASS_MIRROR_URLS = Object.freeze([
+  OVERPASS_API_URL,
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+]);
 const BBOX_COMMA = CAMIGUIN_BBOX.join(',');
 const [MIN_LNG, MIN_LAT, MAX_LNG, MAX_LAT] = CAMIGUIN_BBOX;
 
@@ -1323,6 +1328,48 @@ async function runBaseStep(opts, fileUpdates) {
   };
 }
 
+async function fetchOverpassJson(query, label, timeoutMs = 60000) {
+  let lastError = null;
+  for (const endpoint of OVERPASS_MIRROR_URLS) {
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+          'User-Agent': 'LANTAW-Camiguin-GIS-Pipeline/0.1',
+        },
+        body: new URLSearchParams({ data: query }).toString(),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!response.ok) {
+        lastError = new Error(
+          `${label} failed (${endpoint}): ${response.status} ${response.statusText}`,
+        );
+        console.warn(`  ${lastError.message} — trying next mirror...`);
+        continue;
+      }
+      const data = await response.json();
+      if (typeof data?.remark === 'string' && data.remark.trim().length > 0) {
+        if (/error|timed? out|out of memory|abort|limit/i.test(data.remark)) {
+          lastError = new Error(`Overpass API returned error remark (${endpoint}): ${data.remark}`);
+          console.warn(`  ${lastError.message} — trying next mirror...`);
+          continue;
+        }
+        console.warn(`  Overpass remark: ${data.remark}`);
+      }
+      if (!Array.isArray(data?.elements)) {
+        lastError = new Error(`${label} response (${endpoint}) is missing an elements array.`);
+        continue;
+      }
+      return data;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      console.warn(`  ${label} error (${endpoint}): ${lastError.message} — trying next mirror...`);
+    }
+  }
+  throw lastError ?? new Error(`${label} failed across all Overpass mirrors.`);
+}
+
 async function runOsmStep(opts, fileUpdates) {
   console.log('\n[step: osm] OpenStreetMap Overpass -> camiguin-poi.geojson + camiguin-roads.geojson');
   const poiOut = path.join(opts.outDir, 'camiguin-poi.geojson');
@@ -1336,28 +1383,7 @@ async function runOsmStep(opts, fileUpdates) {
 
   const query = buildOverpassQuery();
   console.log(`Fetching Overpass API data for Camiguin bbox [${BBOX_COMMA}]...`);
-  const response = await fetch(OVERPASS_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-      'User-Agent': 'LANTAW-Camiguin-GIS-Pipeline/0.1',
-    },
-    body: new URLSearchParams({ data: query }).toString(),
-    signal: AbortSignal.timeout(60000),
-  });
-  if (!response.ok) {
-    throw new Error(`Overpass API request failed: ${response.status} ${response.statusText}`);
-  }
-  const data = await response.json();
-  if (typeof data?.remark === 'string' && data.remark.trim().length > 0) {
-    if (/error|timed? out|out of memory|abort|limit/i.test(data.remark)) {
-      throw new Error(`Overpass API returned error remark: ${data.remark}`);
-    }
-    console.warn(`  Overpass remark: ${data.remark}`);
-  }
-  if (!Array.isArray(data?.elements)) {
-    throw new Error('Overpass API response is missing an elements array.');
-  }
+  const data = await fetchOverpassJson(query, 'Overpass API request', 60000);
   const boundariesFc = loadJsonIfExists(path.join(opts.outDir, 'camiguin-boundaries.geojson'));
   const hazardsFc = loadJsonIfExists(path.join(opts.outDir, 'camiguin-hazards-query.geojson'));
   const { poiCollection, roadCollection } = normalizeOsmResponse(data, boundariesFc, hazardsFc);
@@ -1525,28 +1551,7 @@ async function runBuildingsStep(opts, fileUpdates) {
 
   const query = buildOverpassBuildingsQuery();
   console.log(`Fetching Overpass API building footprints for Camiguin bbox [${BBOX_COMMA}]...`);
-  const response = await fetch(OVERPASS_API_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-      'User-Agent': 'LANTAW-Camiguin-GIS-Pipeline/0.1',
-    },
-    body: new URLSearchParams({ data: query }).toString(),
-    signal: AbortSignal.timeout(90000),
-  });
-  if (!response.ok) {
-    throw new Error(`Overpass API buildings request failed: ${response.status} ${response.statusText}`);
-  }
-  const data = await response.json();
-  if (typeof data?.remark === 'string' && data.remark.trim().length > 0) {
-    if (/error|timed? out|out of memory|abort|limit/i.test(data.remark)) {
-      throw new Error(`Overpass API returned error remark: ${data.remark}`);
-    }
-    console.warn(`  Overpass remark: ${data.remark}`);
-  }
-  if (!Array.isArray(data?.elements)) {
-    throw new Error('Overpass API buildings response is missing an elements array.');
-  }
+  const data = await fetchOverpassJson(query, 'Overpass API buildings request', 90000);
 
   const buildingsFc = normalizeOsmBuildingsResponse(data);
   if (buildingsFc.features.length === 0) {

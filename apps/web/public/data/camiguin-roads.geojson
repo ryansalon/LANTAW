@@ -71607,30 +71607,6 @@
     {
       "type": "Feature",
       "properties": {
-        "edge_id": "osm-way-1026275702-0",
-        "name": "Camiguin Road (footway)",
-        "highway_class": "footway",
-        "is_circumferential": false,
-        "length_m": 33,
-        "hazards": []
-      },
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            124.79642,
-            9.14994
-          ],
-          [
-            124.79658,
-            9.14969
-          ]
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
         "edge_id": "osm-way-1037004432-0",
         "name": "Camiguin Circumferential Road",
         "highway_class": "primary",
@@ -74968,32 +74944,6 @@
           [
             124.71716,
             9.25447
-          ]
-        ]
-      }
-    },
-    {
-      "type": "Feature",
-      "properties": {
-        "edge_id": "osm-way-1327795344-0",
-        "name": "Camiguin Road (footway)",
-        "highway_class": "footway",
-        "is_circumferential": false,
-        "length_m": 16,
-        "hazards": [
-          "volcanic"
-        ]
-      },
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [
-            124.66079,
-            9.24328
-          ],
-          [
-            124.66068,
-            9.24338
           ]
         ]
       }
