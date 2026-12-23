@@ -31,6 +31,12 @@ import {
   type LoadedCamiguinDatasets,
 } from '../lib/dataLoader';
 import {
+  buildIntroBeaconGeoJson,
+  INTRO_BOOT_MAX_MS,
+  INTRO_BOOT_MIN_MS,
+  INTRO_WAYPOINTS,
+} from '../lib/introSequence';
+import {
   applyBasemapMode,
   BASEMAP_BACKGROUND_ID,
   buildTwinBaseStyle,
@@ -147,6 +153,7 @@ const SRC_HIBOK = 'hibok-zone';
 const SRC_HIBOK_LABELS = 'hibok-zone-labels';
 const SRC_VOLCANIC_PEAKS = 'camiguin-volcanic-peaks';
 const SRC_OFFSHORE_ISLETS = 'camiguin-offshore-islets';
+const SRC_INTRO_BEACON = 'lantaw-intro-beacon';
 const SRC_POIS = 'camiguin-pois';
 const SRC_HISTORY_ZONES = 'camiguin-history-zones';
 const SRC_SURGE_WATER = 'camiguin-surge-water';
@@ -184,6 +191,9 @@ const LAYER_IDS = {
   barangayLabels: 'camiguin-barangay-labels-layer',
   volcanicPeaks: 'camiguin-volcanic-peaks-label',
   offshoreIslets: 'camiguin-offshore-islets-label',
+  introBeaconGlow: 'lantaw-intro-beacon-glow',
+  introBeaconRing: 'lantaw-intro-beacon-ring',
+  introBeaconCore: 'lantaw-intro-beacon-core',
   boundarySelectedFill: 'camiguin-boundary-selected-fill',
   boundarySelectedGlow: 'camiguin-boundary-selected-glow',
   boundarySelectedLine: 'camiguin-boundary-selected-line',
@@ -2238,6 +2248,9 @@ export function MapViewport() {
     setRainRadarStatus,
     orbitActive,
     setOrbitActive,
+    introPhase,
+    setIntroPhase,
+    introSkipToken,
     telemetry,
     savedPlaces,
   } = useTwinStore();
@@ -2263,6 +2276,18 @@ export function MapViewport() {
   const selectedPinRef = useRef(selectedPin);
   const terrainUrlRef = useRef(DEFAULT_TERRAIN_PMTILES_URL);
   const orbitActiveRef = useRef(orbitActive);
+  const introPhaseRef = useRef(introPhase);
+  const finishIntroRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    introPhaseRef.current = introPhase;
+  }, [introPhase]);
+
+  useEffect(() => {
+    if (introSkipToken > 0) {
+      finishIntroRef.current?.();
+    }
+  }, [introSkipToken]);
 
   useEffect(() => {
     orbitActiveRef.current = orbitActive;
@@ -2324,6 +2349,20 @@ export function MapViewport() {
 
     ensurePmtilesProtocol();
 
+    const mountTimeMs = Date.now();
+    const shouldRunGlobeIntro = introPhaseRef.current === 'booting';
+    let introFinished = !shouldRunGlobeIntro;
+    const introTimers: number[] = [];
+
+    const clearIntroTimers = () => {
+      while (introTimers.length > 0) {
+        const id = introTimers.pop();
+        if (id !== undefined) {
+          window.clearTimeout(id);
+        }
+      }
+    };
+
     let map: MapLibreMap;
     try {
       map = new maplibregl.Map({
@@ -2332,15 +2371,18 @@ export function MapViewport() {
           terrainUrl: terrainUrlRef.current,
           terrainEnabled: terrainEnabledRef.current && viewModeRef.current === '3d',
           terrainExaggeration: exaggerationRef.current,
+          projection: shouldRunGlobeIntro ? 'globe' : 'mercator',
         }),
-        center: [CAMIGUIN_CENTER.lng, CAMIGUIN_CENTER.lat],
-        zoom: INTRO_START_ZOOM,
-        pitch: INTRO_START_PITCH,
+        center: shouldRunGlobeIntro
+          ? INTRO_WAYPOINTS.start.center
+          : [CAMIGUIN_CENTER.lng, CAMIGUIN_CENTER.lat],
+        zoom: shouldRunGlobeIntro ? INTRO_WAYPOINTS.start.zoom : INTRO_START_ZOOM,
+        pitch: shouldRunGlobeIntro ? INTRO_WAYPOINTS.start.pitch : INTRO_START_PITCH,
         bearing: 0,
-        minZoom: ISLAND_MIN_ZOOM,
+        minZoom: shouldRunGlobeIntro ? 0 : ISLAND_MIN_ZOOM,
         maxZoom: 18,
         maxPitch: 75,
-        maxBounds: REGION_MAX_BOUNDS,
+        ...(shouldRunGlobeIntro ? {} : { maxBounds: REGION_MAX_BOUNDS }),
         canvasContextAttributes: { antialias: true },
         attributionControl: false,
       });
@@ -2412,7 +2454,55 @@ export function MapViewport() {
       }
     };
 
-    let isBoundsWidened = false;
+    let isBoundsWidened = shouldRunGlobeIntro;
+
+    const finalizeIntro = (jumpImmediately: boolean) => {
+      if (introFinished) return;
+      introFinished = true;
+      clearIntroTimers();
+      finishIntroRef.current = null;
+
+      try {
+        map.stop();
+      } catch {
+        // Ignore if map is already idle or disposing.
+      }
+      setLayerVisibility(map, LAYER_IDS.introBeaconGlow, false);
+      setLayerVisibility(map, LAYER_IDS.introBeaconRing, false);
+      setLayerVisibility(map, LAYER_IDS.introBeaconCore, false);
+
+      try {
+        map.setProjection({ type: 'mercator' });
+      } catch {
+        // Ignore if projection API is unavailable.
+      }
+      map.setMaxBounds(REGION_MAX_BOUNDS);
+      map.setMinZoom(ISLAND_MIN_ZOOM);
+      isBoundsWidened = false;
+
+      if (jumpImmediately) {
+        const is3d = viewModeRef.current === '3d';
+        map.jumpTo({
+          center: [CAMIGUIN_CENTER.lng, CAMIGUIN_CENTER.lat],
+          zoom: ISLAND_HOME_ZOOM,
+          pitch: is3d ? ISLAND_HOME_PITCH_3D : 0,
+          bearing: is3d ? ISLAND_HOME_BEARING_3D : 0,
+        });
+      }
+      setIntroPhase('complete');
+    };
+
+    if (shouldRunGlobeIntro) {
+      finishIntroRef.current = () => finalizeIntro(true);
+      // Failsafe so the boot screen never stalls even on slow/offline tiles.
+      introTimers.push(
+        window.setTimeout(() => {
+          if (!introFinished && introPhaseRef.current === 'booting') {
+            finalizeIntro(true);
+          }
+        }, INTRO_BOOT_MAX_MS + 3500),
+      );
+    }
 
     const applyIslandBounds = () => {
       if (!isBoundsWidened) return;
@@ -2563,6 +2653,111 @@ export function MapViewport() {
       const reduced = prefersReducedMotion();
       const targetPin = initialPinRef.current;
       const is3d = viewModeRef.current === '3d';
+
+      if (shouldRunGlobeIntro && !introFinished && !reduced && !targetPin) {
+        // Add imperial-gold orbital target beacon on Camiguin Island
+        upsertGeoJsonSource(map, SRC_INTRO_BEACON, buildIntroBeaconGeoJson());
+        if (!map.getLayer(LAYER_IDS.introBeaconGlow)) {
+          map.addLayer({
+            id: LAYER_IDS.introBeaconGlow,
+            type: 'circle',
+            source: SRC_INTRO_BEACON,
+            paint: {
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 22, 6, 30, 11, 14],
+              'circle-color': '#d4af37',
+              'circle-opacity': 0.24,
+              'circle-blur': 0.7,
+            },
+          });
+        }
+        if (!map.getLayer(LAYER_IDS.introBeaconRing)) {
+          map.addLayer({
+            id: LAYER_IDS.introBeaconRing,
+            type: 'circle',
+            source: SRC_INTRO_BEACON,
+            paint: {
+              'circle-radius': ['interpolate', ['linear'], ['zoom'], 1.5, 11, 6, 15, 11, 8],
+              'circle-color': 'rgba(212, 175, 55, 0.08)',
+              'circle-stroke-color': '#f0d060',
+              'circle-stroke-width': 1.8,
+            },
+          });
+        }
+        if (!map.getLayer(LAYER_IDS.introBeaconCore)) {
+          map.addLayer({
+            id: LAYER_IDS.introBeaconCore,
+            type: 'circle',
+            source: SRC_INTRO_BEACON,
+            paint: {
+              'circle-radius': 3.5,
+              'circle-color': '#00e5ff',
+              'circle-stroke-color': '#04040a',
+              'circle-stroke-width': 1,
+            },
+          });
+        }
+
+        const elapsed = Date.now() - mountTimeMs;
+        const bootDelay = Math.max(0, INTRO_BOOT_MIN_MS - elapsed);
+
+        introTimers.push(
+          window.setTimeout(() => {
+            if (introFinished) return;
+            // Stage 1: Dissolve boot curtain -> spin full 3D Earth toward the Philippines
+            setIntroPhase('globe');
+            map.easeTo({
+              center: INTRO_WAYPOINTS.globeSpin.center,
+              zoom: INTRO_WAYPOINTS.globeSpin.zoom,
+              pitch: INTRO_WAYPOINTS.globeSpin.pitch,
+              bearing: INTRO_WAYPOINTS.globeSpin.bearing,
+              duration: INTRO_WAYPOINTS.globeSpin.durationMs,
+              essential: true,
+            });
+
+            // Stage 2: Acquire target lock over Mindanao & Camiguin
+            introTimers.push(
+              window.setTimeout(() => {
+                if (introFinished) return;
+                setIntroPhase('locking');
+                map.flyTo({
+                  center: INTRO_WAYPOINTS.targetLock.center,
+                  zoom: INTRO_WAYPOINTS.targetLock.zoom,
+                  pitch: INTRO_WAYPOINTS.targetLock.pitch,
+                  bearing: INTRO_WAYPOINTS.targetLock.bearing,
+                  duration: INTRO_WAYPOINTS.targetLock.durationMs,
+                  curve: 1.15,
+                  essential: true,
+                });
+
+                // Stage 3: Dramatic descent straight into Camiguin 3D terrain
+                introTimers.push(
+                  window.setTimeout(() => {
+                    if (introFinished) return;
+                    setIntroPhase('zooming');
+                    map.flyTo({
+                      center: INTRO_WAYPOINTS.descent.center,
+                      zoom: ISLAND_HOME_ZOOM,
+                      pitch: is3d ? ISLAND_HOME_PITCH_3D : 0,
+                      bearing: is3d ? ISLAND_HOME_BEARING_3D : 0,
+                      duration: INTRO_WAYPOINTS.descent.durationMs,
+                      curve: 1.45,
+                      essential: true,
+                    });
+
+                    // Stage 4: Land, switch to mercator + island bounds, reveal HUD
+                    introTimers.push(
+                      window.setTimeout(() => {
+                        finalizeIntro(false);
+                      }, INTRO_WAYPOINTS.descent.durationMs + 140),
+                    );
+                  }, INTRO_WAYPOINTS.targetLock.durationMs + 120),
+                );
+              }, INTRO_WAYPOINTS.globeSpin.durationMs + 80),
+            );
+          }, bootDelay),
+        );
+        return;
+      }
 
       if (targetPin) {
         map.flyTo({
@@ -2727,6 +2922,10 @@ export function MapViewport() {
     });
 
     map.on('click', (event) => {
+      if (!introFinished) {
+        finalizeIntro(true);
+        return;
+      }
       stopOrbitOnUserInput();
       clearHoverTooltip();
       // In ROUTE simulator mode, clicking a road segment toggles a roadblock instead of moving the origin pin.
@@ -2822,6 +3021,9 @@ export function MapViewport() {
     });
 
     return () => {
+      introFinished = true;
+      clearIntroTimers();
+      finishIntroRef.current = null;
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
       }

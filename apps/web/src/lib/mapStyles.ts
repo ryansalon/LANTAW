@@ -226,6 +226,7 @@ export interface BasemapStyleOptions {
   terrainUrl?: string;
   terrainEnabled?: boolean;
   terrainExaggeration?: number;
+  projection?: 'globe' | 'mercator';
 }
 
 /**
@@ -242,11 +243,13 @@ export function buildTwinBaseStyle(
   const terrainUrl = options.terrainUrl ?? DEFAULT_TERRAIN_PMTILES_URL;
   const terrainEnabled = options.terrainEnabled ?? true;
   const terrainExaggeration = options.terrainExaggeration ?? 1.3;
+  const projectionType = options.projection ?? 'mercator';
 
   return {
     version: 8,
     name: 'LANTAW Obsidian Base',
     glyphs: DEFAULT_GLYPHS_URL,
+    projection: { type: projectionType },
     sky: BASEMAP_SKY[initialBasemap],
     sources: {
       'basemap-night': BASEMAP_SOURCES.night,

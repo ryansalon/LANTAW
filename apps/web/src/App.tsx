@@ -1,5 +1,6 @@
 import { Eye } from 'lucide-react';
 import { useEffect } from 'react';
+import { BootLoaderOverlay } from './components/BootLoaderOverlay';
 import { BottomHud } from './components/BottomHud';
 import { LeftLayerRail } from './components/LeftLayerRail';
 import { LiveWeatherHudControls } from './components/LiveWeatherHudControls';
@@ -32,6 +33,7 @@ function AppShell() {
     setShortcutsOpen,
     hudHidden,
     setHudHidden,
+    introPhase,
     mapControllerRef,
   } = useTwinStore();
   useTelemetryFeeds();
@@ -102,11 +104,14 @@ function AppShell() {
     toggleDrawer,
   ]);
 
+  const showMainHud = !hudHidden && introPhase === 'complete';
+
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#04040a] text-[#f5f0e0]">
       <MapViewport />
-      {!hudHidden && (
-        <>
+      <BootLoaderOverlay />
+      {showMainHud && (
+        <div className="lantaw-hud-reveal">
           <TopHudBar />
           <LeftLayerRail />
           <RightToolDock />
@@ -114,9 +119,9 @@ function AppShell() {
           <WelcomeQuickStart />
           <LiveWeatherHudControls />
           <BottomHud />
-        </>
+        </div>
       )}
-      {hudHidden && (
+      {hudHidden && introPhase === 'complete' && (
         <button
           type="button"
           onClick={() => setHudHidden(false)}

@@ -25,6 +25,10 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  shouldSkipIntroOnLoad,
+  type IntroPhase,
+} from '../lib/introSequence';
+import {
   loadCamiguinDatasets,
   type LoadedCamiguinDatasets,
 } from '../lib/dataLoader';
@@ -166,6 +170,10 @@ export interface TwinStoreValue {
   setShortcutsOpen: (open: boolean) => void;
   hudHidden: boolean;
   setHudHidden: (hidden: boolean) => void;
+  introPhase: IntroPhase;
+  setIntroPhase: (phase: IntroPhase) => void;
+  introSkipToken: number;
+  requestSkipIntro: () => void;
   orbitActive: boolean;
   setOrbitActive: (active: boolean) => void;
   savedPlaces: SavedPlace[];
@@ -246,11 +254,29 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   const [telemetry, setTelemetryState] = useState<TelemetryState>(INITIAL_TELEMETRY);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [hudHidden, setHudHidden] = useState<boolean>(false);
+  const [introPhase, setIntroPhase] = useState<IntroPhase>(() => {
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    return shouldSkipIntroOnLoad({
+      reducedMotion,
+      hasInitialPin: initialUrl.pin !== null,
+      hasInitialBoundary: Boolean(initialUrl.boundaryId),
+    })
+      ? 'complete'
+      : 'booting';
+  });
+  const [introSkipToken, setIntroSkipToken] = useState<number>(0);
   const [orbitActive, setOrbitActive] = useState<boolean>(false);
   const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(() => loadSavedPlaces());
 
   const mapInstanceRef = useRef<MapLibreMap | null>(null);
   const mapControllerRef = useRef<MapController | null>(null);
+
+  const requestSkipIntro = useCallback(() => {
+    setIntroSkipToken((prev) => prev + 1);
+    setIntroPhase('complete');
+  }, []);
 
   const registerMapController = useCallback((controller: MapController | null) => {
     mapControllerRef.current = controller;
@@ -473,6 +499,10 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setShortcutsOpen,
       hudHidden,
       setHudHidden,
+      introPhase,
+      setIntroPhase,
+      introSkipToken,
+      requestSkipIntro,
       orbitActive,
       setOrbitActive,
       savedPlaces,
