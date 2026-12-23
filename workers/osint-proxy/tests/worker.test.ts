@@ -864,4 +864,204 @@ describe('osint-proxy worker', () => {
     expect(staleBody.warning).toBeTruthy();
     expect(staleBody.data.ports).toHaveLength(3);
   });
+
+  it('serves fresh backup:phivolcs:volcano as fallback when direct scrape fails, and unavailable when missing or expired', async () => {
+    const downFetcher = vi.fn<typeof fetch>(async () => new Response('Down', { status: 503 }));
+    const freshMs = Date.now() - 30 * 60 * 1000;
+    const backupEnvelope: TelemetryEnvelope<VolcanoStatus> = {
+      feed: 'volcano',
+      status: 'live',
+      fetchedAt: new Date(freshMs).toISOString(),
+      source: 'DOST-PHIVOLCS',
+      sourceUrl: 'https://www.phivolcs.dost.gov.ph/',
+      warning: null,
+      data: {
+        volcano: 'Mt. Hibok-Hibok',
+        alertLevel: 1,
+        label: 'Alert Level 1 — Low-level unrest',
+        summary: 'Mt. Hibok-Hibok Alert Level 1',
+        updatedAt: '2026-12-23',
+      },
+    };
+
+    // Missing primary + fresh backup -> status=fallback without overwriting feed:volcano
+    const freshKv = new MemoryKV();
+    freshKv.store.set(
+      'backup:phivolcs:volcano',
+      JSON.stringify({ envelope: backupEnvelope, storedAtMs: freshMs, ttlSeconds: 1800 }),
+    );
+    const freshRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv({ TELEMETRY_CACHE: freshKv }),
+      downFetcher,
+    );
+    const freshBody = (await freshRes.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(freshBody.status).toBe('fallback');
+    expect(freshBody.data.alertLevel).toBe(1);
+    expect(freshBody.fetchedAt).toBe(new Date(freshMs).toISOString());
+    expect(freshBody.warning).toContain('Served from scheduled PHIVOLCS backup snapshot');
+    expect(freshKv.putCount).toBe(0);
+
+    // Stale primary + fresh backup -> serves fresh backup snapshot
+    const stalePrimaryKv = new MemoryKV();
+    stalePrimaryKv.store.set(
+      'feed:volcano',
+      JSON.stringify({
+        envelope: {
+          ...backupEnvelope,
+          data: { ...backupEnvelope.data, alertLevel: 0, label: 'Alert Level 0 — No alert' },
+        },
+        storedAtMs: Date.now() - 3 * 60 * 60 * 1000,
+        ttlSeconds: 1800,
+      }),
+    );
+    stalePrimaryKv.store.set(
+      'backup:phivolcs:volcano',
+      JSON.stringify({ envelope: backupEnvelope, storedAtMs: freshMs, ttlSeconds: 1800 }),
+    );
+    const stalePrimaryRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv({ TELEMETRY_CACHE: stalePrimaryKv }),
+      downFetcher,
+    );
+    const stalePrimaryBody = (await stalePrimaryRes.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(stalePrimaryBody.status).toBe('fallback');
+    expect(stalePrimaryBody.data.alertLevel).toBe(1);
+
+    // Expired backup (> 2 hours) -> unavailable, alertLevel null
+    const expiredMs = Date.now() - (2 * 60 * 60 * 1000 + 60_000);
+    const expiredKv = new MemoryKV();
+    expiredKv.store.set(
+      'backup:phivolcs:volcano',
+      JSON.stringify({ envelope: backupEnvelope, storedAtMs: expiredMs, ttlSeconds: 1800 }),
+    );
+    const expiredRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv({ TELEMETRY_CACHE: expiredKv }),
+      downFetcher,
+    );
+    const expiredBody = (await expiredRes.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(expiredBody.status).toBe('unavailable');
+    expect(expiredBody.data.alertLevel).toBeNull();
+
+    // Missing or invalid (null alertLevel / out-of-range) backup -> unavailable, never fakes Alert Level 0
+    const invalidKv = new MemoryKV();
+    invalidKv.store.set(
+      'backup:phivolcs:volcano',
+      JSON.stringify({
+        envelope: {
+          ...backupEnvelope,
+          data: { ...backupEnvelope.data, alertLevel: 6 },
+        },
+        storedAtMs: freshMs,
+        ttlSeconds: 1800,
+      }),
+    );
+    const invalidRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv({ TELEMETRY_CACHE: invalidKv }),
+      downFetcher,
+    );
+    const invalidBody = (await invalidRes.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(invalidBody.status).toBe('unavailable');
+    expect(invalidBody.data.alertLevel).toBeNull();
+
+    const emptyRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv(),
+      downFetcher,
+    );
+    const emptyBody = (await emptyRes.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(emptyBody.status).toBe('unavailable');
+    expect(emptyBody.data.alertLevel).toBeNull();
+  });
+
+  it('merges fresh backup:phivolcs:quakes with live USGS quakes without dropping USGS-only events', async () => {
+    const fetcher = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.includes('phivolcs.dost.gov.ph')) {
+        return new Response('Service Unavailable', { status: 503 });
+      }
+      if (url.includes('earthquake.usgs.gov')) {
+        return new Response(JSON.stringify(USGS_QUAKES_JSON), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('Unexpected URL', { status: 500 });
+    });
+
+    const freshMs = Date.now() - 25 * 60 * 1000;
+    const backupEnvelope: TelemetryEnvelope<QuakeItem[]> = {
+      feed: 'quakes',
+      status: 'live',
+      fetchedAt: new Date(freshMs).toISOString(),
+      source: 'DOST-PHIVOLCS',
+      sourceUrl: 'https://earthquake.phivolcs.dost.gov.ph/',
+      warning: null,
+      data: [
+        {
+          id: 'phivolcs-dup',
+          // 1 min and ~3 km from us_dup_with_phivolcs (should deduplicate, keeping PHIVOLCS)
+          time: '2026-12-22T07:00:00.000Z',
+          magnitude: 3.4,
+          depthKm: 10,
+          lat: 9.21,
+          lng: 124.73,
+          place: '005 km N of Mambajao (Camiguin)',
+          distanceKm: 4.6,
+          source: 'DOST-PHIVOLCS',
+        },
+        {
+          id: 'phivolcs-local-only',
+          time: '2026-12-22T06:00:00.000Z',
+          magnitude: 2.6,
+          depthKm: 8,
+          lat: 8.95,
+          lng: 125.1,
+          place: '012 km W of Gingoog City (Misamis Oriental)',
+          distanceKm: 48.5,
+          source: 'DOST-PHIVOLCS',
+        },
+      ],
+    };
+
+    const kv = new MemoryKV();
+    kv.store.set(
+      'backup:phivolcs:quakes',
+      JSON.stringify({ envelope: backupEnvelope, storedAtMs: freshMs, ttlSeconds: 900 }),
+    );
+    const res = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/quakes'),
+      makeEnv({ TELEMETRY_CACHE: kv }),
+      fetcher,
+    );
+    const body = (await res.json()) as TelemetryEnvelope<QuakeItem[]>;
+    expect(body.status).toBe('fallback');
+    expect(body.source).toContain('USGS');
+    expect(body.source).toContain('PHIVOLCS');
+    expect(body.warning).toContain('backup snapshot');
+    // 2 PHIVOLCS backup quakes + 1 unique USGS quake (duplicate dropped, too-far dropped)
+    expect(body.data).toHaveLength(3);
+    expect(body.data[0].id).toContain('us_unique_near');
+    expect(body.data[1].id).toBe('phivolcs-dup');
+    expect(body.data[2].id).toBe('phivolcs-local-only');
+
+    // Expired backup (> 2 hours) -> falls back to live USGS-only events
+    const expiredMs = Date.now() - (2 * 60 * 60 * 1000 + 60_000);
+    const expiredKv = new MemoryKV();
+    expiredKv.store.set(
+      'backup:phivolcs:quakes',
+      JSON.stringify({ envelope: backupEnvelope, storedAtMs: expiredMs, ttlSeconds: 900 }),
+    );
+    const expiredRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/quakes'),
+      makeEnv({ TELEMETRY_CACHE: expiredKv }),
+      fetcher,
+    );
+    const expiredBody = (await expiredRes.json()) as TelemetryEnvelope<QuakeItem[]>;
+    expect(expiredBody.status).toBe('fallback');
+    expect(expiredBody.data).toHaveLength(2);
+    expect(expiredBody.data.every((q) => q.source === 'USGS')).toBe(true);
+  });
 });

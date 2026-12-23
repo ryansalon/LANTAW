@@ -1,6 +1,12 @@
-import type { TelemetryEnvelope, TelemetryFeedName } from '@lantaw/core';
+import type {
+  QuakeItem,
+  TelemetryEnvelope,
+  TelemetryFeedName,
+  VolcanoStatus,
+} from '@lantaw/core';
 import {
   isFresh,
+  readBackupCache,
   readCache,
   remainingTtlSeconds,
   toStaleEnvelope,
@@ -8,7 +14,7 @@ import {
 } from './cache';
 import type { WorkerEnv } from './env';
 import { fetchMarine } from './feeds/marine';
-import { fetchQuakes } from './feeds/quakes';
+import { fetchQuakes, mergeQuakes } from './feeds/quakes';
 import { fetchThermal } from './feeds/thermal';
 import { fetchVolcano } from './feeds/volcano';
 import { fetchWeather } from './feeds/weather';
@@ -38,6 +44,62 @@ const ROUTE_TO_FEED: Record<string, TelemetryFeedName> = {
   '/api/v1/volcano': 'volcano',
   '/api/v1/marine': 'marine',
 };
+
+const PHIVOLCS_BACKUP_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+const BACKUP_QUAKES_KEY = 'backup:phivolcs:quakes';
+const BACKUP_VOLCANO_KEY = 'backup:phivolcs:volcano';
+const VOLCANO_BACKUP_NOTE = 'Served from scheduled PHIVOLCS backup snapshot';
+
+function isValidVolcanoBackup(
+  envelope: TelemetryEnvelope<unknown>,
+): envelope is TelemetryEnvelope<VolcanoStatus> {
+  if (envelope.feed !== 'volcano' || envelope.status === 'unavailable') {
+    return false;
+  }
+  if (typeof envelope.data !== 'object' || envelope.data === null) {
+    return false;
+  }
+  const level = (envelope.data as Record<string, unknown>).alertLevel;
+  return (
+    typeof level === 'number' &&
+    Number.isInteger(level) &&
+    level >= 0 &&
+    level <= 5
+  );
+}
+
+function extractBackupPhivolcsQuakes(
+  envelope: TelemetryEnvelope<unknown>,
+): QuakeItem[] {
+  if (
+    envelope.feed !== 'quakes' ||
+    envelope.status === 'unavailable' ||
+    !Array.isArray(envelope.data)
+  ) {
+    return [];
+  }
+  return envelope.data.filter((item): item is QuakeItem => {
+    if (typeof item !== 'object' || item === null) return false;
+    const q = item as Record<string, unknown>;
+    return (
+      q.source === 'DOST-PHIVOLCS' &&
+      typeof q.id === 'string' &&
+      typeof q.time === 'string' &&
+      Number.isFinite(Date.parse(q.time)) &&
+      typeof q.lat === 'number' &&
+      Number.isFinite(q.lat) &&
+      typeof q.lng === 'number' &&
+      Number.isFinite(q.lng) &&
+      typeof q.magnitude === 'number' &&
+      Number.isFinite(q.magnitude) &&
+      typeof q.depthKm === 'number' &&
+      Number.isFinite(q.depthKm) &&
+      typeof q.distanceKm === 'number' &&
+      Number.isFinite(q.distanceKm) &&
+      typeof q.place === 'string'
+    );
+  });
+}
 
 function defaultFetch(
   input: RequestInfo | URL,
@@ -118,6 +180,28 @@ async function getOrRefreshFeed(
   const fresh = await fetchUpstream(feed, env, fetcher, nowMs);
 
   if (fresh.status === 'unavailable') {
+    if (feed === 'volcano') {
+      const backup = await readBackupCache<unknown>(
+        env,
+        BACKUP_VOLCANO_KEY,
+        PHIVOLCS_BACKUP_MAX_AGE_MS,
+        nowMs,
+      );
+      if (backup && isValidVolcanoBackup(backup.envelope)) {
+        const warning = fresh.warning
+          ? `${VOLCANO_BACKUP_NOTE}. ${fresh.warning}`
+          : `${VOLCANO_BACKUP_NOTE}.`;
+        return {
+          envelope: {
+            ...backup.envelope,
+            status: 'fallback',
+            warning,
+          },
+          maxAge: 0,
+        };
+      }
+    }
+
     // Preserve prior usable data as stale instead of overwriting it with an outage payload.
     if (cached && cached.envelope.status !== 'unavailable') {
       const warning = fresh.warning
@@ -137,9 +221,36 @@ async function getOrRefreshFeed(
     return { envelope: fresh, maxAge: 0 };
   }
 
+  let nextEnvelope: TelemetryEnvelope<unknown> = fresh;
+  if (
+    feed === 'quakes' &&
+    fresh.status === 'fallback' &&
+    Array.isArray(fresh.data)
+  ) {
+    const backup = await readBackupCache<unknown>(
+      env,
+      BACKUP_QUAKES_KEY,
+      PHIVOLCS_BACKUP_MAX_AGE_MS,
+      nowMs,
+    );
+    if (backup) {
+      const backupQuakes = extractBackupPhivolcsQuakes(backup.envelope);
+      if (backupQuakes.length > 0) {
+        const merged = mergeQuakes(backupQuakes, fresh.data as QuakeItem[]);
+        const note = `Merged ${backupQuakes.length} PHIVOLCS quake(s) from scheduled backup snapshot (${backup.envelope.fetchedAt}).`;
+        nextEnvelope = {
+          ...fresh,
+          source: 'DOST-PHIVOLCS (backup) + USGS',
+          warning: fresh.warning ? `${fresh.warning} ${note}` : note,
+          data: merged,
+        };
+      }
+    }
+  }
+
   const ttl = FEED_TTLS[feed];
-  await writeCache(env, feed, fresh, ttl, nowMs);
-  return { envelope: fresh, maxAge: ttl };
+  await writeCache(env, feed, nextEnvelope, ttl, nowMs);
+  return { envelope: nextEnvelope, maxAge: ttl };
 }
 
 async function handleHealth(

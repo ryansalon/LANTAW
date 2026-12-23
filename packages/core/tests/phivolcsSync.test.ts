@@ -202,7 +202,7 @@ describe('sync-phivolcs-kv', () => {
           auth: new Headers(init?.headers).get('Authorization'),
           body: String(init?.body ?? ''),
         });
-        if (url.includes('feed%3Avolcano')) {
+        if (url.includes('backup%3Aphivolcs%3Avolcano')) {
           throw new Error(`network fail Bearer ${token}`);
         }
         return new Response(JSON.stringify({ success: true }), { status: 200 });
@@ -227,8 +227,12 @@ describe('sync-phivolcs-kv', () => {
     });
 
     expect(puts).toHaveLength(2);
+    expect(puts[0].url).toContain('values/backup%3Aphivolcs%3Aquakes?');
+    expect(puts[0].url).not.toContain('feed%3Aquakes');
     expect(puts[0].url).toContain('expiration_ttl=86400');
     expect(puts[0].auth).toBe(`Bearer ${token}`);
+    expect(puts[1].url).toContain('values/backup%3Aphivolcs%3Avolcano?');
+    expect(puts[1].url).not.toContain('feed%3Avolcano');
     const parsedBody = JSON.parse(puts[0].body);
     expect(parsedBody.envelope.feed).toBe('quakes');
     expect(parsedBody.ttlSeconds).toBe(900);

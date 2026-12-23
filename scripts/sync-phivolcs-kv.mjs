@@ -4,7 +4,8 @@
  *
  * Fetches DOST-PHIVOLCS earthquake bulletins and Mt. Hibok-Hibok volcano status
  * from a GitHub Actions runner (or locally) and pushes Worker-compatible
- * CachedEntry JSON objects into Cloudflare KV when CF_ACCOUNT_ID,
+ * CachedEntry JSON objects to dedicated backup KV keys
+ * (`backup:phivolcs:quakes`, `backup:phivolcs:volcano`) when CF_ACCOUNT_ID,
  * CF_KV_NAMESPACE_ID, and CF_API_TOKEN are set.
  *
  * Supports `--dry-run` to fetch/parse and print a safe summary with zero KV writes.
@@ -505,10 +506,10 @@ export async function syncPhivolcsToKv({
   };
 
   if (built.quakes.skippedReason) {
-    safeLog('warn', `Skipped feed:quakes — ${built.quakes.skippedReason}`);
+    safeLog('warn', `Skipped backup:phivolcs:quakes — ${built.quakes.skippedReason}`);
   }
   if (built.volcano.skippedReason) {
-    safeLog('warn', `Skipped feed:volcano — ${built.volcano.skippedReason}`);
+    safeLog('warn', `Skipped backup:phivolcs:volcano — ${built.volcano.skippedReason}`);
   }
 
   if (dryRun) {
@@ -554,7 +555,7 @@ export async function syncPhivolcsToKv({
       results.push({ feed, updated: false, skipped: true });
       continue;
     }
-    const key = `feed:${feed}`;
+    const key = `backup:phivolcs:${feed}`;
     try {
       await putKvValue({
         fetcher,

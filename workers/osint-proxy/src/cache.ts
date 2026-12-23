@@ -33,12 +33,12 @@ function isValidCachedEntry<T>(value: unknown): value is CachedEntry<T> {
   return typeof env.feed === 'string' && typeof env.status === 'string';
 }
 
-export async function readCache<T>(
+async function readEntry<T>(
   env: WorkerEnv,
-  feed: TelemetryFeedName,
-  nowMs: number = Date.now(),
+  key: string,
+  maxAgeMs: number,
+  nowMs: number,
 ): Promise<CachedEntry<T> | null> {
-  const key = cacheKey(feed);
   const raw = env.TELEMETRY_CACHE
     ? await env.TELEMETRY_CACHE.get(key)
     : (memoryFallback.get(key) ?? null);
@@ -48,13 +48,30 @@ export async function readCache<T>(
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!isValidCachedEntry<T>(parsed)) return null;
-    if (nowMs - parsed.storedAtMs > STALE_RETENTION_SECONDS * 1000) {
+    if (nowMs - parsed.storedAtMs > maxAgeMs) {
       return null;
     }
     return parsed;
   } catch {
     return null;
   }
+}
+
+export async function readCache<T>(
+  env: WorkerEnv,
+  feed: TelemetryFeedName,
+  nowMs: number = Date.now(),
+): Promise<CachedEntry<T> | null> {
+  return readEntry<T>(env, cacheKey(feed), STALE_RETENTION_SECONDS * 1000, nowMs);
+}
+
+export async function readBackupCache<T>(
+  env: WorkerEnv,
+  key: string,
+  maxAgeMs: number,
+  nowMs: number = Date.now(),
+): Promise<CachedEntry<T> | null> {
+  return readEntry<T>(env, key, maxAgeMs, nowMs);
 }
 
 export async function writeCache<T>(
