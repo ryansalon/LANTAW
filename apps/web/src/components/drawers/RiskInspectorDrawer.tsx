@@ -14,6 +14,7 @@ import {
 import {
   AlertTriangle,
   BookmarkPlus,
+  Camera,
   Check,
   CheckCircle2,
   Compass,
@@ -46,6 +47,7 @@ import {
   MAX_SAVED_PLACE_LABEL_LENGTH,
   MAX_SAVED_PLACES,
 } from '../../lib/savedPlaces';
+import { buildGoogleStreetViewExternalUrl } from '../../lib/streetView';
 import { getUiCopy, type UiCopy } from '../../lib/uiCopy';
 import { serializeUrlState } from '../../lib/urlState';
 import { useTwinStore } from '../../state/useTwinStore';
@@ -369,8 +371,21 @@ function FacilityCard({
       <div className="mt-1 text-[10.5px] text-[#9b978e]">
         {facility.barangay}, {facility.municipality}
       </div>
-      <div className="font-mono-hud mt-1.5 inline-block rounded border border-[rgba(255,149,0,0.28)] bg-[rgba(255,149,0,0.07)] px-1.5 py-0.5 text-[8.5px] leading-snug text-[#ffb347]">
-        {osmDisclaimer}
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1.5">
+        <div className="font-mono-hud inline-block rounded border border-[rgba(255,149,0,0.28)] bg-[rgba(255,149,0,0.07)] px-1.5 py-0.5 text-[8.5px] leading-snug text-[#ffb347]">
+          {osmDisclaimer}
+        </div>
+        <a
+          href={buildGoogleStreetViewExternalUrl(facility.lat, facility.lng)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(event) => event.stopPropagation()}
+          className="font-mono-hud inline-flex items-center gap-1 rounded border border-[rgba(0,229,255,0.34)] bg-[rgba(0,229,255,0.08)] px-1.5 py-0.5 text-[8px] font-semibold text-[#80f2ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.18)]"
+        >
+          <Camera className="h-2.5 w-2.5" aria-hidden="true" />
+          <span>Street View</span>
+          <ExternalLink className="h-2 w-2" aria-hidden="true" />
+        </a>
       </div>
     </button>
   );
@@ -900,6 +915,15 @@ export function RiskInspectorDrawer() {
             <Printer className="h-3.5 w-3.5" />
             <span>{copy.risk.printBrief}</span>
           </button>
+          <button
+            type="button"
+            disabled={!isOnIsland}
+            onClick={() => setActiveDrawer('street')}
+            className="font-mono-hud col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(0,229,255,0.42)] bg-[rgba(0,229,255,0.1)] px-2.5 py-2 text-[10px] font-semibold tracking-[0.12em] text-[#80f2ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.2)] disabled:cursor-not-allowed disabled:border-[rgba(245,240,224,0.14)] disabled:bg-[rgba(4,4,10,0.45)] disabled:text-[#9b978e]"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            <span>{copy.streetView.riskInspectorButton}</span>
+          </button>
         </div>
 
         {exportError && (
@@ -1080,6 +1104,14 @@ export function RiskInspectorDrawer() {
             <Printer className="h-3.5 w-3.5" />
             <span>{copy.risk.printBrief}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveDrawer('street')}
+            className="font-mono-hud col-span-2 inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[rgba(0,229,255,0.42)] bg-[rgba(0,229,255,0.1)] px-2.5 py-2 text-[10px] font-semibold tracking-[0.12em] text-[#80f2ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.2)]"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            <span>{copy.streetView.riskInspectorButton}</span>
+          </button>
         </div>
 
         {exportError && (
@@ -1096,6 +1128,8 @@ export function RiskInspectorDrawer() {
         >
           {areaReport.overallHeadline}
         </div>
+
+        <RiskSummaryMatrix categories={areaReport.categories} copy={copy} />
 
         <div className="space-y-2">
           <div className="font-mono-hud text-[9.5px] tracking-[0.16em] text-[#d4af37]">

@@ -1,5 +1,6 @@
 import {
   BellRing,
+  Camera,
   ChevronDown,
   ChevronUp,
   CloudRain,
@@ -21,6 +22,7 @@ import { LiveAlertsDrawer } from './drawers/LiveAlertsDrawer';
 import { RainMonitorDrawer } from './drawers/RainMonitorDrawer';
 import { RiskInspectorDrawer } from './drawers/RiskInspectorDrawer';
 import { RouteDrawer } from './drawers/RouteDrawer';
+import { StreetViewDrawer } from './drawers/StreetViewDrawer';
 import { SurgeDrawer } from './drawers/SurgeDrawer';
 
 interface DockToolDef {
@@ -44,6 +46,12 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
     label: 'PIN',
     icon: MapPin,
     summary: 'Click anywhere on Camiguin Island to inspect local hazard zones and nearest refuge.',
+  },
+  {
+    id: 'street',
+    label: 'STREET',
+    icon: Camera,
+    summary: '3D street-level camera and 360° Google Street View along Camiguin roads and facilities.',
   },
   {
     id: 'alerts',
@@ -86,6 +94,7 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
 
 const DRAWER_TITLES: Partial<Record<DrawerId, string>> = {
   pin: 'RISK INSPECTOR',
+  street: 'STREET VIEW',
   alerts: 'LIVE ALERTS',
   rain: 'RAIN MONITOR',
   route: 'EVACUATION ROUTE',
@@ -183,6 +192,8 @@ function DrawerShell({
         <div className="lantaw-scroll flex-1 space-y-3 overflow-y-auto p-4 text-[12.5px] leading-relaxed text-[#e8e6e0]">
           {drawerId === 'pin' ? (
             <RiskInspectorDrawer />
+          ) : drawerId === 'street' ? (
+            <StreetViewDrawer />
           ) : drawerId === 'alerts' ? (
             <LiveAlertsDrawer />
           ) : drawerId === 'rain' ? (

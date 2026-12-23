@@ -3009,7 +3009,9 @@ export function MapViewport() {
           const slopeDeg = querySlopeSafe(lat, lng);
           setSelectedBoundaryId(null);
           setSelectedPin({ lat, lng, elevationM, slopeDeg });
-          setActiveDrawer('pin');
+          if (activeDrawerRef.current !== 'street') {
+            setActiveDrawer('pin');
+          }
           return;
         }
       }
@@ -3020,7 +3022,9 @@ export function MapViewport() {
       const slopeDeg = querySlopeSafe(lat, lng);
       setSelectedBoundaryId(null);
       setSelectedPin({ lat, lng, elevationM, slopeDeg });
-      setActiveDrawer('pin');
+      if (activeDrawerRef.current !== 'street') {
+        setActiveDrawer('pin');
+      }
     });
 
     return () => {

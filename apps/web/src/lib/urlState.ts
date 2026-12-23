@@ -2,7 +2,7 @@ import { isWithinCamiguinBounds, type SupportedLanguage } from '@lantaw/core';
 
 export type BasemapMode = 'night' | 'sat' | 'civic';
 export type ViewMode = '3d' | '2d';
-export type DrawerId = 'search' | 'pin' | 'alerts' | 'rain' | 'route' | 'surge' | 'history' | 'info';
+export type DrawerId = 'search' | 'pin' | 'street' | 'alerts' | 'rain' | 'route' | 'surge' | 'history' | 'info';
 
 export type LayerId =
   | 'flood'

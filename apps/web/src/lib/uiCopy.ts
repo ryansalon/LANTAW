@@ -370,6 +370,21 @@ export interface UiCopy {
     severityBarHigh: string;
     severityBarVeryHigh: string;
   };
+  streetView: {
+    activeTargetPrefix: string;
+    clickMapHint: string;
+    embeddedBadge: string;
+    hybridBadge: string;
+    enter3dButton: string;
+    exit3dButton: string;
+    openGoogleButton: string;
+    headingLabel: string;
+    keylessNote: string;
+    curatedHeading: string;
+    curatedFlyHint: string;
+    riskInspectorButton: string;
+    facilityStreetLink: string;
+  };
 }
 
 export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
@@ -783,6 +798,22 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       severityBarHigh: 'High',
       severityBarVeryHigh: 'Very High',
     },
+    streetView: {
+      activeTargetPrefix: 'VIEWPOINT',
+      clickMapHint: 'Click any road or barangay on the 3D map, or pick a viewpoint below.',
+      embeddedBadge: 'LIVE 360° EMBED',
+      hybridBadge: '3D GROUND + GOOGLE 360°',
+      enter3dButton: '3D STREET LEVEL',
+      exit3dButton: 'ISLAND VIEW',
+      openGoogleButton: 'OPEN REAL 360° GOOGLE STREET VIEW',
+      headingLabel: 'LOOK DIRECTION',
+      keylessNote:
+        '3D Street-Level works offline & keyless inside LANTAW. Add optional VITE_GOOGLE_MAPS_API_KEY in apps/web/.env.local to embed live 360° Google photos inline here.',
+      curatedHeading: 'CAMIGUIN ROAD VIEWPOINTS',
+      curatedFlyHint: 'Fly to road viewpoint',
+      riskInspectorButton: 'STREET VIEW',
+      facilityStreetLink: 'Street View',
+    },
   },
   ceb: {
     hud: {
@@ -1194,6 +1225,22 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       severityBarModerate: 'Kasarangan',
       severityBarHigh: 'Taas',
       severityBarVeryHigh: 'Grabe',
+    },
+    streetView: {
+      activeTargetPrefix: 'LOKASYON',
+      clickMapHint: 'Pindota ang bisan unsang dalan o barangay sa 3D mapa, o pilia sa ubos.',
+      embeddedBadge: 'LIVE 360° EMBED',
+      hybridBadge: '3D GROUND + GOOGLE 360°',
+      enter3dButton: '3D STREET LEVEL',
+      exit3dButton: 'BALIK SA ISLA',
+      openGoogleButton: 'ABLIHI ANG TINOOD NGA 360° GOOGLE STREET VIEW',
+      headingLabel: 'DIREKSYON SA TAN-AW',
+      keylessNote:
+        'Ang 3D Street-Level mogana direkta dinhi nga walay API key. Puwede magdugang og VITE_GOOGLE_MAPS_API_KEY sa apps/web/.env.local aron makita ang live 360° litrato direkta sa panel.',
+      curatedHeading: 'MGA DALAN UG LUGAR SA CAMIGUIN',
+      curatedFlyHint: 'Adto sa dalan nga lokasyon',
+      riskInspectorButton: 'STREET VIEW',
+      facilityStreetLink: 'Street View',
     },
   },
 };
