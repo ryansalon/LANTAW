@@ -1079,6 +1079,7 @@ export function RiskInspectorDrawer() {
           lng={areaReport.center[0]}
           municipality={areaReport.municipality}
           barangay={areaReport.locationType === 'barangay' ? areaReport.name : null}
+          isAreaOverview
         />
 
         {/* Full-boundary callout */}

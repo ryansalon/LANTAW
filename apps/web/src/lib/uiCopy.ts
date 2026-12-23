@@ -395,6 +395,8 @@ export interface UiCopy {
     nextPhotoAria: string;
     closeLightboxAria: string;
     openSourceLabel: string;
+    noExactPhotoLabel: string;
+    openStreetViewShort: string;
   };
 }
 
@@ -835,6 +837,8 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       nextPhotoAria: 'Next photo',
       closeLightboxAria: 'Close photo preview',
       openSourceLabel: 'VIEW ON WIKIMEDIA',
+      noExactPhotoLabel: 'No verified photo at this exact spot',
+      openStreetViewShort: '360° VIEW',
     },
   },
   ceb: {
@@ -1274,6 +1278,8 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       nextPhotoAria: 'Sunod nga litrato',
       closeLightboxAria: 'Isira ang litrato',
       openSourceLabel: 'TAN-AWA SA WIKIMEDIA',
+      noExactPhotoLabel: 'Walay beripikado nga litrato dinhi',
+      openStreetViewShort: '360° TAN-AW',
     },
   },
 };

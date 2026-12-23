@@ -4,11 +4,11 @@ import {
   CAMIGUIN_PHOTO_LANDMARKS,
   isLikelyPhotographUrl,
   matchCamiguinLandmark,
+  matchesRequiredTitleTokens,
 } from '../src/lib/placePhotos';
 
 describe('placePhotos', () => {
   it('recognizes Camiguin Airport, White Island, Mantigue Island, and Sunken Cemetery from map clicks', () => {
-    // Exact Camiguin Airport runway click coordinate
     expect(matchCamiguinLandmark(9.2534, 124.707)?.id).toBe('camiguin-airport');
     expect(matchCamiguinLandmark(9.2578, 124.6558)?.id).toBe('white-island');
     expect(matchCamiguinLandmark(9.1717, 124.8253)?.id).toBe('mantigue-island');
@@ -19,13 +19,41 @@ describe('placePhotos', () => {
     expect(matchCamiguinLandmark(9.05, 124.58)).toBeNull();
   });
 
-  it('keeps all curated photo landmarks inside CAMIGUIN_BBOX with valid radii', () => {
+  it('keeps all curated photo landmarks inside CAMIGUIN_BBOX with verified category or strict token rules', () => {
     expect(CAMIGUIN_PHOTO_LANDMARKS.length).toBeGreaterThanOrEqual(12);
     for (const spot of CAMIGUIN_PHOTO_LANDMARKS) {
       expect(isWithinCamiguinBounds({ lat: spot.lat, lng: spot.lng })).toBe(true);
       expect(spot.radiusMeters).toBeGreaterThan(200);
-      expect(spot.commonsQuery.trim().length).toBeGreaterThan(0);
+      expect(
+        Boolean(spot.commonsCategory || spot.verifiedFiles?.length || spot.requiredTitleTokens?.length),
+      ).toBe(true);
     }
+  });
+
+  it('strictly rejects unrelated search results via requiredTitleTokens', () => {
+    const airport = CAMIGUIN_PHOTO_LANDMARKS.find((s) => s.id === 'camiguin-airport')!;
+    expect(
+      matchesRequiredTitleTokens(
+        'Camiguin Airport Terminal Building',
+        null,
+        airport.requiredTitleTokens,
+      ),
+    ).toBe(true);
+    expect(
+      matchesRequiredTitleTokens(
+        'Random Beach Sunset in Bohol',
+        'Sunset photo',
+        airport.requiredTitleTokens,
+      ),
+    ).toBe(false);
+
+    const benoni = CAMIGUIN_PHOTO_LANDMARKS.find((s) => s.id === 'benoni-port')!;
+    expect(
+      matchesRequiredTitleTokens('Benoni Port Ferry Camiguin', null, benoni.requiredTitleTokens),
+    ).toBe(true);
+    expect(
+      matchesRequiredTitleTokens('Manila Pier 15', 'Port in Philippines', benoni.requiredTitleTokens),
+    ).toBe(false);
   });
 
   it('filters out SVG maps, seals, flags, and non-photographic Wikimedia files', () => {

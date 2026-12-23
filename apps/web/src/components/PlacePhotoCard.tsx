@@ -12,6 +12,7 @@ import {
   type CamiguinLandmarkSpot,
   type PlacePhotoItem,
 } from '../lib/placePhotos';
+import { buildGoogleStreetViewExternalUrl } from '../lib/streetView';
 import { getUiCopy } from '../lib/uiCopy';
 import { useTwinStore } from '../state/useTwinStore';
 
@@ -26,12 +27,14 @@ export function PlacePhotoCard({
   lng,
   municipality,
   barangay,
+  isAreaOverview = false,
   onLandmarkDetected,
 }: {
   lat: number;
   lng: number;
   municipality?: string | null;
   barangay?: string | null;
+  isAreaOverview?: boolean;
   onLandmarkDetected?: (landmark: CamiguinLandmarkSpot | null) => void;
 }) {
   const { lang } = useTwinStore();
@@ -51,7 +54,7 @@ export function PlacePhotoCard({
     setLightboxOpen(false);
 
     fetchPlacePhotosForLocation(
-      { lat, lng, municipality, barangay },
+      { lat, lng, municipality, barangay, isAreaOverview },
       controller.signal,
     )
       .then((res) => {
@@ -70,7 +73,7 @@ export function PlacePhotoCard({
     return () => {
       controller.abort();
     };
-  }, [lat, lng, municipality, barangay, onLandmarkDetected]);
+  }, [lat, lng, municipality, barangay, isAreaOverview, onLandmarkDetected]);
 
   const validPhotos = photos.filter((p) => !failedIds.has(p.id));
   const clampedIdx =
@@ -95,7 +98,27 @@ export function PlacePhotoCard({
   }
 
   if (!active) {
-    return null;
+    // Honest fallback: never display a misleading unrelated photo.
+    // Give the user a direct 1-click jump to real 360° Google Street View at this exact coordinate.
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-[rgba(245,240,224,0.12)] bg-[rgba(4,4,10,0.52)] px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Camera className="h-3.5 w-3.5 shrink-0 text-[#9b978e]" aria-hidden="true" />
+          <span className="truncate text-[10.5px] text-[#9b978e]">
+            {copy.noExactPhotoLabel}
+          </span>
+        </div>
+        <a
+          href={buildGoogleStreetViewExternalUrl(lat, lng)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-mono-hud inline-flex shrink-0 items-center gap-1 rounded border border-[rgba(0,229,255,0.38)] bg-[rgba(0,229,255,0.1)] px-2 py-1 text-[8.5px] font-semibold text-[#80f2ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.2)]"
+        >
+          <span>{copy.openStreetViewShort}</span>
+          <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+        </a>
+      </div>
+    );
   }
 
   const distLabel = formatDistanceBadge(active.distanceMeters);

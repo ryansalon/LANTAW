@@ -5,8 +5,16 @@ export interface CamiguinLandmarkSpot {
   lat: number;
   lng: number;
   radiusMeters: number;
+  /** Human-curated Wikimedia Commons category (highest accuracy). */
+  commonsCategory?: string;
+  /** Exact verified Wikimedia Commons filenames (`File:...`). */
+  verifiedFiles?: readonly string[];
+  /** Exact Wikipedia article title for curated lead image. */
   wikiTitle?: string;
-  commonsQuery: string;
+  /** Narrow Commons search query, strictly filtered by `requiredTitleTokens`. */
+  commonsQuery?: string;
+  /** Every group of tokens must have at least one match in the filename/title. */
+  requiredTitleTokens?: readonly (readonly string[])[];
 }
 
 export interface PlacePhotoItem {
@@ -36,8 +44,9 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.2535,
     lng: 124.707,
     radiusMeters: 750,
+    commonsCategory: 'Category:Camiguin_Airport',
     wikiTitle: 'Camiguin_Airport',
-    commonsQuery: 'Camiguin Airport',
+    requiredTitleTokens: [['airport', 'rpmh', 'runway', 'terminal', 'mambajao']],
   },
   {
     id: 'white-island',
@@ -46,8 +55,11 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.2578,
     lng: 124.6558,
     radiusMeters: 950,
+    verifiedFiles: ['File:Hibokwhiteisl.jpg'],
+    commonsCategory: 'Category:White_Island_(Camiguin)',
     wikiTitle: 'White_Island_(Camiguin)',
-    commonsQuery: 'White Island Camiguin',
+    commonsQuery: '"White Island" Camiguin',
+    requiredTitleTokens: [['white'], ['island', 'sandbar', 'camiguin', 'hibok']],
   },
   {
     id: 'mantigue-island',
@@ -56,8 +68,11 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.1717,
     lng: 124.8253,
     radiusMeters: 1100,
+    verifiedFiles: ['File:White_Beach_in_Mantigue_Island,_Camiguin.jpg'],
+    commonsCategory: 'Category:Mantigue_Island',
     wikiTitle: 'Mantigue_Island',
-    commonsQuery: 'Mantigue Island Camiguin',
+    commonsQuery: 'Mantigue Camiguin',
+    requiredTitleTokens: [['mantigue', 'magsaysay']],
   },
   {
     id: 'sunken-cemetery',
@@ -66,8 +81,9 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.1938,
     lng: 124.6335,
     radiusMeters: 650,
-    wikiTitle: 'Sunken_Cemetery',
-    commonsQuery: 'Sunken Cemetery Camiguin',
+    commonsCategory: 'Category:Sunken_Cemetery_of_Camiguin',
+    commonsQuery: '"Sunken Cemetery" Camiguin',
+    requiredTitleTokens: [['sunken', 'cemetery', 'cross']],
   },
   {
     id: 'old-church-ruins',
@@ -76,7 +92,9 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.1885,
     lng: 124.6373,
     radiusMeters: 550,
-    commonsQuery: 'Old Church Ruins Camiguin',
+    commonsCategory: 'Category:Gui-ob_Church_ruins',
+    commonsQuery: 'Gui-ob OR "Bonbon" church ruins Camiguin',
+    requiredTitleTokens: [['gui-ob', 'guiob', 'bonbon', 'ruins', 'church'], ['camiguin', 'catarman', 'ruins', 'gui-ob', 'guiob']],
   },
   {
     id: 'mt-hibok-hibok',
@@ -85,8 +103,9 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.203,
     lng: 124.673,
     radiusMeters: 1600,
+    commonsCategory: 'Category:Mount_Hibok-Hibok',
     wikiTitle: 'Mount_Hibok-Hibok',
-    commonsQuery: 'Mount Hibok-Hibok',
+    requiredTitleTokens: [['hibok']],
   },
   {
     id: 'old-vulcan',
@@ -95,8 +114,10 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.214,
     lng: 124.645,
     radiusMeters: 900,
+    commonsCategory: 'Category:Mount_Vulcan_(Camiguin)',
     wikiTitle: 'Mount_Vulcan_(Philippines)',
-    commonsQuery: 'Mount Vulcan Camiguin',
+    commonsQuery: '"Mount Vulcan" OR "Old Volcano" Camiguin',
+    requiredTitleTokens: [['vulcan', 'volcano'], ['camiguin', 'vulcan', 'catarman']],
   },
   {
     id: 'katibawasan-falls',
@@ -105,8 +126,10 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.2189,
     lng: 124.7166,
     radiusMeters: 750,
+    commonsCategory: 'Category:Katibawasan_Falls',
     wikiTitle: 'Katibawasan_Falls',
-    commonsQuery: 'Katibawasan Falls Camiguin',
+    commonsQuery: 'Katibawasan Falls',
+    requiredTitleTokens: [['katibawasan']],
   },
   {
     id: 'benoni-port',
@@ -115,7 +138,9 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.139,
     lng: 124.7942,
     radiusMeters: 650,
-    commonsQuery: 'Benoni Port Camiguin',
+    commonsCategory: 'Category:Benoni_Port',
+    commonsQuery: 'Benoni Camiguin',
+    requiredTitleTokens: [['benoni']],
   },
   {
     id: 'balbagon-port',
@@ -124,7 +149,8 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.254,
     lng: 124.745,
     radiusMeters: 650,
-    commonsQuery: 'Balbagon Port Camiguin',
+    commonsQuery: 'Balbagon Camiguin',
+    requiredTitleTokens: [['balbagon']],
   },
   {
     id: 'guinsiliban-port',
@@ -133,8 +159,9 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.104,
     lng: 124.788,
     radiusMeters: 750,
-    wikiTitle: 'Guinsiliban',
+    commonsCategory: 'Category:Guinsiliban',
     commonsQuery: 'Guinsiliban Camiguin',
+    requiredTitleTokens: [['guinsiliban']],
   },
   {
     id: 'tuasan-falls',
@@ -144,6 +171,7 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lng: 124.6685,
     radiusMeters: 750,
     commonsQuery: 'Tuasan Falls Camiguin',
+    requiredTitleTokens: [['tuasan']],
   },
   {
     id: 'ardent-spring',
@@ -153,6 +181,7 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lng: 124.6873,
     radiusMeters: 650,
     commonsQuery: 'Ardent Hot Spring Camiguin',
+    requiredTitleTokens: [['ardent']],
   },
   {
     id: 'santo-nino-spring',
@@ -161,20 +190,21 @@ export const CAMIGUIN_PHOTO_LANDMARKS: readonly CamiguinLandmarkSpot[] = [
     lat: 9.1462,
     lng: 124.6725,
     radiusMeters: 650,
-    commonsQuery: 'Santo Nino Cold Spring Camiguin',
+    commonsQuery: '"Cold Spring" Camiguin',
+    requiredTitleTokens: [['spring', 'cold'], ['camiguin', 'nino', 'niño', 'catarman']],
   },
 ] as const;
 
-const MUNICIPALITY_WIKI_MAP: Record<string, string> = {
-  mambajao: 'Mambajao',
-  mahinog: 'Mahinog',
-  catarman: 'Catarman,_Camiguin',
-  sagay: 'Sagay,_Camiguin',
-  guinsiliban: 'Guinsiliban',
+const MUNICIPALITY_COMMONS_CATEGORY: Record<string, string> = {
+  mambajao: 'Category:Mambajao',
+  mahinog: 'Category:Mahinog',
+  catarman: 'Category:Catarman,_Camiguin',
+  sagay: 'Category:Sagay,_Camiguin',
+  guinsiliban: 'Category:Guinsiliban',
 };
 
 const NON_PHOTO_PATTERNS =
-  /\.(svg|pdf|tif|tiff|ogg|ogv|webm|djvu|gif)(\?|$)|ph_locator|locator_map|flag_of|seal_of|coat_of_arms|blank_map|logo|icon|map_of_/i;
+  /\.(svg|pdf|tif|tiff|ogg|ogv|webm|djvu|gif)(\?|$)|ph_locator|locator_map|flag_of|seal_of|coat_of_arms|blank_map|logo|icon|map_of_|ph_fil_|camiguin_in_philippines|in_camiguin|municipal_seal|official_seal|insignia|banner|chart|diagram|graph/i;
 
 const PHOTO_CACHE = new Map<string, PlacePhotoResult>();
 const MAX_PHOTOS_PER_PLACE = 5;
@@ -221,6 +251,22 @@ export function isLikelyPhotographUrl(url: string, title = ''): boolean {
     return false;
   }
   return true;
+}
+
+/**
+ * Ensures search-matched Commons images actually refer to the target landmark
+ * by requiring every token group to match either the filename title or caption.
+ */
+export function matchesRequiredTitleTokens(
+  title: string,
+  caption: string | null,
+  requiredGroups?: readonly (readonly string[])[],
+): boolean {
+  if (!requiredGroups || requiredGroups.length === 0) return true;
+  const haystack = `${title} ${caption ?? ''}`.toLowerCase();
+  return requiredGroups.every((group) =>
+    group.some((token) => haystack.includes(token.toLowerCase())),
+  );
 }
 
 function stripHtmlTags(raw: string | undefined | null): string | null {
@@ -323,6 +369,7 @@ function parseCommonsPages(
   data: CommonsQueryResponse | null,
   refCoord: { lat: number; lng: number } | null,
   isAreaReference: boolean,
+  requiredTitleTokens?: readonly (readonly string[])[],
 ): PlacePhotoItem[] {
   const pages = data?.query?.pages;
   if (!pages) return [];
@@ -334,6 +381,12 @@ function parseCommonsPages(
     const full = info?.url ?? thumb;
     const rawTitle = page.title ?? '';
     if (!thumb || !full || !isLikelyPhotographUrl(thumb, rawTitle)) continue;
+
+    const cleanedTitle = cleanCommonsTitle(rawTitle) || 'Camiguin Photo';
+    const caption = stripHtmlTags(info?.extmetadata?.ImageDescription?.value);
+    if (!matchesRequiredTitleTokens(cleanedTitle, caption, requiredTitleTokens)) {
+      continue;
+    }
 
     const coord = page.coordinates?.[0];
     const dist =
@@ -347,8 +400,8 @@ function parseCommonsPages(
       id: `commons-${page.pageid ?? rawTitle}`,
       url: thumb,
       fullUrl: full,
-      title: cleanCommonsTitle(rawTitle) || 'Camiguin Photo',
-      caption: stripHtmlTags(info?.extmetadata?.ImageDescription?.value),
+      title: cleanedTitle,
+      caption,
       author: stripHtmlTags(info?.extmetadata?.Artist?.value),
       license: stripHtmlTags(info?.extmetadata?.LicenseShortName?.value),
       sourceLabel: 'Wikimedia Commons',
@@ -366,6 +419,52 @@ function parseCommonsPages(
     }
     return 0;
   });
+}
+
+async function fetchCommonsFiles(
+  fileTitles: readonly string[],
+  isAreaReference: boolean,
+  signal?: AbortSignal,
+): Promise<PlacePhotoItem[]> {
+  if (fileTitles.length === 0) return [];
+  const params = new URLSearchParams({
+    action: 'query',
+    titles: fileTitles.join('|'),
+    prop: 'imageinfo',
+    iiprop: 'url|extmetadata',
+    iiurlwidth: '640',
+    format: 'json',
+    origin: '*',
+  });
+  const data = await fetchJsonSafe<CommonsQueryResponse>(
+    `https://commons.wikimedia.org/w/api.php?${params.toString()}`,
+    signal,
+  );
+  return parseCommonsPages(data, null, isAreaReference);
+}
+
+async function fetchCommonsCategoryPhotos(
+  categoryTitle: string,
+  isAreaReference: boolean,
+  signal?: AbortSignal,
+): Promise<PlacePhotoItem[]> {
+  const params = new URLSearchParams({
+    action: 'query',
+    generator: 'categorymembers',
+    gcmtitle: categoryTitle,
+    gcmtype: 'file',
+    gcmlimit: '10',
+    prop: 'imageinfo',
+    iiprop: 'url|extmetadata',
+    iiurlwidth: '640',
+    format: 'json',
+    origin: '*',
+  });
+  const data = await fetchJsonSafe<CommonsQueryResponse>(
+    `https://commons.wikimedia.org/w/api.php?${params.toString()}`,
+    signal,
+  );
+  return parseCommonsPages(data, null, isAreaReference);
 }
 
 async function fetchCommonsGeosearchPhotos(
@@ -397,6 +496,7 @@ async function fetchCommonsGeosearchPhotos(
 async function fetchCommonsSearchPhotos(
   query: string,
   isAreaReference: boolean,
+  requiredTitleTokens: readonly (readonly string[])[] | undefined,
   signal?: AbortSignal,
 ): Promise<PlacePhotoItem[]> {
   const params = new URLSearchParams({
@@ -404,7 +504,7 @@ async function fetchCommonsSearchPhotos(
     generator: 'search',
     gsrnamespace: '6',
     gsrsearch: `${query} filetype:bitmap`,
-    gsrlimit: '5',
+    gsrlimit: '8',
     prop: 'imageinfo',
     iiprop: 'url|extmetadata',
     iiurlwidth: '640',
@@ -415,7 +515,7 @@ async function fetchCommonsSearchPhotos(
     `https://commons.wikimedia.org/w/api.php?${params.toString()}`,
     signal,
   );
-  return parseCommonsPages(data, null, isAreaReference);
+  return parseCommonsPages(data, null, isAreaReference, requiredTitleTokens);
 }
 
 function dedupePhotos(items: readonly PlacePhotoItem[]): PlacePhotoItem[] {
@@ -436,84 +536,102 @@ export interface FetchPlacePhotosInput {
   lng: number;
   municipality?: string | null;
   barangay?: string | null;
+  /** True when inspecting a whole barangay/municipality overview rather than a specific point. */
+  isAreaOverview?: boolean;
 }
 
 /**
- * Fetches real, zero-API-key place photos for any clicked spot on Camiguin Island
- * using curated landmark recognition + Wikimedia Commons Geosearch + Wikipedia fallback.
+ * High-accuracy place photo resolver for Camiguin Island:
+ * 1. Exact curated landmarks: verified Commons files + human-curated Commons Categories + Wikipedia lead photo.
+ *    (Never polluted with random nearby geosearch photos from 1.5 km away!)
+ * 2. Specific map pins (non-landmark): tight geotagged Wikimedia Commons search (350m, then 700m).
+ *    If no exact geotagged photo exists within 700m, returns empty so the UI shows an honest
+ *    1-click 360° Google Street View prompt instead of an inaccurate unrelated photo.
+ * 3. Barangay / Municipality Overview mode: human-curated Wikimedia Commons municipality category photos.
  */
 export async function fetchPlacePhotosForLocation(
   input: FetchPlacePhotosInput,
   signal?: AbortSignal,
 ): Promise<PlacePhotoResult> {
-  const landmark = matchCamiguinLandmark(input.lat, input.lng);
+  const landmark = input.isAreaOverview
+    ? null
+    : matchCamiguinLandmark(input.lat, input.lng);
+
   const cacheKey = landmark
     ? `landmark:${landmark.id}`
-    : `coord:${input.lat.toFixed(3)},${input.lng.toFixed(3)}:${(input.municipality ?? '').toLowerCase()}:${(input.barangay ?? '').toLowerCase()}`;
+    : input.isAreaOverview
+      ? `area:${(input.municipality ?? '').toLowerCase()}:${(input.barangay ?? '').toLowerCase()}`
+      : `pin:${input.lat.toFixed(4)},${input.lng.toFixed(4)}`;
 
   const cached = PHOTO_CACHE.get(cacheKey);
   if (cached) return cached;
 
   const collected: PlacePhotoItem[] = [];
 
-  // Tier 1 & 2 in parallel: Landmark Wikipedia/Commons + live geotagged Commons photos
-  const tasks: Array<Promise<PlacePhotoItem[]>> = [];
-
-  if (landmark?.wikiTitle) {
-    tasks.push(
-      fetchWikipediaSummaryPhoto(
-        landmark.wikiTitle,
-        { isAreaReference: false, displayTitle: landmark.name },
-        signal,
-      ).then((item) => (item ? [item] : [])),
-    );
-  }
-  if (landmark?.commonsQuery) {
-    tasks.push(fetchCommonsSearchPhotos(landmark.commonsQuery, false, signal));
-  }
-  tasks.push(fetchCommonsGeosearchPhotos(input.lat, input.lng, 1800, signal));
-
-  const initialBatches = await Promise.all(tasks);
-  for (const batch of initialBatches) {
-    collected.push(...batch);
-  }
-
-  // Tier 3: If still empty, try barangay / municipality Commons search + Wikipedia summary fallback
-  if (collected.length === 0 && !signal?.aborted) {
-    const fallbackTasks: Array<Promise<PlacePhotoItem[]>> = [];
-    const muniKey = (input.municipality ?? '').trim().toLowerCase();
-    const wikiSlug = MUNICIPALITY_WIKI_MAP[muniKey] ?? 'Camiguin';
-
-    if (input.barangay && input.municipality) {
-      fallbackTasks.push(
-        fetchCommonsSearchPhotos(
-          `${input.barangay} ${input.municipality} Camiguin`,
-          false,
+  if (landmark) {
+    // Tier 1 (Highest accuracy): Verified exact files + human-curated Commons Category + Wikipedia
+    const highConfidenceTasks: Array<Promise<PlacePhotoItem[]>> = [];
+    if (landmark.verifiedFiles?.length) {
+      highConfidenceTasks.push(
+        fetchCommonsFiles(landmark.verifiedFiles, false, signal),
+      );
+    }
+    if (landmark.commonsCategory) {
+      highConfidenceTasks.push(
+        fetchCommonsCategoryPhotos(landmark.commonsCategory, false, signal),
+      );
+    }
+    if (landmark.wikiTitle) {
+      highConfidenceTasks.push(
+        fetchWikipediaSummaryPhoto(
+          landmark.wikiTitle,
+          { isAreaReference: false, displayTitle: landmark.name },
           signal,
-        ),
-      );
-    }
-    fallbackTasks.push(
-      fetchWikipediaSummaryPhoto(
-        wikiSlug,
-        {
-          isAreaReference: true,
-          displayTitle: input.municipality
-            ? `${input.municipality}, Camiguin`
-            : 'Camiguin Island',
-        },
-        signal,
-      ).then((item) => (item ? [item] : [])),
-    );
-    if (input.municipality) {
-      fallbackTasks.push(
-        fetchCommonsSearchPhotos(`${input.municipality} Camiguin`, true, signal),
+        ).then((item) => (item ? [item] : [])),
       );
     }
 
-    const fallbackBatches = await Promise.all(fallbackTasks);
-    for (const batch of fallbackBatches) {
+    const batches = await Promise.all(highConfidenceTasks);
+    for (const batch of batches) {
       collected.push(...batch);
+    }
+
+    // Only fall back to strictly title-filtered Commons search if curated sources yielded < 2 photos
+    if (collected.length < 2 && landmark.commonsQuery && !signal?.aborted) {
+      const searched = await fetchCommonsSearchPhotos(
+        landmark.commonsQuery,
+        false,
+        landmark.requiredTitleTokens,
+        signal,
+      );
+      collected.push(...searched);
+    }
+  } else if (input.isAreaOverview) {
+    // Whole municipality / barangay view: use human-curated municipality Commons Category
+    const muniKey = (input.municipality ?? '').trim().toLowerCase();
+    const category = MUNICIPALITY_COMMONS_CATEGORY[muniKey];
+    if (category) {
+      const catPhotos = await fetchCommonsCategoryPhotos(category, true, signal);
+      collected.push(...catPhotos);
+    }
+  } else {
+    // Arbitrary point click: tight 350m geotagged search first, then 700m max (never 1.8km!)
+    const tight = await fetchCommonsGeosearchPhotos(
+      input.lat,
+      input.lng,
+      350,
+      signal,
+    );
+    collected.push(...tight);
+
+    if (collected.length === 0 && !signal?.aborted) {
+      const local = await fetchCommonsGeosearchPhotos(
+        input.lat,
+        input.lng,
+        700,
+        signal,
+      );
+      collected.push(...local);
     }
   }
 
