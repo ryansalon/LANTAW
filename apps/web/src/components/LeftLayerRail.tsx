@@ -184,6 +184,18 @@ const LAYER_CATEGORIES: readonly LayerCategoryDef[] = [
         description: 'Municipal & barangay lines',
         swatch: '#f0d060',
       },
+      {
+        id: 'lgu_labels',
+        label: 'LGU / Municipality Names',
+        description: 'All 5 Camiguin LGUs on map',
+        swatch: '#d4af37',
+      },
+      {
+        id: 'barangay_labels',
+        label: 'Barangay Names (All 58)',
+        description: 'Every barangay name on map',
+        swatch: '#e8f6ff',
+      },
     ],
   },
 ];

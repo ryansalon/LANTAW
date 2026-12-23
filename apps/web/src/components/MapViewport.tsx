@@ -20,6 +20,10 @@ import maplibregl, {
 import { useEffect, useRef, useState } from 'react';
 import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
 import {
+  buildBoundaryLabelPointsGeoJson,
+  getBoundaryLabelPaint,
+} from '../lib/boundaryLabels';
+import {
   getAssetBaseUrl,
   resolveDatasetUrl,
   type LoadedCamiguinDatasets,
@@ -128,6 +132,8 @@ function isIgnorableMapTileError(event: unknown): boolean {
 
 const SRC_HAZARDS = 'camiguin-hazards';
 const SRC_BOUNDARIES = 'camiguin-boundaries';
+const SRC_LGU_LABELS = 'camiguin-lgu-labels';
+const SRC_BRGY_LABELS = 'camiguin-barangay-labels';
 const SRC_ROADS = 'camiguin-roads-base';
 const SRC_BUILDINGS = 'camiguin-buildings';
 const SRC_HIBOK = 'hibok-zone';
@@ -165,6 +171,8 @@ const LIFELINE_CATEGORIES = ['port', 'airport', 'landmark'];
 const LAYER_IDS = {
   boundariesMuni: 'camiguin-boundaries-muni',
   boundariesBrgy: 'camiguin-boundaries-brgy',
+  lguLabels: 'camiguin-lgu-labels-layer',
+  barangayLabels: 'camiguin-barangay-labels-layer',
   boundarySelectedFill: 'camiguin-boundary-selected-fill',
   boundarySelectedGlow: 'camiguin-boundary-selected-glow',
   boundarySelectedLine: 'camiguin-boundary-selected-line',
@@ -1023,11 +1031,16 @@ function mountCamiguinOverlayLayers(
   activeLayers: Set<LayerId>,
   hazardOpacity: number,
   selectedBoundaryId: string | null,
+  basemap: BasemapMode,
 ): void {
   const hibok = buildHibokZonesGeoJson();
+  const boundaryLabels = buildBoundaryLabelPointsGeoJson(datasets.boundaries);
+  const labelPaint = getBoundaryLabelPaint(basemap);
 
   upsertGeoJsonSource(map, SRC_HAZARDS, datasets.hazards);
   upsertGeoJsonSource(map, SRC_BOUNDARIES, datasets.boundaries);
+  upsertGeoJsonSource(map, SRC_LGU_LABELS, boundaryLabels.lguLabels);
+  upsertGeoJsonSource(map, SRC_BRGY_LABELS, boundaryLabels.barangayLabels);
   upsertGeoJsonSource(map, SRC_HIBOK, hibok.polygons);
   upsertGeoJsonSource(map, SRC_HIBOK_LABELS, hibok.labels);
   upsertGeoJsonSource(map, SRC_ROADS, datasets.roads);
@@ -1149,6 +1162,55 @@ function mountCamiguinOverlayLayers(
         'line-color': '#f0d060',
         'line-width': 2.2,
         'line-opacity': 0.96,
+      },
+    });
+  }
+
+  // 2b. Official LGU (Municipality) & all 58 Barangay name labels
+  const barangayLabelsVisible = activeLayers.has('barangay_labels') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.barangayLabels)) {
+    map.addLayer({
+      id: LAYER_IDS.barangayLabels,
+      type: 'symbol',
+      source: SRC_BRGY_LABELS,
+      layout: {
+        visibility: barangayLabelsVisible,
+        'text-field': ['get', 'displayName'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 10.2, 8.8, 12.2, 10.5, 14.5, 12.2],
+        'text-letter-spacing': 0.04,
+        'text-max-width': 8,
+        'text-padding': 2,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': labelPaint.barangayTextColor,
+        'text-halo-color': labelPaint.barangayHaloColor,
+        'text-halo-width': 1.6,
+        'text-opacity': 0.92,
+      },
+    });
+  }
+
+  const lguLabelsVisible = activeLayers.has('lgu_labels') ? 'visible' : 'none';
+  if (!map.getLayer(LAYER_IDS.lguLabels)) {
+    map.addLayer({
+      id: LAYER_IDS.lguLabels,
+      type: 'symbol',
+      source: SRC_LGU_LABELS,
+      layout: {
+        visibility: lguLabelsVisible,
+        'text-field': ['get', 'displayName'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 9.5, 11.5, 12.5, 14],
+        'text-letter-spacing': 0.18,
+        'text-allow-overlap': true,
+      },
+      paint: {
+        'text-color': labelPaint.lguTextColor,
+        'text-halo-color': labelPaint.lguHaloColor,
+        'text-halo-width': 2.2,
+        'text-opacity': 0.98,
       },
     });
   }
@@ -1537,6 +1599,8 @@ const OVERLAY_STACK_ORDER: readonly string[] = [
   LAYER_IDS.poisFacilitiesLabel,
   LAYER_IDS.poisLifelinesCircle,
   LAYER_IDS.poisLifelinesLabel,
+  LAYER_IDS.barangayLabels,
+  LAYER_IDS.lguLabels,
   LAYER_IDS.routeDestHalo,
   LAYER_IDS.routeDestCore,
   LAYER_IDS.weatherRainCircle,
@@ -2503,6 +2567,7 @@ export function MapViewport() {
       activeLayersRef.current,
       hazardOpacityRef.current,
       selectedBoundaryIdRef.current,
+      basemapRef.current,
     );
     syncNoahPmtilesLayers(
       map,
@@ -2994,6 +3059,9 @@ export function MapViewport() {
     setLayerVisibility(map, LAYER_IDS.boundariesBrgy, boundariesVisible);
     setLayerVisibility(map, LAYER_IDS.boundariesMuni, boundariesVisible);
 
+    setLayerVisibility(map, LAYER_IDS.lguLabels, activeLayers.has('lgu_labels'));
+    setLayerVisibility(map, LAYER_IDS.barangayLabels, activeLayers.has('barangay_labels'));
+
     const hibokVisible = activeLayers.has('hibok_zone');
     setLayerVisibility(map, LAYER_IDS.hibokFill, hibokVisible);
     setLayerVisibility(map, LAYER_IDS.hibokLine, hibokVisible);
@@ -3071,6 +3139,15 @@ export function MapViewport() {
         const paint = getBuildingsExtrusionPaint(basemap);
         map.setPaintProperty(LAYER_IDS.buildings3d, 'fill-extrusion-color', paint.color);
         map.setPaintProperty(LAYER_IDS.buildings3d, 'fill-extrusion-opacity', paint.opacity);
+      }
+      const labelPaint = getBoundaryLabelPaint(basemap);
+      if (map.getLayer(LAYER_IDS.lguLabels)) {
+        map.setPaintProperty(LAYER_IDS.lguLabels, 'text-color', labelPaint.lguTextColor);
+        map.setPaintProperty(LAYER_IDS.lguLabels, 'text-halo-color', labelPaint.lguHaloColor);
+      }
+      if (map.getLayer(LAYER_IDS.barangayLabels)) {
+        map.setPaintProperty(LAYER_IDS.barangayLabels, 'text-color', labelPaint.barangayTextColor);
+        map.setPaintProperty(LAYER_IDS.barangayLabels, 'text-halo-color', labelPaint.barangayHaloColor);
       }
     };
     if (map.isStyleLoaded() || map.getLayer(BASEMAP_BACKGROUND_ID)) {

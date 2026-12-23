@@ -21,7 +21,9 @@ export type LayerId =
   | 'history_1871'
   | 'terrain_3d'
   | 'buildings_3d'
-  | 'boundaries';
+  | 'boundaries'
+  | 'lgu_labels'
+  | 'barangay_labels';
 
 export const ALL_LAYER_IDS: readonly LayerId[] = [
   'flood',
@@ -41,6 +43,8 @@ export const ALL_LAYER_IDS: readonly LayerId[] = [
   'terrain_3d',
   'buildings_3d',
   'boundaries',
+  'lgu_labels',
+  'barangay_labels',
 ] as const;
 
 export const DEFAULT_ACTIVE_LAYERS: readonly LayerId[] = [
@@ -54,6 +58,8 @@ export const DEFAULT_ACTIVE_LAYERS: readonly LayerId[] = [
   'roads',
   'terrain_3d',
   'boundaries',
+  'lgu_labels',
+  'barangay_labels',
 ] as const;
 
 const LAYER_ID_SET: ReadonlySet<string> = new Set<string>(ALL_LAYER_IDS);
