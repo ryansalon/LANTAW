@@ -4,19 +4,25 @@ import {
   HIBOK_HIBOK_CRATER,
   type EvacuationRouteResult,
   type HazardCategory,
+  type HazardFeature,
 } from '@lantaw/core';
-import type { Feature, FeatureCollection, Point, Polygon } from 'geojson';
+import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson';
 import maplibregl, {
   AttributionControl,
   Map as MapLibreMap,
   Marker,
   ScaleControl,
+  type ExpressionSpecification,
   type GeoJSONSource,
   type RasterDEMSourceSpecification,
 } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
-import type { LoadedCamiguinDatasets } from '../lib/dataLoader';
+import {
+  getAssetBaseUrl,
+  resolveDatasetUrl,
+  type LoadedCamiguinDatasets,
+} from '../lib/dataLoader';
 import {
   applyBasemapMode,
   BASEMAP_BACKGROUND_ID,
@@ -24,8 +30,20 @@ import {
   DEFAULT_TERRAIN_PMTILES_URL,
   ensurePmtilesProtocol,
   resolveTerrainTileUrl,
+  TERRAIN_HILLSHADE_LAYER_ID,
   TERRAIN_SOURCE_ID,
 } from '../lib/mapStyles';
+import {
+  NOAH_ALL_SOURCE_LAYERS,
+  NOAH_PMTILES_URL,
+  NOAH_SOURCE_ATTRIBUTION,
+  NOAH_SOURCE_ID,
+  NOAH_VECTOR_LAYER_SPECS,
+  noahFillLayerId,
+  noahLineLayerId,
+  normalizeNoahVectorFeature,
+  pointInHazardGeometry,
+} from '../lib/noahLive';
 import {
   buildSurgeWaterGeoJson,
   type HistoricalEraSelection,
@@ -35,8 +53,13 @@ import {
   DEFAULT_SLOPE_STEP_METERS,
   offsetPointMeters,
 } from '../lib/terrainSlope';
-import type { DrawerId, LayerId } from '../lib/urlState';
-import { useTwinStore, type MapController, type TelemetryState } from '../state/useTwinStore';
+import type { BasemapMode, DrawerId, LayerId } from '../lib/urlState';
+import {
+  useTwinStore,
+  type LiveNoahStatus,
+  type MapController,
+  type TelemetryState,
+} from '../state/useTwinStore';
 
 const ISLAND_HOME_ZOOM = 11.4;
 const ISLAND_HOME_PITCH_3D = 52;
@@ -96,6 +119,7 @@ function isIgnorableMapTileError(event: unknown): boolean {
 const SRC_HAZARDS = 'camiguin-hazards';
 const SRC_BOUNDARIES = 'camiguin-boundaries';
 const SRC_ROADS = 'camiguin-roads-base';
+const SRC_BUILDINGS = 'camiguin-buildings';
 const SRC_HIBOK = 'hibok-zone';
 const SRC_HIBOK_LABELS = 'hibok-zone-labels';
 const SRC_POIS = 'camiguin-pois';
@@ -135,6 +159,7 @@ const LAYER_IDS = {
   hibokLabel: 'hibok-zone-label',
   roadsCasing: 'camiguin-roads-casing',
   roadsLine: 'camiguin-roads-line',
+  buildings3d: 'camiguin-buildings-3d',
   history1951Fill: 'camiguin-history-1951-fill',
   history1951Glow: 'camiguin-history-1951-glow',
   history1951Line: 'camiguin-history-1951-line',
@@ -1040,6 +1065,142 @@ function buildRouteNetworkGeoJson(
   };
 }
 
+function isNoahTileError(event: unknown): boolean {
+  if (!event || typeof event !== 'object') return false;
+  const ev = event as { sourceId?: unknown; error?: unknown };
+  if (ev.sourceId === NOAH_SOURCE_ID) return true;
+  const err =
+    ev.error && typeof ev.error === 'object'
+      ? (ev.error as { message?: unknown })
+      : null;
+  const msg =
+    typeof err?.message === 'string'
+      ? err.message
+      : typeof ev.error === 'string'
+        ? ev.error
+        : '';
+  return /noah_hazard_maps\.pmtiles|project-noah-hazard-maps/i.test(msg);
+}
+
+function getBuildingsExtrusionPaint(mode: BasemapMode): {
+  color: ExpressionSpecification;
+  opacity: number;
+} {
+  if (mode === 'night') {
+    return {
+      color: [
+        'interpolate',
+        ['linear'],
+        ['coalesce', ['to-number', ['get', 'height_m']], 5],
+        4,
+        '#242535',
+        10,
+        '#6e5b31',
+        18,
+        '#b89646',
+      ],
+      opacity: 0.86,
+    };
+  }
+  if (mode === 'sat') {
+    return {
+      color: [
+        'interpolate',
+        ['linear'],
+        ['coalesce', ['to-number', ['get', 'height_m']], 5],
+        4,
+        '#94a3b8',
+        14,
+        '#e2e8f0',
+      ],
+      opacity: 0.78,
+    };
+  }
+  return {
+    color: [
+      'interpolate',
+      ['linear'],
+      ['coalesce', ['to-number', ['get', 'height_m']], 5],
+      4,
+      '#cbd5e1',
+      14,
+      '#64748b',
+    ],
+    opacity: 0.82,
+  };
+}
+
+function syncNoahPmtilesLayers(
+  map: MapLibreMap,
+  activeLayers: ReadonlySet<LayerId>,
+  hazardOpacity: number,
+  liveNoahEnabled: boolean,
+  liveNoahStatus: LiveNoahStatus,
+): void {
+  if (!map.getSource(NOAH_SOURCE_ID) && liveNoahEnabled) {
+    map.addSource(NOAH_SOURCE_ID, {
+      type: 'vector',
+      url: NOAH_PMTILES_URL,
+      minzoom: 0,
+      maxzoom: 14,
+      attribution: NOAH_SOURCE_ATTRIBUTION,
+    });
+  }
+  if (!map.getSource(NOAH_SOURCE_ID)) return;
+
+  const beforeId = map.getLayer(LAYER_IDS.boundariesBrgy)
+    ? LAYER_IDS.boundariesBrgy
+    : undefined;
+  const allowLive = liveNoahEnabled && liveNoahStatus !== 'fallback';
+
+  for (const spec of NOAH_VECTOR_LAYER_SPECS) {
+    const visible = allowLive && activeLayers.has(spec.category) ? 'visible' : 'none';
+    const fillId = noahFillLayerId(spec.sourceLayer);
+    const lineId = noahLineLayerId(spec.sourceLayer);
+
+    if (!map.getLayer(fillId)) {
+      map.addLayer(
+        {
+          id: fillId,
+          type: 'fill',
+          source: NOAH_SOURCE_ID,
+          'source-layer': spec.sourceLayer,
+          layout: { visibility: visible },
+          paint: {
+            'fill-color': spec.fillColor,
+            'fill-opacity': 0.52 * hazardOpacity,
+          },
+        },
+        beforeId,
+      );
+    } else {
+      map.setLayoutProperty(fillId, 'visibility', visible);
+      map.setPaintProperty(fillId, 'fill-opacity', 0.52 * hazardOpacity);
+    }
+
+    if (!map.getLayer(lineId)) {
+      map.addLayer(
+        {
+          id: lineId,
+          type: 'line',
+          source: NOAH_SOURCE_ID,
+          'source-layer': spec.sourceLayer,
+          layout: { visibility: visible },
+          paint: {
+            'line-color': spec.lineColor,
+            'line-width': 0.85,
+            'line-opacity': Math.min(1, hazardOpacity * 0.86),
+          },
+        },
+        beforeId,
+      );
+    } else {
+      map.setLayoutProperty(lineId, 'visibility', visible);
+      map.setPaintProperty(lineId, 'line-opacity', Math.min(1, hazardOpacity * 0.86));
+    }
+  }
+}
+
 const OVERLAY_STACK_ORDER: readonly string[] = [
   LAYER_IDS.history1951Fill,
   LAYER_IDS.history1951Glow,
@@ -1047,6 +1208,7 @@ const OVERLAY_STACK_ORDER: readonly string[] = [
   LAYER_IDS.history1871Fill,
   LAYER_IDS.history1871Glow,
   LAYER_IDS.history1871Line,
+  LAYER_IDS.buildings3d,
   LAYER_IDS.surgeWaterBand1,
   LAYER_IDS.surgeWaterBand2,
   LAYER_IDS.surgeWaterBand3,
@@ -1455,6 +1617,10 @@ export function MapViewport() {
     viewMode,
     activeLayers,
     hazardOpacity,
+    liveNoahEnabled,
+    liveNoahStatus,
+    setLiveNoahStatus,
+    bumpNoahDataVersion,
     terrainExaggeration,
     activeDrawer,
     selectedPin,
@@ -1477,6 +1643,10 @@ export function MapViewport() {
   const basemapRef = useRef(basemap);
   const activeLayersRef = useRef(activeLayers);
   const hazardOpacityRef = useRef(hazardOpacity);
+  const liveNoahEnabledRef = useRef(liveNoahEnabled);
+  const liveNoahStatusRef = useRef<LiveNoahStatus>(liveNoahStatus);
+  const noahLoadedRef = useRef(false);
+  const noahFailedRef = useRef(false);
   const selectedBoundaryIdRef = useRef(selectedBoundaryId);
   const activeDrawerRef = useRef<DrawerId | null>(activeDrawer);
   const toggleBlockedEdgeRef = useRef(toggleBlockedEdge);
@@ -1510,6 +1680,17 @@ export function MapViewport() {
   useEffect(() => {
     hazardOpacityRef.current = hazardOpacity;
   }, [hazardOpacity]);
+
+  useEffect(() => {
+    liveNoahEnabledRef.current = liveNoahEnabled;
+    if (liveNoahEnabled && liveNoahStatus === 'loading') {
+      noahFailedRef.current = false;
+    }
+  }, [liveNoahEnabled, liveNoahStatus]);
+
+  useEffect(() => {
+    liveNoahStatusRef.current = liveNoahStatus;
+  }, [liveNoahStatus]);
 
   useEffect(() => {
     selectedBoundaryIdRef.current = selectedBoundaryId;
@@ -1682,6 +1863,40 @@ export function MapViewport() {
       },
       queryElevation: queryElevationSafe,
       querySlope: querySlopeSafe,
+      queryNoahHazardsAtPoint: (lat: number, lng: number): HazardFeature[] => {
+        if (!liveNoahEnabledRef.current || !map.getSource(NOAH_SOURCE_ID)) {
+          return [];
+        }
+        const results: HazardFeature[] = [];
+        const seen = new Set<string>();
+        for (const sourceLayer of NOAH_ALL_SOURCE_LAYERS) {
+          let features: maplibregl.GeoJSONFeature[] = [];
+          try {
+            features = map.querySourceFeatures(NOAH_SOURCE_ID, { sourceLayer });
+          } catch {
+            continue;
+          }
+          for (const raw of features) {
+            const geom = raw.geometry;
+            if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) {
+              continue;
+            }
+            if (!pointInHazardGeometry(lng, lat, geom as Polygon | MultiPolygon)) {
+              continue;
+            }
+            const normalized = normalizeNoahVectorFeature(sourceLayer, {
+              geometry: geom,
+              properties: (raw.properties ?? {}) as Record<string, unknown>,
+            });
+            if (!normalized) continue;
+            const key = `${normalized.properties.hazard_category}:${normalized.properties.sub_type}:${normalized.properties.severity_level}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push(normalized);
+          }
+        }
+        return results;
+      },
     };
 
     registerMapController(controller);
@@ -1689,6 +1904,12 @@ export function MapViewport() {
     // Swallow remote tile / DEM / glyph / pmtiles fetch failures so overlays stay usable offline,
     // while surfacing real style or expression errors in development.
     map.on('error', (event) => {
+      if (isNoahTileError(event) && liveNoahEnabledRef.current && !noahLoadedRef.current) {
+        if (!noahFailedRef.current) {
+          noahFailedRef.current = true;
+          setLiveNoahStatus('fallback');
+        }
+      }
       if (isIgnorableMapTileError(event)) return;
       if (import.meta.env.DEV) {
         console.warn('[LANTAW MapLibre error]', event?.error ?? event);
@@ -1698,6 +1919,12 @@ export function MapViewport() {
     map.on('sourcedata', (event) => {
       if (event.sourceId === TERRAIN_SOURCE_ID && event.isSourceLoaded) {
         enrichPinFromTerrain();
+      }
+      if (event.sourceId === NOAH_SOURCE_ID && event.isSourceLoaded && liveNoahEnabledRef.current) {
+        noahLoadedRef.current = true;
+        noahFailedRef.current = false;
+        setLiveNoahStatus('live');
+        bumpNoahDataVersion();
       }
     });
 
@@ -1916,6 +2143,8 @@ export function MapViewport() {
     registerMapController,
     setActiveDrawer,
     setCursorInfo,
+    setLiveNoahStatus,
+    bumpNoahDataVersion,
     setSelectedBoundaryId,
     setSelectedPin,
   ]);
@@ -1931,8 +2160,74 @@ export function MapViewport() {
       hazardOpacityRef.current,
       selectedBoundaryIdRef.current,
     );
+    syncNoahPmtilesLayers(
+      map,
+      activeLayersRef.current,
+      hazardOpacityRef.current,
+      liveNoahEnabledRef.current,
+      liveNoahStatusRef.current,
+    );
     // Keep simulator and live telemetry overlays cleanly stacked above static layers regardless of load order.
     ensureOverlayStackOrder(map);
+  }, [mapReady, datasets]);
+
+  // Mount and synchronize live official UP NOAH PMTiles vector layers (with offline fallback).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    if (liveNoahEnabled && liveNoahStatus === 'loading' && noahLoadedRef.current && !noahFailedRef.current) {
+      setLiveNoahStatus('live');
+    }
+    syncNoahPmtilesLayers(map, activeLayers, hazardOpacity, liveNoahEnabled, liveNoahStatus);
+  }, [mapReady, activeLayers, hazardOpacity, liveNoahEnabled, liveNoahStatus, setLiveNoahStatus]);
+
+  // Optionally load OSM building footprints (camiguin-buildings.geojson) as 3D fill-extrusion without failing if absent.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !datasets) return;
+
+    let cancelled = false;
+    const buildingsUrl = resolveDatasetUrl(
+      getAssetBaseUrl(),
+      datasets.manifest.files?.buildings?.path ?? 'camiguin-buildings.geojson',
+    );
+
+    fetch(buildingsUrl)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((raw: unknown) => {
+        if (cancelled || !raw || typeof raw !== 'object') return;
+        const fc = raw as FeatureCollection;
+        if (fc.type !== 'FeatureCollection' || !Array.isArray(fc.features) || fc.features.length === 0) {
+          return;
+        }
+        upsertGeoJsonSource(map, SRC_BUILDINGS, fc);
+        const paint = getBuildingsExtrusionPaint(basemapRef.current);
+        const visible = activeLayersRef.current.has('buildings_3d') ? 'visible' : 'none';
+        if (!map.getLayer(LAYER_IDS.buildings3d)) {
+          map.addLayer({
+            id: LAYER_IDS.buildings3d,
+            type: 'fill-extrusion',
+            source: SRC_BUILDINGS,
+            minzoom: 12,
+            layout: { visibility: visible },
+            paint: {
+              'fill-extrusion-color': paint.color,
+              'fill-extrusion-base': 0,
+              'fill-extrusion-height': ['coalesce', ['to-number', ['get', 'height_m']], 5],
+              'fill-extrusion-opacity': paint.opacity,
+              'fill-extrusion-vertical-gradient': true,
+            },
+          });
+          ensureOverlayStackOrder(map);
+        }
+      })
+      .catch(() => {
+        // Optional asset — ignore cleanly when camiguin-buildings.geojson is absent or unreachable.
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [mapReady, datasets]);
 
   // Mount and update live telemetry overlays (quakes, rain, wind, thermal hotspots).
@@ -2127,8 +2422,11 @@ export function MapViewport() {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
+    const showLocalNonVolcanic = !liveNoahEnabled || liveNoahStatus === 'fallback';
     for (const style of HAZARD_STYLES) {
-      const visible = activeLayers.has(style.category);
+      const visible =
+        activeLayers.has(style.category) &&
+        (style.category === 'volcanic' || showLocalNonVolcanic);
       const fillId = hazardFillLayerId(style.category);
       const lineId = hazardLineLayerId(style.category);
       setLayerVisibility(map, fillId, visible);
@@ -2162,6 +2460,9 @@ export function MapViewport() {
     setLayerVisibility(map, LAYER_IDS.roadsCasing, roadsVisible);
     setLayerVisibility(map, LAYER_IDS.roadsLine, roadsVisible);
 
+    setLayerVisibility(map, LAYER_IDS.buildings3d, activeLayers.has('buildings_3d'));
+    setLayerVisibility(map, TERRAIN_HILLSHADE_LAYER_ID, activeLayers.has('terrain_3d'));
+
     const facilitiesVisible = activeLayers.has('facilities');
     setLayerVisibility(map, LAYER_IDS.poisFacilitiesCircle, facilitiesVisible);
     setLayerVisibility(map, LAYER_IDS.poisFacilitiesLabel, facilitiesVisible);
@@ -2169,7 +2470,7 @@ export function MapViewport() {
     const lifelinesVisible = activeLayers.has('lifelines');
     setLayerVisibility(map, LAYER_IDS.poisLifelinesCircle, lifelinesVisible);
     setLayerVisibility(map, LAYER_IDS.poisLifelinesLabel, lifelinesVisible);
-  }, [mapReady, datasets, activeLayers, hazardOpacity]);
+  }, [mapReady, datasets, activeLayers, hazardOpacity, liveNoahEnabled, liveNoahStatus]);
 
   // Keep selected barangay/municipality gold boundary highlight synchronized.
   useEffect(() => {
@@ -2221,14 +2522,21 @@ export function MapViewport() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    if (map.isStyleLoaded() || map.getLayer(BASEMAP_BACKGROUND_ID)) {
+    const syncMode = () => {
       applyBasemapMode(map, basemap);
+      if (map.getLayer(LAYER_IDS.buildings3d)) {
+        const paint = getBuildingsExtrusionPaint(basemap);
+        map.setPaintProperty(LAYER_IDS.buildings3d, 'fill-extrusion-color', paint.color);
+        map.setPaintProperty(LAYER_IDS.buildings3d, 'fill-extrusion-opacity', paint.opacity);
+      }
+    };
+    if (map.isStyleLoaded() || map.getLayer(BASEMAP_BACKGROUND_ID)) {
+      syncMode();
       return;
     }
-    const onStyleData = () => applyBasemapMode(map, basemap);
-    map.once('styledata', onStyleData);
+    map.once('styledata', syncMode);
     return () => {
-      map.off('styledata', onStyleData);
+      map.off('styledata', syncMode);
     };
   }, [basemap]);
 

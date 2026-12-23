@@ -2,6 +2,7 @@ import {
   buildRoadGraph,
   CAMIGUIN_CENTER,
   type EvacuationRouteResult,
+  type HazardFeature,
   type MarineSeaStateData,
   type QuakeItem,
   type RoadGraph,
@@ -66,6 +67,8 @@ export interface FlyToOptions {
   duration?: number;
 }
 
+export type LiveNoahStatus = 'loading' | 'live' | 'fallback';
+
 export interface MapController {
   flyTo: (opts: FlyToOptions) => void;
   flyToRegional: (lat: number, lng: number, zoom?: number) => void;
@@ -75,6 +78,7 @@ export interface MapController {
   panBy: (dx: number, dy: number) => void;
   queryElevation: (lat: number, lng: number) => number | null;
   querySlope: (lat: number, lng: number) => number | null;
+  queryNoahHazardsAtPoint: (lat: number, lng: number) => HazardFeature[];
 }
 
 export interface TelemetryState {
@@ -98,6 +102,12 @@ export interface TwinStoreValue {
   setLayerGroup: (ids: readonly LayerId[], enabled: boolean) => void;
   hazardOpacity: number;
   setHazardOpacity: (opacity: number) => void;
+  liveNoahEnabled: boolean;
+  setLiveNoahEnabled: (enabled: boolean) => void;
+  liveNoahStatus: LiveNoahStatus;
+  setLiveNoahStatus: (status: LiveNoahStatus) => void;
+  noahDataVersion: number;
+  bumpNoahDataVersion: () => void;
   basemap: BasemapMode;
   setBasemap: (mode: BasemapMode) => void;
   viewMode: ViewMode;
@@ -171,6 +181,9 @@ export function TwinProvider({ children }: { children: ReactNode }) {
     () => new Set<LayerId>(initialUrl.layers ?? DEFAULT_ACTIVE_LAYERS),
   );
   const [hazardOpacity, setHazardOpacityState] = useState<number>(0.62);
+  const [liveNoahEnabled, setLiveNoahEnabledState] = useState<boolean>(true);
+  const [liveNoahStatus, setLiveNoahStatus] = useState<LiveNoahStatus>('loading');
+  const [noahDataVersion, setNoahDataVersion] = useState<number>(0);
   const [basemap, setBasemap] = useState<BasemapMode>(initialUrl.basemap);
   const [viewMode, setViewMode] = useState<ViewMode>(initialUrl.viewMode);
   const [lang, setLang] = useState<SupportedLanguage>(initialUrl.lang ?? 'en');
@@ -274,6 +287,15 @@ export function TwinProvider({ children }: { children: ReactNode }) {
     setHazardOpacityState(clamped);
   }, []);
 
+  const setLiveNoahEnabled = useCallback((enabled: boolean) => {
+    setLiveNoahEnabledState(enabled);
+    setLiveNoahStatus(enabled ? 'loading' : 'fallback');
+  }, []);
+
+  const bumpNoahDataVersion = useCallback(() => {
+    setNoahDataVersion((prev) => prev + 1);
+  }, []);
+
   const setTerrainExaggeration = useCallback((value: number) => {
     const clamped = Math.min(2.5, Math.max(1.0, Math.round(value * 10) / 10));
     setTerrainExaggerationState(clamped);
@@ -337,6 +359,12 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setLayerGroup,
       hazardOpacity,
       setHazardOpacity,
+      liveNoahEnabled,
+      setLiveNoahEnabled,
+      liveNoahStatus,
+      setLiveNoahStatus,
+      noahDataVersion,
+      bumpNoahDataVersion,
       basemap,
       setBasemap,
       viewMode,
@@ -381,6 +409,12 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setLayerGroup,
       hazardOpacity,
       setHazardOpacity,
+      liveNoahEnabled,
+      setLiveNoahEnabled,
+      liveNoahStatus,
+      setLiveNoahStatus,
+      noahDataVersion,
+      bumpNoahDataVersion,
       basemap,
       viewMode,
       lang,

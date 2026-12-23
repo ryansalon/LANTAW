@@ -197,6 +197,9 @@ export function LeftLayerRail() {
     setLayerGroup,
     hazardOpacity,
     setHazardOpacity,
+    liveNoahEnabled,
+    setLiveNoahEnabled,
+    liveNoahStatus,
     terrainExaggeration,
     setTerrainExaggeration,
   } = useTwinStore();
@@ -309,6 +312,67 @@ export function LeftLayerRail() {
             </div>
           </div>
 
+          {currentCategory.id === 'hazards' && (
+            <button
+              type="button"
+              onClick={() => setLiveNoahEnabled(!liveNoahEnabled)}
+              aria-pressed={liveNoahEnabled}
+              className={`mt-2.5 flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                liveNoahEnabled && liveNoahStatus === 'live'
+                  ? 'border-[rgba(0,229,255,0.42)] bg-[rgba(0,229,255,0.1)]'
+                  : liveNoahEnabled && liveNoahStatus === 'fallback'
+                    ? 'border-[rgba(255,149,0,0.42)] bg-[rgba(255,149,0,0.1)]'
+                    : liveNoahEnabled
+                      ? 'border-[rgba(212,175,55,0.36)] bg-[rgba(212,175,55,0.08)]'
+                      : 'border-[rgba(245,240,224,0.12)] bg-[rgba(4,4,10,0.45)]'
+              }`}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                      liveNoahEnabled && liveNoahStatus === 'live'
+                        ? 'bg-[#00e676] shadow-[0_0_6px_#00e676]'
+                        : liveNoahEnabled && liveNoahStatus === 'fallback'
+                          ? 'bg-[#ff9500]'
+                          : liveNoahEnabled
+                            ? 'bg-[#00e5ff]'
+                            : 'bg-[#9b978e]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="font-mono-hud text-[9px] font-semibold tracking-[0.14em] text-[#f5f0e0]">
+                    {liveNoahEnabled && liveNoahStatus === 'fallback'
+                      ? 'OFFLINE FALLBACK'
+                      : 'LIVE UP NOAH'}
+                  </span>
+                </div>
+                <div className="mt-0.5 truncate text-[9.5px] text-[#9b978e]">
+                  {!liveNoahEnabled
+                    ? 'Local GeoJSON active — click for PMTiles'
+                    : liveNoahStatus === 'live'
+                      ? 'PMTiles: flood, landslide & surge'
+                      : liveNoahStatus === 'fallback'
+                        ? 'PMTiles unreachable — using local GeoJSON'
+                        : 'Connecting PMTiles (volcanic: PHIVOLCS)'}
+                </div>
+              </div>
+              <span
+                className={`font-mono-hud shrink-0 rounded border px-1.5 py-0.5 text-[7.5px] font-semibold tracking-[0.12em] ${
+                  liveNoahEnabled && liveNoahStatus === 'live'
+                    ? 'border-[rgba(0,230,118,0.4)] bg-[rgba(0,230,118,0.12)] text-[#00e676]'
+                    : liveNoahEnabled && liveNoahStatus === 'fallback'
+                      ? 'border-[rgba(255,149,0,0.4)] bg-[rgba(255,149,0,0.12)] text-[#ffb347]'
+                      : liveNoahEnabled
+                        ? 'border-[rgba(0,229,255,0.38)] bg-[rgba(0,229,255,0.12)] text-[#00e5ff]'
+                        : 'border-[rgba(245,240,224,0.18)] bg-[rgba(4,4,10,0.6)] text-[#9b978e]'
+                }`}
+              >
+                {liveNoahEnabled ? (liveNoahStatus === 'live' ? 'LIVE' : liveNoahStatus === 'fallback' ? 'LOCAL' : 'SYNC') : 'OFF'}
+              </span>
+            </button>
+          )}
+
           <div className="lantaw-scroll mt-2.5 flex max-h-[300px] flex-col gap-1.5 overflow-y-auto pr-0.5">
             {currentCategory.layers.map((layer) => {
               const enabled = activeLayers.has(layer.id);
@@ -353,18 +417,28 @@ export function LeftLayerRail() {
                       {currentCategory.id === 'hazards' && (
                         <span
                           className={`font-mono-hud mt-1 inline-block rounded border px-1 py-px text-[7.5px] font-semibold tracking-[0.12em] ${
-                            hazardStatus === 'available'
-                              ? 'border-[rgba(0,230,118,0.34)] bg-[rgba(0,230,118,0.08)] text-[#00e676]'
-                              : hazardStatus === 'unavailable' || Boolean(datasetsError)
-                                ? 'border-[rgba(255,149,0,0.38)] bg-[rgba(255,149,0,0.1)] text-[#ffb347]'
-                                : 'border-[rgba(245,240,224,0.14)] bg-[rgba(245,240,224,0.04)] text-[#9b978e]'
+                            layer.id !== 'volcanic' && liveNoahEnabled && liveNoahStatus === 'live'
+                              ? 'border-[rgba(0,229,255,0.38)] bg-[rgba(0,229,255,0.1)] text-[#00e5ff]'
+                              : hazardStatus === 'available'
+                                ? 'border-[rgba(0,230,118,0.34)] bg-[rgba(0,230,118,0.08)] text-[#00e676]'
+                                : hazardStatus === 'unavailable' || Boolean(datasetsError)
+                                  ? 'border-[rgba(255,149,0,0.38)] bg-[rgba(255,149,0,0.1)] text-[#ffb347]'
+                                  : 'border-[rgba(245,240,224,0.14)] bg-[rgba(245,240,224,0.04)] text-[#9b978e]'
                           }`}
                         >
-                          {hazardStatus === 'available'
-                            ? 'AVAILABLE'
-                            : hazardStatus === 'unavailable' || Boolean(datasetsError)
-                              ? 'UNAVAILABLE'
-                              : 'SYNCING'}
+                          {layer.id === 'volcanic'
+                            ? hazardStatus === 'available'
+                              ? 'PHIVOLCS LOCAL'
+                              : hazardStatus === 'unavailable' || Boolean(datasetsError)
+                                ? 'UNAVAILABLE'
+                                : 'SYNCING'
+                            : liveNoahEnabled && liveNoahStatus === 'live'
+                              ? 'UP NOAH LIVE'
+                              : hazardStatus === 'available'
+                                ? 'LOCAL FALLBACK'
+                                : hazardStatus === 'unavailable' || Boolean(datasetsError)
+                                  ? 'UNAVAILABLE'
+                                  : 'SYNCING'}
                         </span>
                       )}
                     </div>

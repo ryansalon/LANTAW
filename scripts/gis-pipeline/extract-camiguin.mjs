@@ -13,7 +13,15 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const DEFAULT_OUT_DIR = path.join(REPO_ROOT, 'apps/web/public/data');
 
-const VALID_STEPS = ['all', 'boundaries', 'terrain', 'base', 'osm', 'noah', 'volcanic'];
+const VALID_STEPS = ['all', 'boundaries', 'terrain', 'base', 'osm', 'buildings', 'noah', 'volcanic'];
+const DRIVABLE_HIGHWAY_CLASSES = new Set([
+  'trunk',
+  'primary',
+  'secondary',
+  'tertiary',
+  'unclassified',
+  'residential',
+]);
 const PSGC_MUNICITIES_URL =
   'https://raw.githubusercontent.com/faeldon/philippines-json-maps/master/latest/geojson/provdists/medres/municities-provdist-1001800000.0.01.json';
 const CAMIGUIN_MUNICIPALITY_PSGC = Object.freeze([
@@ -82,7 +90,7 @@ Usage:
   node scripts/gis-pipeline/extract-camiguin.mjs [options]
 
 Options:
-  --step=<step>           all | boundaries | terrain | base | osm | noah | volcanic (default: all)
+  --step=<step>           all | boundaries | terrain | base | osm | buildings | noah | volcanic (default: all)
   --dry-run               Print planned commands & steps without executing or writing files
   --protomaps-url=<url>   Protomaps planet PMTiles URL for --step=base
   --noah-dir=<dir>        Local directory containing UP NOAH shapefiles/GeoJSONs (from ${NOAH_HF_DATASET_URL})
@@ -823,11 +831,11 @@ export function normalizeOsmResponse(data, boundariesFc, hazardsFc) {
     });
   }
 
-  // Split each highway way into contiguous in-bbox runs with consecutive duplicates removed.
+  // Split each drivable highway way into contiguous in-bbox runs with consecutive duplicates removed.
   const highwayWays = elements.filter(
     (el) =>
       el.type === 'way' &&
-      el.tags?.highway &&
+      DRIVABLE_HIGHWAY_CLASSES.has(el.tags?.highway) &&
       Array.isArray(el.geometry) &&
       el.geometry.length >= 2,
   );
@@ -1375,6 +1383,184 @@ async function runOsmStep(opts, fileUpdates) {
   };
 }
 
+function buildOverpassBuildingsQuery() {
+  const bbox = `${MIN_LAT},${MIN_LNG},${MAX_LAT},${MAX_LNG}`;
+  return `[out:json][timeout:90];
+(
+  way["building"](${bbox});
+);
+out body geom;`;
+}
+
+const BUILDING_DEFAULT_HEIGHT_M = Object.freeze({
+  church: 12,
+  cathedral: 12,
+  hospital: 10.5,
+  apartments: 10.5,
+  hotel: 9.6,
+  college: 9.6,
+  university: 9.6,
+  school: 7.5,
+  commercial: 7.5,
+  retail: 7.5,
+  office: 7.5,
+  public: 7.5,
+  civic: 7.5,
+  government: 7.5,
+  industrial: 7.5,
+  warehouse: 7.5,
+  chapel: 7.5,
+  house: 5.5,
+  residential: 5.5,
+  detached: 5.5,
+  bungalow: 5.5,
+  semidetached_house: 5.5,
+  terrace: 5.5,
+  shed: 4.5,
+  hut: 4.5,
+  roof: 4.5,
+  garage: 4.5,
+  garages: 4.5,
+  kiosk: 4.5,
+  barn: 4.5,
+  greenhouse: 4.5,
+});
+
+function computeBuildingHeightMeters(tags = {}) {
+  const rawLevels = tags['building:levels'];
+  if (rawLevels !== undefined && rawLevels !== null && String(rawLevels).trim() !== '') {
+    const parsedLevels = Number(String(rawLevels).trim());
+    if (Number.isFinite(parsedLevels) && parsedLevels > 0) {
+      return {
+        levels: parsedLevels,
+        heightM: Number(Math.min(60, Math.max(3, parsedLevels * 3.2)).toFixed(1)),
+      };
+    }
+  }
+  const typeKey = String(tags.building ?? '').trim().toLowerCase();
+  const fallback =
+    typeKey in BUILDING_DEFAULT_HEIGHT_M ? BUILDING_DEFAULT_HEIGHT_M[typeKey] : 5.0;
+  return {
+    levels: null,
+    heightM: fallback,
+  };
+}
+
+/**
+ * Normalize OpenStreetMap Overpass `way["building"]` elements into compact GeoJSON polygons
+ * strictly inside `CAMIGUIN_BBOX` with estimated `height_m` for MapLibre 3D fill-extrusion.
+ */
+export function normalizeOsmBuildingsResponse(data) {
+  const elements = Array.isArray(data?.elements) ? data.elements : [];
+  const features = [];
+  const seenIds = new Set();
+
+  for (const el of elements) {
+    if (el?.type !== 'way') continue;
+    const rawBuilding = typeof el.tags?.building === 'string' ? el.tags.building.trim() : '';
+    if (!rawBuilding || rawBuilding.toLowerCase() === 'no') continue;
+    if (!Array.isArray(el.geometry) || el.geometry.length < 3) continue;
+
+    if (el.id !== undefined && el.id !== null) {
+      const dedupeKey = `way-${el.id}`;
+      if (seenIds.has(dedupeKey)) continue;
+      seenIds.add(dedupeKey);
+    }
+
+    const ring = [];
+    let allInBounds = true;
+    for (const pt of el.geometry) {
+      if (!inCamiguinBbox(pt?.lon, pt?.lat)) {
+        allInBounds = false;
+        break;
+      }
+      const rounded = [roundCoord(pt.lon), roundCoord(pt.lat)];
+      const prev = ring[ring.length - 1];
+      if (prev && prev[0] === rounded[0] && prev[1] === rounded[1]) continue;
+      ring.push(rounded);
+    }
+    if (!allInBounds || ring.length < 3) continue;
+
+    const first = ring[0];
+    const last = ring[ring.length - 1];
+    if (first[0] !== last[0] || first[1] !== last[1]) {
+      ring.push([first[0], first[1]]);
+    }
+    if (ring.length < 4) continue;
+
+    const { levels, heightM } = computeBuildingHeightMeters(el.tags);
+    const trimmedName = typeof el.tags?.name === 'string' ? el.tags.name.trim() : '';
+
+    features.push({
+      type: 'Feature',
+      properties: {
+        id: `osm-way-${el.id}`,
+        ...(trimmedName ? { name: trimmedName } : {}),
+        building_type: rawBuilding,
+        ...(levels !== null ? { levels } : {}),
+        height_m: heightM,
+      },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [ring],
+      },
+    });
+  }
+
+  return {
+    type: 'FeatureCollection',
+    features,
+  };
+}
+
+async function runBuildingsStep(opts, fileUpdates) {
+  console.log('\n[step: buildings] OpenStreetMap Overpass -> camiguin-buildings.geojson');
+  const outPath = path.join(opts.outDir, 'camiguin-buildings.geojson');
+  if (opts.dryRun) {
+    console.log(`  [dry-run] POST ${OVERPASS_API_URL} way["building"] (bbox south,west,north,east = ${MIN_LAT},${MIN_LNG},${MAX_LAT},${MAX_LNG})`);
+    console.log(`  [dry-run] Compute height_m (building:levels * 3.2 or 4.5-12m default by type) -> ${outPath} (compact JSON)`);
+    console.log('  [dry-run] Register manifest files.buildings -> /data/camiguin-buildings.geojson');
+    return;
+  }
+
+  const query = buildOverpassBuildingsQuery();
+  console.log(`Fetching Overpass API building footprints for Camiguin bbox [${BBOX_COMMA}]...`);
+  const response = await fetch(OVERPASS_API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+      'User-Agent': 'LANTAW-Camiguin-GIS-Pipeline/0.1',
+    },
+    body: new URLSearchParams({ data: query }).toString(),
+    signal: AbortSignal.timeout(90000),
+  });
+  if (!response.ok) {
+    throw new Error(`Overpass API buildings request failed: ${response.status} ${response.statusText}`);
+  }
+  const data = await response.json();
+  if (typeof data?.remark === 'string' && data.remark.trim().length > 0) {
+    if (/error|timed? out|out of memory|abort|limit/i.test(data.remark)) {
+      throw new Error(`Overpass API returned error remark: ${data.remark}`);
+    }
+    console.warn(`  Overpass remark: ${data.remark}`);
+  }
+  if (!Array.isArray(data?.elements)) {
+    throw new Error('Overpass API buildings response is missing an elements array.');
+  }
+
+  const buildingsFc = normalizeOsmBuildingsResponse(data);
+  if (buildingsFc.features.length === 0) {
+    throw new Error('Overpass API returned 0 normalized building footprints inside CAMIGUIN_BBOX.');
+  }
+
+  fs.writeFileSync(outPath, JSON.stringify(buildingsFc), 'utf8');
+  console.log(`  Wrote ${buildingsFc.features.length} building footprints -> ${outPath}`);
+  fileUpdates.buildings = {
+    path: '/data/camiguin-buildings.geojson',
+    description: 'OSM-extracted Camiguin building footprints with estimated height_m for 3D extrusion.',
+  };
+}
+
 async function runNoahStep(opts, fileUpdates) {
   console.log('\n[step: noah] UP NOAH (BetterGovPH mirror) -> normalized hazards');
   const hazardsOut = path.join(opts.outDir, 'camiguin-hazards-query.geojson');
@@ -1647,7 +1833,7 @@ async function main() {
 
   const stepsToRun =
     opts.step === 'all'
-      ? ['boundaries', 'terrain', 'base', 'noah', 'volcanic', 'osm']
+      ? ['boundaries', 'terrain', 'base', 'noah', 'volcanic', 'osm', 'buildings']
       : [opts.step];
   const fileUpdates = {};
   const refreshedCategories = new Set();
@@ -1661,6 +1847,8 @@ async function main() {
       await runBaseStep(opts, fileUpdates);
     } else if (step === 'osm') {
       await runOsmStep(opts, fileUpdates);
+    } else if (step === 'buildings') {
+      await runBuildingsStep(opts, fileUpdates);
     } else if (step === 'noah') {
       const updatedCats = await runNoahStep(opts, fileUpdates);
       for (const cat of updatedCats) refreshedCategories.add(cat);

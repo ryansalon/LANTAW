@@ -14,6 +14,7 @@ export const DEFAULT_TERRAIN_PMTILES_URL =
   'pmtiles://https://download.mapterhorn.com/planet.pmtiles/{z}/{x}/{y}.webp';
 
 export const TERRAIN_SOURCE_ID = 'terrain-dem';
+export const TERRAIN_HILLSHADE_LAYER_ID = 'lantaw-terrain-hillshade';
 export const BASEMAP_BACKGROUND_ID = 'lantaw-background';
 export const BASEMAP_LAYER_IDS: Record<BasemapMode, string> = {
   night: 'lantaw-basemap-night',
@@ -124,6 +125,52 @@ const BASEMAP_SKY: Record<BasemapMode, SkySpecification> = {
   },
 };
 
+export const BASEMAP_HILLSHADE_PAINT: Record<
+  BasemapMode,
+  {
+    'hillshade-exaggeration': number;
+    'hillshade-shadow-color': string;
+    'hillshade-highlight-color': string;
+    'hillshade-accent-color': string;
+    'hillshade-illumination-direction': number;
+  }
+> = {
+  night: {
+    'hillshade-exaggeration': 0.52,
+    'hillshade-shadow-color': '#05070f',
+    'hillshade-highlight-color': '#8a7644',
+    'hillshade-accent-color': '#182033',
+    'hillshade-illumination-direction': 315,
+  },
+  sat: {
+    'hillshade-exaggeration': 0.4,
+    'hillshade-shadow-color': '#0a1324',
+    'hillshade-highlight-color': '#dce6f2',
+    'hillshade-accent-color': '#1f324a',
+    'hillshade-illumination-direction': 315,
+  },
+  civic: {
+    'hillshade-exaggeration': 0.46,
+    'hillshade-shadow-color': '#64748b',
+    'hillshade-highlight-color': '#ffffff',
+    'hillshade-accent-color': '#94a3b8',
+    'hillshade-illumination-direction': 315,
+  },
+};
+
+function createTerrainHillshadeLayer(
+  mode: BasemapMode,
+  visible: boolean,
+): LayerSpecification {
+  return {
+    id: TERRAIN_HILLSHADE_LAYER_ID,
+    type: 'hillshade',
+    source: TERRAIN_SOURCE_ID,
+    layout: { visibility: visible ? 'visible' : 'none' },
+    paint: { ...BASEMAP_HILLSHADE_PAINT[mode] },
+  };
+}
+
 function createBasemapNightRefLayer(visible: boolean): LayerSpecification {
   return {
     id: BASEMAP_NIGHT_REF_LAYER_ID,
@@ -232,6 +279,7 @@ export function buildTwinBaseStyle(
       createBasemapNightRefLayer(initialBasemap === 'night'),
       createBasemapRasterLayer('sat', initialBasemap === 'sat'),
       createBasemapRasterLayer('civic', initialBasemap === 'civic'),
+      createTerrainHillshadeLayer(initialBasemap, terrainEnabled),
     ],
   };
 }
@@ -276,6 +324,7 @@ export function buildBasemapStyle(
       },
       createBasemapRasterLayer(mode, true),
       ...(mode === 'night' ? [createBasemapNightRefLayer(true)] : []),
+      createTerrainHillshadeLayer(mode, terrainEnabled),
     ],
   };
 }
@@ -302,6 +351,34 @@ export function applyBasemapMode(map: MapLibreMap, mode: BasemapMode): void {
       BASEMAP_NIGHT_REF_LAYER_ID,
       'visibility',
       mode === 'night' ? 'visible' : 'none',
+    );
+  }
+  if (map.getLayer(TERRAIN_HILLSHADE_LAYER_ID)) {
+    const hs = BASEMAP_HILLSHADE_PAINT[mode];
+    map.setPaintProperty(
+      TERRAIN_HILLSHADE_LAYER_ID,
+      'hillshade-exaggeration',
+      hs['hillshade-exaggeration'],
+    );
+    map.setPaintProperty(
+      TERRAIN_HILLSHADE_LAYER_ID,
+      'hillshade-shadow-color',
+      hs['hillshade-shadow-color'],
+    );
+    map.setPaintProperty(
+      TERRAIN_HILLSHADE_LAYER_ID,
+      'hillshade-highlight-color',
+      hs['hillshade-highlight-color'],
+    );
+    map.setPaintProperty(
+      TERRAIN_HILLSHADE_LAYER_ID,
+      'hillshade-accent-color',
+      hs['hillshade-accent-color'],
+    );
+    map.setPaintProperty(
+      TERRAIN_HILLSHADE_LAYER_ID,
+      'hillshade-illumination-direction',
+      hs['hillshade-illumination-direction'],
     );
   }
   try {

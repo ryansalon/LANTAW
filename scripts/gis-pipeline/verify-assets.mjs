@@ -131,7 +131,7 @@ function resolveManifestFilePath(dataDir, manifestPath) {
  * Detect dataset role from manifest key or relative filename.
  * @param {string} relPath
  * @param {Map<string, string>} manifestKeyByRelPath
- * @returns {'hazards' | 'poi' | 'history' | 'roads' | 'boundaries' | null}
+ * @returns {'hazards' | 'poi' | 'history' | 'roads' | 'boundaries' | 'buildings' | null}
  */
 function detectGeoJsonRole(relPath, manifestKeyByRelPath) {
   const manifestKey = manifestKeyByRelPath.get(relPath);
@@ -140,6 +140,7 @@ function detectGeoJsonRole(relPath, manifestKeyByRelPath) {
   if (manifestKey === 'history') return 'history';
   if (manifestKey === 'roads') return 'roads';
   if (manifestKey === 'boundaries') return 'boundaries';
+  if (manifestKey === 'buildings') return 'buildings';
 
   const base = path.posix.basename(relPath).toLowerCase();
   if (base.includes('hazard')) return 'hazards';
@@ -147,6 +148,7 @@ function detectGeoJsonRole(relPath, manifestKeyByRelPath) {
   if (base.includes('history')) return 'history';
   if (base.includes('road')) return 'roads';
   if (base.includes('boundar')) return 'boundaries';
+  if (base.includes('building')) return 'buildings';
   return null;
 }
 
@@ -162,7 +164,7 @@ function isNonEmptyString(value) {
  * Validate required properties for a single GeoJSON feature according to file role.
  * @param {string} relPath
  * @param {number} idx
- * @param {'hazards' | 'poi' | 'history' | 'roads' | 'boundaries' | null} role
+ * @param {'hazards' | 'poi' | 'history' | 'roads' | 'boundaries' | 'buildings' | null} role
  * @param {Record<string, unknown>} props
  * @param {string[]} errors
  */
@@ -257,6 +259,19 @@ function validateFeatureProperties(relPath, idx, role, props, errors) {
     }
     if (!isNonEmptyString(props.municipality)) {
       errors.push(`${label}: missing or empty municipality`);
+    }
+    return;
+  }
+
+  if (role === 'buildings') {
+    if (
+      typeof props.height_m !== 'number' ||
+      !Number.isFinite(props.height_m) ||
+      props.height_m <= 0
+    ) {
+      errors.push(
+        `${label}: missing or invalid height_m (${String(props.height_m)}; expected finite > 0)`,
+      );
     }
   }
 }
@@ -408,6 +423,15 @@ function validateGeoJsonFile(file, manifestKeyByRelPath, errors) {
     const feature = /** @type {{ geometry?: unknown; properties?: unknown }} */ (
       rawFeature
     );
+    if (role === 'buildings') {
+      const geomType = /** @type {{ type?: unknown } | null | undefined} */ (feature.geometry)
+        ?.type;
+      if (geomType !== 'Polygon' && geomType !== 'MultiPolygon') {
+        errors.push(
+          `${file.relPath}[${idx}]: building geometry must be Polygon or MultiPolygon (got ${String(geomType)})`,
+        );
+      }
+    }
     const positions = collectGeometryPositions(feature.geometry);
     if (positions.length === 0) {
       errors.push(`${file.relPath}[${idx}]: geometry has no valid coordinates`);

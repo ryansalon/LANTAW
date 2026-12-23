@@ -31,6 +31,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { mergeLiveNoahHazards } from '../../lib/noahLive';
 import {
   buildRiskCardSummaryModel,
   exportRiskCardPng,
@@ -288,6 +289,9 @@ export function RiskInspectorDrawer() {
     basemap,
     viewMode,
     lang,
+    liveNoahEnabled,
+    liveNoahStatus,
+    noahDataVersion,
     setActiveDrawer,
     mapControllerRef,
   } = useTwinStore();
@@ -305,6 +309,14 @@ export function RiskInspectorDrawer() {
 
   const pointReport = useMemo(() => {
     if (!selectedPin || !datasets) return null;
+    const liveFeatures = liveNoahEnabled
+      ? (mapControllerRef.current?.queryNoahHazardsAtPoint(selectedPin.lat, selectedPin.lng) ?? [])
+      : [];
+    const replaceLocalNonVolcanic = liveNoahEnabled && liveNoahStatus === 'live';
+    const hazards =
+      liveFeatures.length > 0 || replaceLocalNonVolcanic
+        ? mergeLiveNoahHazards(datasets.hazards, liveFeatures, replaceLocalNonVolcanic)
+        : datasets.hazards;
     return evaluatePointRisk(
       {
         lat: selectedPin.lat,
@@ -312,10 +324,21 @@ export function RiskInspectorDrawer() {
         elevationM: selectedPin.elevationM,
         slopeDeg: selectedPin.slopeDeg,
       },
-      datasets,
+      {
+        ...datasets,
+        hazards,
+      },
       lang,
     );
-  }, [selectedPin, datasets, lang]);
+  }, [
+    selectedPin,
+    datasets,
+    lang,
+    liveNoahEnabled,
+    liveNoahStatus,
+    noahDataVersion,
+    mapControllerRef,
+  ]);
 
   const areaReport = useMemo(() => {
     if (selectedPin || !selectedBoundaryId || !datasets) return null;
