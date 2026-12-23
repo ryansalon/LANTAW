@@ -641,7 +641,8 @@ describe('osint-proxy worker', () => {
       expect(body.data.alertLevel).toBeNull();
     }
     expect(volcanoKv.putCount).toBe(1);
-    expect(downFetcher).toHaveBeenCalledTimes(3);
+    // 3 requests * (WOVODAT primary + PHIVOLCS alert-level fallback)
+    expect(downFetcher).toHaveBeenCalledTimes(6);
   });
 
   it('never leaks NASA_FIRMS_KEY when upstream fetch throws an error containing the secret URL', async () => {
@@ -974,6 +975,107 @@ describe('osint-proxy worker', () => {
     const emptyBody = (await emptyRes.json()) as TelemetryEnvelope<VolcanoStatus>;
     expect(emptyBody.status).toBe('unavailable');
     expect(emptyBody.data.alertLevel).toBeNull();
+  });
+
+  it('parses WOVODAT scroll-text for explicit Hibok-Hibok alerts, inferred level 0, and rejects broken markup', async () => {
+    const wovodatHibokHtml = `
+      <html>
+        <body>
+          <div id="scroll-text">
+            <span class="ticker scroll-item">Taal - 1</span>
+            <span class="scroll-item">Hibok-hibok - 2</span>
+            <span class="scroll-item">Mayon - 2</span>
+          </div>
+        </body>
+      </html>
+    `;
+    let requestedUrl = '';
+    const resElevated = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv(),
+      vi.fn<typeof fetch>(async (input) => {
+        requestedUrl = String(input);
+        return new Response(wovodatHibokHtml, { status: 200 });
+      }),
+    );
+    expect(requestedUrl).toBe(
+      'https://wovodat.phivolcs.dost.gov.ph/bulletin/list-of-bulletin',
+    );
+    const bodyElevated = (await resElevated.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(bodyElevated.status).toBe('live');
+    expect(bodyElevated.data.alertLevel).toBe(2);
+    expect(bodyElevated.data.label).toContain('Alert Level 2 (');
+    expect(bodyElevated.data.summary).toContain('WOVODAT');
+
+    const wovodatActiveWithoutHibokHtml = `
+      <html>
+        <body>
+          <div id="scroll-text">
+            <span class="scroll-item">Taal - 1</span>
+            <span class="scroll-item">Kanlaon - 3</span>
+            <span class="scroll-item">Mayon - 2</span>
+            <span class="scroll-item">Bulusan - 1</span>
+            <span class="scroll-item">Pinatubo - 0</span>
+          </div>
+        </body>
+      </html>
+    `;
+    const resLevel0 = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv(),
+      vi.fn<typeof fetch>(
+        async () => new Response(wovodatActiveWithoutHibokHtml, { status: 200 }),
+      ),
+    );
+    const bodyLevel0 = (await resLevel0.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(bodyLevel0.status).toBe('live');
+    expect(bodyLevel0.data.alertLevel).toBe(0);
+    expect(bodyLevel0.data.label).toBe('Alert Level 0 (No elevated bulletin)');
+    expect(bodyLevel0.data.summary).toContain('WOVODAT');
+    expect(bodyLevel0.data.summary).toContain('Taal - 1');
+    expect(bodyLevel0.data.summary).toContain('Kanlaon - 3');
+    expect(bodyLevel0.data.summary).toContain('Pinatubo - 0');
+    expect(bodyLevel0.data.updatedAt).toBe(bodyLevel0.fetchedAt);
+
+    // Empty, < 2 items, or non-volcano scroll-text must remain strictly unavailable
+    const brokenCases = [
+      '<html><body><div id="scroll-text"></div></body></html>',
+      '<html><body><div id="scroll-text"><span class="scroll-item">Taal - 1</span></div></body></html>',
+      '<html><body><div id="scroll-text"><span class="scroll-item">Error - 0</span><span class="scroll-item">Retry - 1</span></div></body></html>',
+      '<html><body><p>Unexpected markup</p></body></html>',
+    ];
+    for (const html of brokenCases) {
+      const resBroken = await handleRequest(
+        new Request('https://proxy.lantaw.local/api/v1/volcano'),
+        makeEnv(),
+        vi.fn<typeof fetch>(async () => new Response(html, { status: 200 })),
+      );
+      const bodyBroken = (await resBroken.json()) as TelemetryEnvelope<VolcanoStatus>;
+      expect(bodyBroken.status).toBe('unavailable');
+      expect(bodyBroken.data.alertLevel).toBeNull();
+    }
+
+    // Falls back from WOVODAT to PHIVOLCS volcano-alert-level page when primary fails
+    const seenUrls: string[] = [];
+    const resFallback = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/volcano'),
+      makeEnv(),
+      vi.fn<typeof fetch>(async (input) => {
+        const url = String(input);
+        seenUrls.push(url);
+        if (url.includes('wovodat.phivolcs.dost.gov.ph')) {
+          return new Response('WOVODAT down', { status: 503 });
+        }
+        return new Response(PHIVOLCS_VOLCANO_ALERT_1_HTML, { status: 200 });
+      }),
+    );
+    const bodyFallback = (await resFallback.json()) as TelemetryEnvelope<VolcanoStatus>;
+    expect(seenUrls).toEqual([
+      'https://wovodat.phivolcs.dost.gov.ph/bulletin/list-of-bulletin',
+      'https://www.phivolcs.dost.gov.ph/index.php/volcano-hazard/volcano-alert-level',
+    ]);
+    expect(bodyFallback.status).toBe('live');
+    expect(bodyFallback.data.alertLevel).toBe(1);
   });
 
   it('merges fresh backup:phivolcs:quakes with live USGS quakes without dropping USGS-only events', async () => {

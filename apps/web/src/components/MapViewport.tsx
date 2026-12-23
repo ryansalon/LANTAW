@@ -61,6 +61,10 @@ import {
 } from '../lib/terrainSlope';
 import type { BasemapMode, DrawerId, LayerId } from '../lib/urlState';
 import {
+  buildVolcanicPeaksGeoJson,
+  getVolcanicPeakLabelPaint,
+} from '../lib/volcanicPeaks';
+import {
   buildThermalScanBoundsGeoJson,
   DEMO_THERMAL_HOTSPOTS,
   isDemoThermalHotspot,
@@ -139,6 +143,7 @@ const SRC_ROADS = 'camiguin-roads-base';
 const SRC_BUILDINGS = 'camiguin-buildings';
 const SRC_HIBOK = 'hibok-zone';
 const SRC_HIBOK_LABELS = 'hibok-zone-labels';
+const SRC_VOLCANIC_PEAKS = 'camiguin-volcanic-peaks';
 const SRC_POIS = 'camiguin-pois';
 const SRC_HISTORY_ZONES = 'camiguin-history-zones';
 const SRC_SURGE_WATER = 'camiguin-surge-water';
@@ -174,6 +179,7 @@ const LAYER_IDS = {
   boundariesBrgy: 'camiguin-boundaries-brgy',
   lguLabels: 'camiguin-lgu-labels-layer',
   barangayLabels: 'camiguin-barangay-labels-layer',
+  volcanicPeaks: 'camiguin-volcanic-peaks-label',
   boundarySelectedFill: 'camiguin-boundary-selected-fill',
   boundarySelectedGlow: 'camiguin-boundary-selected-glow',
   boundarySelectedLine: 'camiguin-boundary-selected-line',
@@ -1174,14 +1180,15 @@ function mountCamiguinOverlayLayers(
       id: LAYER_IDS.barangayLabels,
       type: 'symbol',
       source: SRC_BRGY_LABELS,
+      minzoom: 10.6,
       layout: {
         visibility: barangayLabelsVisible,
         'text-field': ['get', 'displayName'],
         'text-font': ['Open Sans Regular'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 10.2, 8.8, 12.2, 10.5, 14.5, 12.2],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 10.6, 8.8, 12.2, 10.5, 14.5, 12.2],
         'text-letter-spacing': 0.04,
         'text-max-width': 8,
-        'text-padding': 2,
+        'text-padding': 3,
         'text-allow-overlap': false,
       },
       paint: {
@@ -1212,6 +1219,35 @@ function mountCamiguinOverlayLayers(
         'text-halo-color': labelPaint.lguHaloColor,
         'text-halo-width': 2.2,
         'text-opacity': 0.98,
+      },
+    });
+  }
+
+  // 2c. Camiguin volcanic peak markers (toggled with 3D terrain)
+  upsertGeoJsonSource(map, SRC_VOLCANIC_PEAKS, buildVolcanicPeaksGeoJson());
+  const peaksVisible = activeLayers.has('terrain_3d') ? 'visible' : 'none';
+  const peakPaint = getVolcanicPeakLabelPaint(basemap);
+  if (!map.getLayer(LAYER_IDS.volcanicPeaks)) {
+    map.addLayer({
+      id: LAYER_IDS.volcanicPeaks,
+      type: 'symbol',
+      source: SRC_VOLCANIC_PEAKS,
+      layout: {
+        visibility: peaksVisible,
+        'text-field': ['get', 'label'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 9.5, 9.5, 12.2, 11.2, 14.5, 12.5],
+        'text-letter-spacing': 0.06,
+        'text-anchor': 'bottom',
+        'text-offset': [0, -0.35],
+        'text-padding': 3,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': peakPaint.textColor,
+        'text-halo-color': peakPaint.haloColor,
+        'text-halo-width': 1.8,
+        'text-opacity': 0.96,
       },
     });
   }
@@ -1602,6 +1638,7 @@ const OVERLAY_STACK_ORDER: readonly string[] = [
   LAYER_IDS.poisLifelinesLabel,
   LAYER_IDS.barangayLabels,
   LAYER_IDS.lguLabels,
+  LAYER_IDS.volcanicPeaks,
   LAYER_IDS.routeDestHalo,
   LAYER_IDS.routeDestCore,
   LAYER_IDS.weatherRainCircle,
@@ -1989,6 +2026,84 @@ function syncRouteOverlayLayers(
   return created;
 }
 
+interface HoverTooltipState {
+  key: string;
+  title: string;
+  subtitle: string;
+  x: number;
+  y: number;
+  tone: 'poi' | 'quake';
+}
+
+const POI_CATEGORY_LABELS: Record<string, string> = {
+  hospital: 'Hospital',
+  evacuation_center: 'Evacuation Center',
+  school: 'School',
+  barangay_hall: 'Barangay Hall',
+  port: 'Port',
+  airport: 'Airport',
+  landmark: 'Landmark',
+};
+
+function formatPoiCategoryLabel(category: unknown): string {
+  if (typeof category !== 'string' || !category) return 'Point of Interest';
+  return POI_CATEGORY_LABELS[category] ?? category.replace(/_/g, ' ');
+}
+
+function buildHoverTooltipFromFeature(
+  hit: maplibregl.MapGeoJSONFeature,
+  x: number,
+  y: number,
+): HoverTooltipState | null {
+  const props = (hit.properties ?? {}) as Record<string, unknown>;
+  const layerId = hit.layer?.id ?? '';
+
+  if (
+    layerId === LAYER_IDS.poisFacilitiesCircle ||
+    layerId === LAYER_IDS.poisLifelinesCircle
+  ) {
+    const name = typeof props.name === 'string' && props.name.trim() ? props.name.trim() : 'Facility';
+    const cat = formatPoiCategoryLabel(props.category);
+    const locParts = [
+      typeof props.barangay === 'string' && props.barangay.trim() ? props.barangay.trim() : null,
+      typeof props.municipality === 'string' && props.municipality.trim()
+        ? props.municipality.trim()
+        : null,
+    ].filter(Boolean);
+    const subtitle = locParts.length > 0 ? `${cat} · ${locParts.join(', ')}` : cat;
+    const key = `poi:${typeof props.id === 'string' ? props.id : name}`;
+    return { key, title: name, subtitle, x, y, tone: 'poi' };
+  }
+
+  if (layerId === LAYER_IDS.quakesCore || layerId === LAYER_IDS.quakesRing) {
+    const magRaw = Number(props.magnitude);
+    const magLabel = Number.isFinite(magRaw) ? `M${magRaw.toFixed(1)}` : 'Quake';
+    const place =
+      typeof props.place === 'string' && props.place.trim() ? props.place.trim() : '';
+    const depthRaw = Number(props.depthKm);
+    const distRaw = Number(props.distanceKm);
+    const subParts: string[] = [];
+    if (Number.isFinite(depthRaw)) subParts.push(`Depth ${depthRaw.toFixed(0)} km`);
+    if (Number.isFinite(distRaw)) subParts.push(`${distRaw.toFixed(0)} km away`);
+    const subtitle = subParts.length > 0 ? subParts.join(' · ') : 'Seismic event';
+    const key = `quake:${typeof props.id === 'string' ? props.id : `${magLabel}:${place}`}`;
+    return {
+      key,
+      title: place ? `${magLabel} · ${place}` : magLabel,
+      subtitle,
+      x,
+      y,
+      tone: 'quake',
+    };
+  }
+
+  return null;
+}
+
+const ORBIT_DEG_PER_SEC = 6;
+const TOOLTIP_MAX_WIDTH = 248;
+const TOOLTIP_EST_HEIGHT = 64;
+
 export function MapViewport() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -1996,6 +2111,7 @@ export function MapViewport() {
   const savedPlaceMarkersRef = useRef<Map<string, Marker>>(new Map());
   const [mapError, setMapError] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [hoverTooltip, setHoverTooltip] = useState<HoverTooltipState | null>(null);
 
   const {
     datasets,
@@ -2030,6 +2146,8 @@ export function MapViewport() {
     rainRadarIndex,
     setRainRadarIndex,
     setRainRadarStatus,
+    orbitActive,
+    setOrbitActive,
     telemetry,
     savedPlaces,
   } = useTwinStore();
@@ -2054,6 +2172,11 @@ export function MapViewport() {
   const initialPinRef = useRef(selectedPin);
   const selectedPinRef = useRef(selectedPin);
   const terrainUrlRef = useRef(DEFAULT_TERRAIN_PMTILES_URL);
+  const orbitActiveRef = useRef(orbitActive);
+
+  useEffect(() => {
+    orbitActiveRef.current = orbitActive;
+  }, [orbitActive]);
 
   useEffect(() => {
     selectedPinRef.current = selectedPin;
@@ -2145,6 +2268,19 @@ export function MapViewport() {
 
     map.addControl(new ScaleControl({ maxWidth: 108, unit: 'metric' }), 'bottom-left');
     map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+    let attribTouched = false;
+    const attribEl = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+    const collapseAttribution = () => {
+      const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+      if (!el || attribTouched) return;
+      el.classList.remove('maplibregl-compact-show');
+      el.removeAttribute('open');
+    };
+    const onAttribClick = () => {
+      attribTouched = true;
+    };
+    attribEl?.addEventListener('click', onAttribClick);
+    collapseAttribution();
 
     const queryElevationRawSafe = (lat: number, lng: number): number | null => {
       try {
@@ -2331,6 +2467,7 @@ export function MapViewport() {
     map.on('idle', enrichPinFromTerrain);
 
     map.on('load', () => {
+      collapseAttribution();
       setMapReady(true);
 
       const reduced = prefersReducedMotion();
@@ -2359,8 +2496,23 @@ export function MapViewport() {
     });
 
     let rafId: number | null = null;
-    let pendingPoint: { lat: number; lng: number } | null = null;
+    let pendingHover: { lat: number; lng: number; x: number; y: number } | null = null;
     let lastHoveredPoint: { lat: number; lng: number } | null = null;
+    let lastTooltipSig = '';
+
+    const clearHoverTooltip = () => {
+      if (lastTooltipSig !== '') {
+        lastTooltipSig = '';
+        setHoverTooltip(null);
+      }
+    };
+
+    const stopOrbitOnUserInput = () => {
+      if (orbitActiveRef.current) {
+        orbitActiveRef.current = false;
+        setOrbitActive(false);
+      }
+    };
 
     const updateCursorAt = (point: { lat: number; lng: number }) => {
       const boundaries = boundariesRef.current;
@@ -2387,6 +2539,11 @@ export function MapViewport() {
         Boolean(map.getLayer(id)),
       );
 
+    const getTooltipQuakeLayers = () =>
+      [LAYER_IDS.quakesCore, LAYER_IDS.quakesRing].filter((id) =>
+        Boolean(map.getLayer(id)),
+      );
+
     const getInteractiveThermalLayers = () =>
       [LAYER_IDS.thermalCore, LAYER_IDS.thermalGlow].filter((id) =>
         Boolean(map.getLayer(id)),
@@ -2401,12 +2558,50 @@ export function MapViewport() {
 
     const flushCursor = () => {
       rafId = null;
-      if (!pendingPoint) return;
-      const point = pendingPoint;
-      pendingPoint = null;
-      lastHoveredPoint = point;
-      updateCursorAt(point);
+      if (!pendingHover) return;
+      const sample = pendingHover;
+      pendingHover = null;
+      lastHoveredPoint = { lat: sample.lat, lng: sample.lng };
+      updateCursorAt(lastHoveredPoint);
+
+      const tooltipLayers =
+        activeDrawerRef.current === 'route'
+          ? getInteractivePoiLayers()
+          : [...getInteractivePoiLayers(), ...getTooltipQuakeLayers()];
+      let nextTooltip: HoverTooltipState | null = null;
+      if (tooltipLayers.length > 0) {
+        const hits = map.queryRenderedFeatures([sample.x, sample.y], {
+          layers: tooltipLayers,
+        });
+        if (hits.length > 0) {
+          nextTooltip = buildHoverTooltipFromFeature(hits[0], sample.x, sample.y);
+        }
+      }
+
+      if (!nextTooltip) {
+        clearHoverTooltip();
+        return;
+      }
+      const nextSig = `${nextTooltip.key}:${Math.round(nextTooltip.x)}:${Math.round(nextTooltip.y)}`;
+      if (nextSig !== lastTooltipSig) {
+        lastTooltipSig = nextSig;
+        setHoverTooltip(nextTooltip);
+      }
     };
+
+    const onCanvasMouseLeave = () => {
+      pendingHover = null;
+      clearHoverTooltip();
+    };
+    const canvasEl = map.getCanvas();
+    canvasEl.addEventListener('mouseleave', onCanvasMouseLeave);
+
+    map.on('dragstart', () => {
+      stopOrbitOnUserInput();
+      clearHoverTooltip();
+    });
+    map.on('wheel', stopOrbitOnUserInput);
+    map.on('touchstart', stopOrbitOnUserInput);
 
     map.on('mousemove', (event) => {
       const hoverLayers =
@@ -2424,9 +2619,13 @@ export function MapViewport() {
         map.getCanvas().style.cursor = '';
       }
 
-      const point = { lat: event.lngLat.lat, lng: event.lngLat.lng };
-      pendingPoint = point;
-      lastHoveredPoint = point;
+      pendingHover = {
+        lat: event.lngLat.lat,
+        lng: event.lngLat.lng,
+        x: event.point.x,
+        y: event.point.y,
+      };
+      lastHoveredPoint = { lat: event.lngLat.lat, lng: event.lngLat.lng };
       if (rafId === null) {
         rafId = window.requestAnimationFrame(flushCursor);
       }
@@ -2438,6 +2637,8 @@ export function MapViewport() {
     });
 
     map.on('click', (event) => {
+      stopOrbitOnUserInput();
+      clearHoverTooltip();
       // In ROUTE simulator mode, clicking a road segment toggles a roadblock instead of moving the origin pin.
       if (activeDrawerRef.current === 'route') {
         const routeRoadLayers = getInteractiveRouteRoadLayers();
@@ -2534,6 +2735,8 @@ export function MapViewport() {
       if (rafId !== null) {
         window.cancelAnimationFrame(rafId);
       }
+      canvasEl.removeEventListener('mouseleave', onCanvasMouseLeave);
+      attribEl?.removeEventListener('click', onAttribClick);
       markerRef.current?.remove();
       markerRef.current = null;
       for (const marker of savedPlaceMarkersRef.current.values()) {
@@ -2554,6 +2757,7 @@ export function MapViewport() {
     setCursorInfo,
     setLiveNoahStatus,
     bumpNoahDataVersion,
+    setOrbitActive,
     setSelectedBoundaryId,
     setSelectedPin,
   ]);
@@ -3074,6 +3278,7 @@ export function MapViewport() {
 
     setLayerVisibility(map, LAYER_IDS.buildings3d, activeLayers.has('buildings_3d'));
     setLayerVisibility(map, TERRAIN_HILLSHADE_LAYER_ID, activeLayers.has('terrain_3d'));
+    setLayerVisibility(map, LAYER_IDS.volcanicPeaks, activeLayers.has('terrain_3d'));
 
     const facilitiesVisible = activeLayers.has('facilities');
     setLayerVisibility(map, LAYER_IDS.poisFacilitiesCircle, facilitiesVisible);
@@ -3150,6 +3355,11 @@ export function MapViewport() {
         map.setPaintProperty(LAYER_IDS.barangayLabels, 'text-color', labelPaint.barangayTextColor);
         map.setPaintProperty(LAYER_IDS.barangayLabels, 'text-halo-color', labelPaint.barangayHaloColor);
       }
+      if (map.getLayer(LAYER_IDS.volcanicPeaks)) {
+        const peakPaint = getVolcanicPeakLabelPaint(basemap);
+        map.setPaintProperty(LAYER_IDS.volcanicPeaks, 'text-color', peakPaint.textColor);
+        map.setPaintProperty(LAYER_IDS.volcanicPeaks, 'text-halo-color', peakPaint.haloColor);
+      }
     };
     if (map.isStyleLoaded() || map.getLayer(BASEMAP_BACKGROUND_ID)) {
       syncMode();
@@ -3199,6 +3409,66 @@ export function MapViewport() {
       duration: prefersReducedMotion() ? 0 : 650,
     });
   }, [viewMode]);
+
+  // Smooth 360° island orbit (~6 deg/sec via rAF, pauses when hidden, respects reduced motion).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !orbitActive) return;
+
+    if (prefersReducedMotion()) {
+      setOrbitActive(false);
+      return;
+    }
+
+    let rafId = 0;
+    let lastMs = 0;
+
+    const step = (now: number) => {
+      if (document.hidden || !orbitActiveRef.current) {
+        rafId = 0;
+        lastMs = 0;
+        return;
+      }
+      if (lastMs === 0) {
+        lastMs = now;
+      } else {
+        const dtSec = Math.min(Math.max(0, (now - lastMs) / 1000), 0.1);
+        lastMs = now;
+        if (dtSec > 0) {
+          map.setBearing((map.getBearing() + ORBIT_DEG_PER_SEC * dtSec) % 360);
+        }
+      }
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    const startLoop = () => {
+      if (!document.hidden && orbitActiveRef.current && rafId === 0) {
+        lastMs = 0;
+        rafId = window.requestAnimationFrame(step);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastMs = 0;
+      } else {
+        startLoop();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    startLoop();
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [mapReady, orbitActive, setOrbitActive]);
 
   // Keep glowing Imperial Gold targeting reticle synced on the selected pin.
   useEffect(() => {
@@ -3270,6 +3540,40 @@ export function MapViewport() {
         aria-label="Camiguin Island 3D Situational Awareness Map"
       />
       {mapReady && activeLayers.has('weather_wind') && <WindStreamOverlay />}
+      {hoverTooltip && (() => {
+        const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+        const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+        const left = Math.min(
+          Math.max(12, hoverTooltip.x + 14),
+          Math.max(12, vw - TOOLTIP_MAX_WIDTH - 12),
+        );
+        const top = Math.min(
+          Math.max(58, hoverTooltip.y - TOOLTIP_EST_HEIGHT - 10),
+          Math.max(58, vh - TOOLTIP_EST_HEIGHT - 68),
+        );
+        return (
+          <div
+            role="tooltip"
+            style={{ left, top, maxWidth: TOOLTIP_MAX_WIDTH }}
+            className="lantaw-glass pointer-events-none fixed z-40 rounded-lg border border-[rgba(212,175,55,0.42)] px-2.5 py-1.5 shadow-xl"
+          >
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                  hoverTooltip.tone === 'quake' ? 'bg-[#ff9500]' : 'bg-[#00e5ff]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="font-mono-hud truncate text-[10px] font-semibold tracking-[0.06em] text-[#f0d060]">
+                {hoverTooltip.title}
+              </span>
+            </div>
+            <div className="font-mono-hud mt-0.5 truncate text-[8.5px] tracking-[0.06em] text-[#e8e6e0]/85">
+              {hoverTooltip.subtitle}
+            </div>
+          </div>
+        );
+      })()}
       <div className="lantaw-vignette pointer-events-none fixed inset-0 z-[5]" />
       {mapError && (
         <div className="lantaw-glass-elevated font-mono-hud fixed left-1/2 top-1/2 z-50 max-w-md -translate-x-1/2 -translate-y-1/2 rounded-lg p-5 text-center">

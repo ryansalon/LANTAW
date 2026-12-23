@@ -17,8 +17,14 @@ const CAMIGUIN_CENTER = { lat: 9.17, lng: 124.72 };
 const SEISMIC_RADIUS_KM = 300;
 const PHIVOLCS_QUAKES_URL = 'https://earthquake.phivolcs.dost.gov.ph/';
 const PHIVOLCS_VOLCANO_SOURCE_URL = 'https://www.phivolcs.dost.gov.ph/';
-const PHIVOLCS_VOLCANO_BULLETIN_URL =
-  'https://www.phivolcs.dost.gov.ph/index.php/volcano-hazard/volcano-bulletin2';
+const PHIVOLCS_VOLCANO_URL =
+  'https://wovodat.phivolcs.dost.gov.ph/bulletin/list-of-bulletin';
+const PHIVOLCS_VOLCANO_FALLBACK_URL =
+  'https://www.phivolcs.dost.gov.ph/index.php/volcano-hazard/volcano-alert-level';
+const PHIVOLCS_VOLCANO_URLS = [
+  PHIVOLCS_VOLCANO_URL,
+  PHIVOLCS_VOLCANO_FALLBACK_URL,
+];
 
 const FETCH_TIMEOUT_MS = 12_000;
 const STALE_RETENTION_SECONDS = 86_400;
@@ -50,6 +56,15 @@ const MONTH_INDEX = {
   november: 10,
   dec: 11,
   december: 11,
+};
+
+const ALERT_LEVEL_NAMES = {
+  0: 'No alert',
+  1: 'Low-level unrest',
+  2: 'Moderate unrest',
+  3: 'High-level unrest',
+  4: 'Hazardous eruption imminent',
+  5: 'Hazardous eruption in progress',
 };
 
 const ALERT_LEVEL_LABELS = {
@@ -271,12 +286,84 @@ function buildStatusFromSegment(segment) {
   };
 }
 
+function parseWovodatScrollText(html, fetchedAtIso) {
+  const scrollMatch = html.match(
+    /<div\b[^>]*\bid=["']scroll-text["'][^>]*>([\s\S]*?)<\/div>/i,
+  );
+  if (!scrollMatch) return null;
+
+  const itemRegex =
+    /<span\b[^>]*\bclass=["'][^"']*\bscroll-item\b[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi;
+  const entriesByKey = new Map();
+  let hibokEntry = null;
+  let itemMatch;
+
+  while ((itemMatch = itemRegex.exec(scrollMatch[1])) !== null) {
+    const text = stripTags(itemMatch[1]);
+    const pairMatch = text.match(
+      /^([A-Za-z][A-Za-z\s.'-]{1,40}?)\s*[-–—]\s*([0-5])$/,
+    );
+    if (!pairMatch) continue;
+
+    const name = pairMatch[1].replace(/\s+/g, ' ').trim();
+    const level = Number.parseInt(pairMatch[2], 10);
+    if (!Number.isInteger(level) || level < 0 || level > 5) continue;
+
+    if (/hibok[\s-]*hibok/i.test(name)) {
+      if (!hibokEntry || level > hibokEntry.level) {
+        hibokEntry = { name, level };
+      }
+      continue;
+    }
+
+    const key = name.toLowerCase();
+    const existing = entriesByKey.get(key);
+    if (!existing || level > existing.level) {
+      entriesByKey.set(key, { name, level });
+    }
+  }
+
+  if (hibokEntry) {
+    const levelName = ALERT_LEVEL_NAMES[hibokEntry.level] ?? 'Active bulletin';
+    return {
+      volcano: 'Mt. Hibok-Hibok',
+      alertLevel: hibokEntry.level,
+      label: `Alert Level ${hibokEntry.level} (${levelName})`,
+      summary: `DOST-PHIVOLCS WOVODAT reports ${hibokEntry.name} at Alert Level ${hibokEntry.level}. Verify directly on DOST-PHIVOLCS.`,
+      updatedAt: fetchedAtIso ?? null,
+    };
+  }
+
+  const entries = [...entriesByKey.values()];
+  const monitoredCount = entries.filter((entry) =>
+    OTHER_VOLCANO_REGEX.test(entry.name),
+  ).length;
+  if (monitoredCount >= 2) {
+    const activeList = entries
+      .map((entry) => `${entry.name} - ${entry.level}`)
+      .join(', ');
+    return {
+      volcano: 'Mt. Hibok-Hibok',
+      alertLevel: 0,
+      label: 'Alert Level 0 (No elevated bulletin)',
+      summary: `Not listed among DOST-PHIVOLCS elevated-alert volcanoes on WOVODAT (active: ${activeList}). Verify directly on DOST-PHIVOLCS.`,
+      updatedAt: fetchedAtIso ?? null,
+    };
+  }
+
+  return null;
+}
+
 /**
  * Parses an explicit Mt. Hibok-Hibok alert level from PHIVOLCS HTML.
- * Strictly returns null when Hibok-Hibok or an explicit Alert Level [0-5]
- * is absent so callers never default an unknown state to Alert Level 0.
+ * Supports WOVODAT's scroll-text ticker first, then falls back to table/line
+ * parsing for legacy PHIVOLCS bulletin pages. Strictly returns null when
+ * status cannot be established so callers never default unknown state to 0.
  */
-export function parseHibokHibokVolcanoHtml(html) {
+export function parseHibokHibokVolcanoHtml(html, fetchedAtIso) {
+  const wovodat = parseWovodatScrollText(html, fetchedAtIso);
+  if (wovodat) return wovodat;
+
   const rowRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
   let rowMatch;
   while ((rowMatch = rowRegex.exec(html)) !== null) {
@@ -365,7 +452,7 @@ export function buildPhivolcsEnvelopes({
 
   let volcano = { entry: null, skippedReason: 'No volcano HTML returned' };
   if (typeof volcanoHtml === 'string' && volcanoHtml.trim().length > 0) {
-    const parsed = parseHibokHibokVolcanoHtml(volcanoHtml);
+    const parsed = parseHibokHibokVolcanoHtml(volcanoHtml, fetchedAt);
     if (
       parsed &&
       Number.isInteger(parsed.alertLevel) &&
@@ -446,6 +533,29 @@ async function putKvValue({
   }
 }
 
+async function fetchVolcanoHtml(fetcher, fetchedAt) {
+  const failures = [];
+  let lastHtml = null;
+
+  for (const url of PHIVOLCS_VOLCANO_URLS) {
+    try {
+      const html = await fetchHtml(fetcher, url);
+      lastHtml = html;
+      if (parseHibokHibokVolcanoHtml(html, fetchedAt)) {
+        return html;
+      }
+      failures.push('no explicit Mt. Hibok-Hibok alert level found');
+    } catch (err) {
+      failures.push(err instanceof Error ? err.message : 'fetch failed');
+    }
+  }
+
+  if (lastHtml !== null) {
+    return lastHtml;
+  }
+  throw new Error(failures.join('; ') || 'fetch failed');
+}
+
 export async function syncPhivolcsToKv({
   env = process.env,
   args = [],
@@ -481,9 +591,10 @@ export async function syncPhivolcsToKv({
     };
   }
 
+  const fetchedAt = new Date(nowMs).toISOString();
   const [quakesFetch, volcanoFetch] = await Promise.allSettled([
     fetchHtml(fetcher, PHIVOLCS_QUAKES_URL),
-    fetchHtml(fetcher, PHIVOLCS_VOLCANO_BULLETIN_URL),
+    fetchVolcanoHtml(fetcher, fetchedAt),
   ]);
 
   const errors = [];

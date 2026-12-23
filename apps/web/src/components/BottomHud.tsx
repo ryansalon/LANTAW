@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ChevronUp,
   Minus,
+  Orbit,
   Plus,
   RotateCcw,
 } from 'lucide-react';
@@ -61,6 +62,10 @@ export function BottomHud() {
     datasets,
     datasetsLoading,
     datasetsError,
+    liveNoahEnabled,
+    liveNoahStatus,
+    orbitActive,
+    setOrbitActive,
     telemetry,
   } = useTwinStore();
 
@@ -73,13 +78,24 @@ export function BottomHud() {
   const tickerItems = useMemo(() => buildTickerItems(telemetry), [telemetry]);
   const connectivity = deriveFeedConnectivity(telemetry, datasetsError, datasetsLoading);
   const pillStyle = CONNECTIVITY_PILL_CLASS[connectivity.tone];
+  const barangayCount = useMemo(
+    () =>
+      datasets
+        ? datasets.boundaries.features.filter((f) => f.properties?.level === 'barangay')
+            .length
+        : 0,
+    [datasets],
+  );
+  const barangaySuffix = barangayCount > 0 ? ` · ${barangayCount} PSA BARANGAYS` : '';
   const datasetTag = datasetsError
     ? 'DATASET LOAD ERROR'
     : !datasets
       ? 'LOADING DATASETS'
-      : datasets.manifest.datasetMode === 'official_extract'
-        ? 'OFFICIAL EXTRACT'
-        : 'DEV FIXTURE DATA';
+      : liveNoahEnabled && liveNoahStatus === 'live'
+        ? `LIVE UP NOAH${barangaySuffix}`
+        : datasets.manifest.datasetMode === 'official_extract'
+          ? 'OFFICIAL EXTRACT'
+          : `LOCAL HAZARDS${barangaySuffix}`;
 
   const handleTickerClick = (item: TickerItem) => {
     if (item.action === 'fly_quake' && item.quake) {
@@ -181,7 +197,36 @@ export function BottomHud() {
           >
             <RotateCcw className="h-3 w-3" />
           </button>
+          <button
+            type="button"
+            onClick={() => setOrbitActive(!orbitActive)}
+            aria-label="Toggle 360° island orbit"
+            aria-pressed={orbitActive}
+            title={orbitActive ? 'Stop 360° island orbit' : 'Start 360° island orbit'}
+            className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded border transition-colors md:hidden ${
+              orbitActive
+                ? 'border-[#00e5ff] bg-[rgba(0,229,255,0.2)] text-[#00e5ff]'
+                : 'border-[rgba(245,240,224,0.14)] bg-[rgba(4,4,10,0.45)] text-[#e8e6e0] hover:border-[#d4af37] hover:text-[#f0d060]'
+            }`}
+          >
+            <Orbit className="h-3 w-3" />
+          </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setOrbitActive(!orbitActive)}
+          aria-label="Toggle 360° island orbit"
+          aria-pressed={orbitActive}
+          title={orbitActive ? 'Stop 360° island orbit' : 'Start 360° island orbit'}
+          className={`hidden h-6 w-6 cursor-pointer items-center justify-center rounded border transition-colors md:flex ${
+            orbitActive
+              ? 'border-[#00e5ff] bg-[rgba(0,229,255,0.2)] text-[#00e5ff]'
+              : 'border-[rgba(245,240,224,0.12)] bg-[rgba(4,4,10,0.45)] text-[#e8e6e0] hover:border-[#d4af37] hover:text-[#f0d060]'
+          }`}
+        >
+          <Orbit className="h-3.5 w-3.5" />
+        </button>
 
         <div className="hidden grid-cols-3 gap-0.5 md:grid">
           <span />

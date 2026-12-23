@@ -3,6 +3,7 @@ export type GlobalShortcutAction =
   | 'alerts'
   | 'reset'
   | 'fullscreen'
+  | 'toggle_hud'
   | 'shortcuts'
   | 'escape';
 
@@ -52,6 +53,7 @@ export function matchGlobalShortcut(
   if (lowerKey === 'i') return 'alerts';
   if (lowerKey === 'r') return 'reset';
   if (lowerKey === 'f') return 'fullscreen';
+  if (lowerKey === 'h') return 'toggle_hud';
   if (event.key === '?' || (event.key === '/' && event.shiftKey)) {
     return 'shortcuts';
   }

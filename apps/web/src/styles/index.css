@@ -155,9 +155,9 @@ body,
 
 .maplibregl-ctrl-bottom-right {
   bottom: 62px !important;
-  right: 132px !important;
+  right: 162px !important;
   z-index: 15;
-  max-width: calc(100vw - 470px);
+  max-width: calc(100vw - 500px);
 }
 
 .maplibregl-ctrl-attrib {
@@ -226,8 +226,8 @@ body,
 
   .maplibregl-ctrl-bottom-right {
     bottom: 62px !important;
-    right: 142px !important;
-    max-width: calc(100vw - 492px);
+    right: 168px !important;
+    max-width: calc(100vw - 518px);
   }
 
   .maplibregl-ctrl-attrib {

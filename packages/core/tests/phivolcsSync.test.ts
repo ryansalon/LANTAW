@@ -65,6 +65,32 @@ const VOLCANO_BLEED_ROW_HTML = `
 </html>
 `;
 
+const WOVODAT_HIBOK_2_HTML = `
+<html>
+  <body>
+    <div id="scroll-text">
+      <span class="scroll-item">Taal - 1</span>
+      <span class="alert scroll-item">Hibok-hibok - 2</span>
+      <span class="scroll-item">Mayon - 2</span>
+    </div>
+  </body>
+</html>
+`;
+
+const WOVODAT_ACTIVE_NO_HIBOK_HTML = `
+<html>
+  <body>
+    <div id="scroll-text">
+      <span class="scroll-item">Taal - 1</span>
+      <span class="scroll-item">Kanlaon - 3</span>
+      <span class="scroll-item">Mayon - 2</span>
+      <span class="scroll-item">Bulusan - 1</span>
+      <span class="scroll-item">Pinatubo - 0</span>
+    </div>
+  </body>
+</html>
+`;
+
 describe('sync-phivolcs-kv', () => {
   it('parses PHIVOLCS earthquake rows in UTC+8 and filters to 300 km around Camiguin', () => {
     const parsed = parsePhivolcsQuakesHtml(QUAKES_HTML);
@@ -91,6 +117,56 @@ describe('sync-phivolcs-kv', () => {
       alertLevel: 1,
       updatedAt: '2026-12-23',
     });
+  });
+
+  it('parses WOVODAT scroll-text for Hibok-Hibok and active volcano lists, rejecting empty or partial lists', () => {
+    const fetchedAt = '2026-12-23T02:00:00.000Z';
+
+    const elevated = parseHibokHibokVolcanoHtml(WOVODAT_HIBOK_2_HTML, fetchedAt);
+    expect(elevated).toMatchObject({
+      volcano: 'Mt. Hibok-Hibok',
+      alertLevel: 2,
+      updatedAt: fetchedAt,
+    });
+    expect(elevated.label).toContain('Alert Level 2 (');
+    expect(elevated.summary).toContain('WOVODAT');
+
+    const level0 = parseHibokHibokVolcanoHtml(WOVODAT_ACTIVE_NO_HIBOK_HTML, fetchedAt);
+    expect(level0).toMatchObject({
+      volcano: 'Mt. Hibok-Hibok',
+      alertLevel: 0,
+      label: 'Alert Level 0 (No elevated bulletin)',
+      updatedAt: fetchedAt,
+    });
+    expect(level0.summary).toContain('WOVODAT');
+    expect(level0.summary).toContain('Taal - 1');
+    expect(level0.summary).toContain('Pinatubo - 0');
+
+    expect(
+      parseHibokHibokVolcanoHtml(
+        '<html><body><div id="scroll-text"></div></body></html>',
+        fetchedAt,
+      ),
+    ).toBeNull();
+    expect(
+      parseHibokHibokVolcanoHtml(
+        '<html><body><div id="scroll-text"><span class="scroll-item">Taal - 1</span></div></body></html>',
+        fetchedAt,
+      ),
+    ).toBeNull();
+    expect(
+      parseHibokHibokVolcanoHtml(
+        '<html><body><div id="scroll-text"><span class="scroll-item">Error - 0</span><span class="scroll-item">Retry - 1</span></div></body></html>',
+        fetchedAt,
+      ),
+    ).toBeNull();
+
+    const brokenBuilt = buildPhivolcsEnvelopes({
+      quakesHtml: QUAKES_HTML,
+      volcanoHtml: '<html><body><div id="scroll-text"></div></body></html>',
+      nowMs: Date.parse(fetchedAt),
+    });
+    expect(brokenBuilt.volcano.entry).toBeNull();
   });
 
   it('builds Worker-compatible CachedEntry payloads and skips volcano write when unparseable', () => {
@@ -138,8 +214,8 @@ describe('sync-phivolcs-kv', () => {
       if (url.includes('earthquake.phivolcs.dost.gov.ph')) {
         return new Response(QUAKES_HTML, { status: 200 });
       }
-      if (url.includes('volcano-bulletin2')) {
-        return new Response(VOLCANO_ALERT_1_HTML, { status: 200 });
+      if (url.includes('wovodat.phivolcs.dost.gov.ph/bulletin/list-of-bulletin')) {
+        return new Response(WOVODAT_ACTIVE_NO_HIBOK_HTML, { status: 200 });
       }
       throw new Error(`Unexpected write to ${url}`);
     });
@@ -165,7 +241,8 @@ describe('sync-phivolcs-kv', () => {
     expect(result.dryRun).toBe(true);
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(result.payloads.quakes.envelope.data).toHaveLength(1);
-    expect(result.payloads.volcano.envelope.data.alertLevel).toBe(1);
+    expect(result.payloads.volcano.envelope.data.alertLevel).toBe(0);
+    expect(result.payloads.volcano.envelope.data.summary).toContain('WOVODAT');
     const combinedLogs = logs.join('\n');
     expect(combinedLogs).not.toContain(token);
     expect(combinedLogs).not.toContain(firmsKey);
@@ -193,7 +270,10 @@ describe('sync-phivolcs-kv', () => {
       if (url.includes('earthquake.phivolcs.dost.gov.ph')) {
         return new Response(QUAKES_HTML, { status: 200 });
       }
-      if (url.includes('volcano-bulletin2')) {
+      if (url.includes('wovodat.phivolcs.dost.gov.ph/bulletin/list-of-bulletin')) {
+        return new Response('WOVODAT unavailable', { status: 503 });
+      }
+      if (url.includes('volcano-alert-level')) {
         return new Response(VOLCANO_ALERT_1_HTML, { status: 200 });
       }
       if (url.includes('api.cloudflare.com')) {

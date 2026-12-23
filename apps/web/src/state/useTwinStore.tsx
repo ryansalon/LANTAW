@@ -163,6 +163,10 @@ export interface TwinStoreValue {
   setTelemetry: (update: TelemetryUpdater) => void;
   shortcutsOpen: boolean;
   setShortcutsOpen: (open: boolean) => void;
+  hudHidden: boolean;
+  setHudHidden: (hidden: boolean) => void;
+  orbitActive: boolean;
+  setOrbitActive: (active: boolean) => void;
   savedPlaces: SavedPlace[];
   addSavedPlace: (place: SavePlaceInput) => SavedPlace[];
   deleteSavedPlace: (id: string) => void;
@@ -240,6 +244,8 @@ export function TwinProvider({ children }: { children: ReactNode }) {
   const [rainRadarStatus, setRainRadarStatus] = useState<RainRadarStatus>('idle');
   const [telemetry, setTelemetryState] = useState<TelemetryState>(INITIAL_TELEMETRY);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const [hudHidden, setHudHidden] = useState<boolean>(false);
+  const [orbitActive, setOrbitActive] = useState<boolean>(false);
   const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(() => loadSavedPlaces());
 
   const mapInstanceRef = useRef<MapLibreMap | null>(null);
@@ -459,6 +465,10 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       setTelemetry,
       shortcutsOpen,
       setShortcutsOpen,
+      hudHidden,
+      setHudHidden,
+      orbitActive,
+      setOrbitActive,
       savedPlaces,
       addSavedPlace,
       deleteSavedPlace,
@@ -506,6 +516,8 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       telemetry,
       setTelemetry,
       shortcutsOpen,
+      hudHidden,
+      orbitActive,
       savedPlaces,
       addSavedPlace,
       deleteSavedPlace,

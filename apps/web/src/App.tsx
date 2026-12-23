@@ -1,3 +1,4 @@
+import { Eye } from 'lucide-react';
 import { useEffect } from 'react';
 import { BottomHud } from './components/BottomHud';
 import { LeftLayerRail } from './components/LeftLayerRail';
@@ -27,6 +28,8 @@ function AppShell() {
     toggleDrawer,
     shortcutsOpen,
     setShortcutsOpen,
+    hudHidden,
+    setHudHidden,
     mapControllerRef,
   } = useTwinStore();
   useTelemetryFeeds();
@@ -65,6 +68,10 @@ function AppShell() {
           event.preventDefault();
           toggleFullscreen();
           break;
+        case 'toggle_hud':
+          event.preventDefault();
+          setHudHidden(!hudHidden);
+          break;
         case 'shortcuts':
           event.preventDefault();
           setShortcutsOpen(!shortcutsOpen);
@@ -84,8 +91,10 @@ function AppShell() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activeDrawer,
+    hudHidden,
     mapControllerRef,
     setActiveDrawer,
+    setHudHidden,
     setShortcutsOpen,
     shortcutsOpen,
     toggleDrawer,
@@ -94,11 +103,26 @@ function AppShell() {
   return (
     <main className="relative h-screen w-screen overflow-hidden bg-[#04040a] text-[#f5f0e0]">
       <MapViewport />
-      <TopHudBar />
-      <LeftLayerRail />
-      <RightToolDock />
-      <LiveWeatherHudControls />
-      <BottomHud />
+      {!hudHidden && (
+        <>
+          <TopHudBar />
+          <LeftLayerRail />
+          <RightToolDock />
+          <LiveWeatherHudControls />
+          <BottomHud />
+        </>
+      )}
+      {hudHidden && (
+        <button
+          type="button"
+          onClick={() => setHudHidden(false)}
+          aria-label="Show HUD panels"
+          className="lantaw-glass font-mono-hud fixed bottom-4 right-4 z-40 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[rgba(212,175,55,0.42)] px-3 py-1.5 text-[10px] font-semibold tracking-[0.14em] text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.16)]"
+        >
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>SHOW HUD · H</span>
+        </button>
+      )}
       {activeDrawer === 'search' && <SpotlightSearch />}
       {shortcutsOpen && <ShortcutsModal />}
     </main>

@@ -1,6 +1,15 @@
 import { CAMIGUIN_CENTER } from '@lantaw/core';
-import { ExternalLink, Flame, Pause, Play, Wind, X } from 'lucide-react';
-import { useMemo } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Flame,
+  Pause,
+  Play,
+  Wind,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { getUiCopy } from '../lib/uiCopy';
 import {
   bearingToCompass,
@@ -33,6 +42,8 @@ export function LiveWeatherHudControls() {
     thermalDemoMode,
     setThermalDemoMode,
   } = useTwinStore();
+
+  const [collapsed, setCollapsed] = useState(false);
 
   const copy = getUiCopy(lang).weatherHud;
   const rainOn = activeLayers.has('weather_rain');
@@ -71,13 +82,37 @@ export function LiveWeatherHudControls() {
   return (
     <section
       aria-label={copy.regionAria}
-      className="pointer-events-none fixed bottom-[62px] left-1/2 z-30 flex w-full max-w-[min(560px,calc(100vw-460px))] -translate-x-1/2 flex-col items-center gap-1.5 max-lg:bottom-[106px] max-lg:max-w-[calc(100vw-160px)] max-md:bottom-[134px] max-md:max-w-[calc(100vw-16px)]"
+      className="pointer-events-none fixed bottom-[56px] left-1/2 z-30 flex w-full max-w-[min(540px,calc(100vw-480px))] -translate-x-1/2 flex-col items-center gap-1 max-lg:bottom-[100px] max-lg:max-w-[calc(100vw-160px)] max-md:bottom-[128px] max-md:max-w-[calc(100vw-16px)]"
     >
+      <button
+        type="button"
+        onClick={() => setCollapsed((prev) => !prev)}
+        aria-expanded={!collapsed}
+        className="lantaw-glass font-mono-hud pointer-events-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[rgba(212,175,55,0.34)] px-2.5 py-0.5 text-[8.5px] font-semibold tracking-[0.14em] text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.14)]"
+      >
+        <span
+          className={`h-1.5 w-1.5 rounded-full ${
+            liveHotspotCount > 0
+              ? 'bg-[#ff3d3d]'
+              : rainOn && rainMmH !== null && rainMmH >= 0.1
+                ? 'bg-[#00e5ff]'
+                : 'bg-[#00e676]'
+          }`}
+          aria-hidden="true"
+        />
+        <span>WEATHER HUD</span>
+        {collapsed ? (
+          <ChevronUp className="h-3 w-3" aria-hidden="true" />
+        ) : (
+          <ChevronDown className="h-3 w-3" aria-hidden="true" />
+        )}
+      </button>
+
       {/* Thermal Sensor Status Pill */}
-      {thermalOn && (
-        <div className="pointer-events-auto flex w-full max-w-[540px] flex-col gap-1">
+      {!collapsed && thermalOn && (
+        <div className="pointer-events-auto flex w-full max-w-[520px] flex-col gap-1">
           <div
-            className={`lantaw-glass font-mono-hud flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[9.5px] tracking-[0.11em] ${
+            className={`lantaw-glass font-mono-hud flex flex-wrap items-center justify-between gap-1.5 rounded-lg px-2 py-1 text-[9px] tracking-[0.1em] ${
               liveHotspotCount > 0
                 ? 'border-[rgba(255,61,61,0.52)] bg-[rgba(28,8,10,0.88)]'
                 : liveThermalAvailable
@@ -145,7 +180,7 @@ export function LiveWeatherHudControls() {
           {showDemoBanner && (
             <div
               role="status"
-              className="font-mono-hud flex items-center justify-between gap-2 rounded-lg border border-[#ff9500] bg-[rgba(48,22,4,0.92)] px-2.5 py-1 text-[8.5px] font-semibold tracking-[0.12em] text-[#ffd180] shadow-lg"
+              className="font-mono-hud flex items-center justify-between gap-2 rounded-lg border border-[#ff9500] bg-[rgba(48,22,4,0.92)] px-2 py-0.5 text-[8.5px] font-semibold tracking-[0.12em] text-[#ffd180] shadow-lg"
             >
               <span className="truncate">{copy.thermalDemoBanner}</span>
               <button
@@ -163,9 +198,9 @@ export function LiveWeatherHudControls() {
       )}
 
       {/* Wind Field Legend Pill */}
-      {windOn && (
-        <div className="lantaw-glass font-mono-hud pointer-events-auto flex w-full max-w-[540px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg px-2.5 py-1.5 text-[9px] tracking-[0.1em]">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      {!collapsed && windOn && (
+        <div className="lantaw-glass font-mono-hud pointer-events-auto flex w-full max-w-[520px] flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5 rounded-lg px-2 py-1 text-[8.5px] tracking-[0.09em]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="inline-flex items-center gap-1 font-semibold text-[#66f5d6]">
               <Wind className="h-3 w-3" />
               {copy.windFieldLabel}
@@ -197,20 +232,20 @@ export function LiveWeatherHudControls() {
       )}
 
       {/* RainViewer Radar Timeline Pill */}
-      {rainOn && (
-        <div className="lantaw-glass font-mono-hud pointer-events-auto flex w-full max-w-[540px] items-center gap-2 rounded-lg px-2.5 py-1.5 text-[9px] tracking-[0.1em]">
+      {!collapsed && rainOn && (
+        <div className="lantaw-glass font-mono-hud pointer-events-auto flex w-full max-w-[520px] items-center gap-1.5 rounded-lg px-2 py-1 text-[8.5px] tracking-[0.09em]">
           <button
             type="button"
             disabled={rainRadarFrames.length <= 1}
             onClick={() => setRainRadarPlaying(!rainRadarPlaying)}
             aria-label={rainRadarPlaying ? copy.pauseRadar : copy.playRadar}
             aria-pressed={rainRadarPlaying}
-            className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded border border-[rgba(0,229,255,0.42)] bg-[rgba(0,229,255,0.14)] text-[#00e5ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.24)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border border-[rgba(0,229,255,0.42)] bg-[rgba(0,229,255,0.14)] text-[#00e5ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.24)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             {rainRadarPlaying ? (
-              <Pause className="h-3 w-3" />
+              <Pause className="h-2.5 w-2.5" />
             ) : (
-              <Play className="h-3 w-3 translate-x-px" />
+              <Play className="h-2.5 w-2.5 translate-x-px" />
             )}
           </button>
 

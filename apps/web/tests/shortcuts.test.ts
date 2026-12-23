@@ -51,15 +51,23 @@ describe('matchGlobalShortcut', () => {
     expect(
       matchGlobalShortcut(makeEvent({ key: 'i', ctrlKey: true })),
     ).toBeNull();
+    expect(
+      matchGlobalShortcut(makeEvent({ key: 'h', ctrlKey: true })),
+    ).toBeNull();
+    expect(
+      matchGlobalShortcut(makeEvent({ key: 'h', metaKey: true })),
+    ).toBeNull();
   });
 
-  it('matches single-key shortcuts for alerts, reset, fullscreen, shortcuts, and escape', () => {
+  it('matches single-key shortcuts for alerts, reset, fullscreen, toggle_hud, shortcuts, and escape', () => {
     expect(matchGlobalShortcut(makeEvent({ key: 'i' }))).toBe('alerts');
     expect(matchGlobalShortcut(makeEvent({ key: 'I' }))).toBe('alerts');
     expect(matchGlobalShortcut(makeEvent({ key: 'r' }))).toBe('reset');
     expect(matchGlobalShortcut(makeEvent({ key: 'R' }))).toBe('reset');
     expect(matchGlobalShortcut(makeEvent({ key: 'f' }))).toBe('fullscreen');
     expect(matchGlobalShortcut(makeEvent({ key: 'F' }))).toBe('fullscreen');
+    expect(matchGlobalShortcut(makeEvent({ key: 'h' }))).toBe('toggle_hud');
+    expect(matchGlobalShortcut(makeEvent({ key: 'H' }))).toBe('toggle_hud');
     expect(matchGlobalShortcut(makeEvent({ key: '?' }))).toBe('shortcuts');
     expect(
       matchGlobalShortcut(makeEvent({ key: '?', shiftKey: true })),
@@ -78,7 +86,7 @@ describe('matchGlobalShortcut', () => {
 
   it('ignores single-key shortcuts when focused in INPUT, TEXTAREA, SELECT, or contentEditable', () => {
     for (const targetTagName of ['INPUT', 'TEXTAREA', 'SELECT', 'input']) {
-      for (const key of ['i', 'r', 'f', '?']) {
+      for (const key of ['i', 'r', 'f', 'h', 'H', '?']) {
         expect(
           matchGlobalShortcut(makeEvent({ key, targetTagName })),
         ).toBeNull();
@@ -88,7 +96,7 @@ describe('matchGlobalShortcut', () => {
       ).toBe('escape');
     }
 
-    for (const key of ['i', 'r', 'f', '?']) {
+    for (const key of ['i', 'r', 'f', 'h', '?']) {
       expect(
         matchGlobalShortcut(makeEvent({ key, isContentEditable: true })),
       ).toBeNull();
@@ -116,6 +124,12 @@ describe('matchGlobalShortcut', () => {
     ).toBeNull();
     expect(
       matchGlobalShortcut(makeEvent({ key: '?', altKey: true })),
+    ).toBeNull();
+    expect(
+      matchGlobalShortcut(makeEvent({ key: 'h', isComposing: true })),
+    ).toBeNull();
+    expect(
+      matchGlobalShortcut(makeEvent({ key: 'h', altKey: true })),
     ).toBeNull();
   });
 });

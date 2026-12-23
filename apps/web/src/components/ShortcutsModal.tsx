@@ -27,6 +27,10 @@ const GLOBAL_SHORTCUTS: readonly ShortcutEntry[] = [
     description: 'Toggle browser fullscreen mode.',
   },
   {
+    keys: ['H'],
+    description: 'Toggle Clean Presentation Mode (hide or show HUD panels).',
+  },
+  {
     keys: ['?'],
     description: 'Open or close this keyboard shortcuts reference.',
   },
