@@ -8,6 +8,7 @@ import {
   formatRadarTimePht,
   interpolateWindAt,
   parseRainViewerResponse,
+  RAINVIEWER_MAX_ZOOM,
   windSpeedColor,
 } from '../src/lib/weatherVisuals';
 
@@ -36,6 +37,10 @@ function collectCoords(geom: { type: string; coordinates: unknown }, out: Positi
 }
 
 describe('parseRainViewerResponse', () => {
+  it('caps RainViewer native raster zoom at z=7 so high zooms overzoom without unsupported tiles', () => {
+    expect(RAINVIEWER_MAX_ZOOM).toBe(7);
+  });
+
   it('parses valid https host and keeps up to the last 12 past frames sorted ascending', () => {
     const past = Array.from({ length: 15 }, (_, i) => ({
       time: 1_700_000_000 + (14 - i) * 600,

@@ -66,6 +66,7 @@ import {
   isDemoThermalHotspot,
   parseRainViewerResponse,
   RAINVIEWER_MAPS_URL,
+  RAINVIEWER_MAX_ZOOM,
 } from '../lib/weatherVisuals';
 import {
   useTwinStore,
@@ -506,7 +507,7 @@ function syncRainRadarLayer(
       type: 'raster',
       tiles: [tileUrl],
       tileSize: 256,
-      maxzoom: 12,
+      maxzoom: RAINVIEWER_MAX_ZOOM,
     });
     currentUrlRef.current = tileUrl;
   } else if (currentUrlRef.current !== tileUrl) {

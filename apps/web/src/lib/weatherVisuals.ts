@@ -7,6 +7,8 @@ import {
 import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geojson';
 
 export const RAINVIEWER_MAPS_URL = 'https://api.rainviewer.com/public/weather-maps.json';
+/** RainViewer free public radar tiles cap native zoom at z=7 (z>=8 returns "Zoom Level Not Supported"). */
+export const RAINVIEWER_MAX_ZOOM = 7;
 export const NASA_FIRMS_CAMIGUIN_URL =
   'https://firms.modaps.eosdis.nasa.gov/map/#d:24hrs;@124.72,9.17,11.5z';
 
