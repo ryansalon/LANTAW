@@ -1,7 +1,7 @@
 {
   "name": "LANTAW — Camiguin 3D Hazard & Awareness Map",
   "short_name": "LANTAW",
-  "description": "Camiguin Island 3D Hazard & Disaster Awareness Map",
+  "description": "Local Alert, Navigation, Terrain & Awareness Watch — Camiguin Island 3D Hazard & Disaster Awareness Map",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -150,6 +150,8 @@ export interface UiCopy {
   };
   info: {
     missionTitle: string;
+    missionAcronym: string;
+    missionRoot: string;
     missionBody: string;
     translationNote: string;
     manifestTitle: string;
@@ -618,6 +620,8 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
     },
     info: {
       missionTitle: 'LANTAW · CAMIGUIN 3D HAZARD MAP',
+      missionAcronym: 'Local Alert, Navigation, Terrain & Awareness Watch',
+      missionRoot: 'Bisaya: "to look out and watch over"',
       missionBody:
         'LANTAW brings public Philippine hazard references, live seismic and weather feeds, and interactive evacuation routing together on a calm 3D hazard map of Camiguin Island so residents and responders can explore local exposure quickly.',
       translationNote:
@@ -1108,6 +1112,8 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
     },
     info: {
       missionTitle: 'LANTAW · 3D MAPA SA PELIGRO SA CAMIGUIN',
+      missionAcronym: 'Local Alert, Navigation, Terrain & Awareness Watch',
+      missionRoot: 'Binisaya: "paglantaw ug pagbantay gikan sa taas"',
       missionBody:
         'Gihiusa sa LANTAW ang publikong mapa sa hazard sa Pilipinas, live nga balita sa linog ug panahon, ug ruta sa pagbakwit sa usa ka kalmado nga 3D mapa sa Isla sa Camiguin aron sayon nga masusi sa mga residente ug responder ang kahimtang sa ilang lugar.',
       translationNote:

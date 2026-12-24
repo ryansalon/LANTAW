@@ -193,6 +193,12 @@ export function BootLoaderOverlay() {
             <p className="font-mono-hud mt-1.5 text-[10px] font-medium tracking-[0.26em] text-[#d4af37]">
               CAMIGUIN 3D HAZARD MAP
             </p>
+            <p className="font-mono-hud mt-1 text-[8.5px] tracking-[0.14em] text-[#e8e6e0]/80">
+              LOCAL ALERT, NAVIGATION, TERRAIN &amp; AWARENESS WATCH
+            </p>
+            <p className="mt-0.5 text-[10px] italic text-[#9b978e]">
+              Bisaya: &ldquo;to look out and watch over&rdquo;
+            </p>
 
             {/* Progress bar */}
             <div className="mt-7 w-full">

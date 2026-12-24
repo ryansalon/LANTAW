@@ -224,7 +224,13 @@ export function InfoDrawer() {
         <div className="font-mono-hud text-[9.5px] font-semibold tracking-[0.18em] text-[#f0d060]">
           {copy.info.missionTitle}
         </div>
-        <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#e8e6e0]/90">
+        <div className="mt-1 text-[11px] font-semibold text-[#e8e6e0]">
+          {copy.info.missionAcronym}
+        </div>
+        <div className="mt-0.5 text-[10.5px] italic text-[#d4af37]/85">
+          {copy.info.missionRoot}
+        </div>
+        <p className="mt-2 text-[11.5px] leading-relaxed text-[#e8e6e0]/90">
           {copy.info.missionBody}
         </p>
       </div>
