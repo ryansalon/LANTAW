@@ -1,7 +1,8 @@
+import { useCallback, useEffect, useState } from 'react';
 import { getAssetBaseUrl } from './dataLoader';
 
-export const LANTAW_STATIC_CACHE_NAME = 'lantaw-static-v1';
-export const LANTAW_DATA_CACHE_NAME = 'lantaw-data-v1';
+export const LANTAW_STATIC_CACHE_NAME = 'lantaw-static-v2';
+export const LANTAW_DATA_CACHE_NAME = 'lantaw-data-v2';
 
 export const LANTAW_DATA_FILENAMES = [
   'dataset-manifest.json',
@@ -10,6 +11,7 @@ export const LANTAW_DATA_FILENAMES = [
   'camiguin-poi.geojson',
   'camiguin-roads.geojson',
   'camiguin-history.geojson',
+  'camiguin-places.geojson',
 ] as const;
 
 export const LANTAW_DATA_URLS = LANTAW_DATA_FILENAMES.map(
@@ -204,5 +206,67 @@ export async function precacheIslandData(
     cachedCount,
     totalCount: dataUrls.length,
     failedUrls,
+  };
+}
+
+export interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
+export interface PwaInstallState {
+  canInstall: boolean;
+  isInstalled: boolean;
+  triggerInstall: () => Promise<'accepted' | 'dismissed' | 'unavailable'>;
+}
+
+/**
+ * Captures the browser's native PWA install prompt (`beforeinstallprompt`)
+ * so residents can install LANTAW to their desktop or mobile home screen.
+ */
+export function usePwaInstallPrompt(): PwaInstallState {
+  const [deferredPrompt, setDeferredPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return Boolean(
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+        (window.navigator as Navigator & { standalone?: boolean }).standalone,
+    );
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setDeferredPrompt(event as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => {
+      setIsInstalled(true);
+      setDeferredPrompt(null);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const triggerInstall = useCallback(async () => {
+    if (!deferredPrompt) return 'unavailable' as const;
+    await deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    if (choice.outcome === 'accepted') {
+      setIsInstalled(true);
+    }
+    setDeferredPrompt(null);
+    return choice.outcome;
+  }, [deferredPrompt]);
+
+  return {
+    canInstall: deferredPrompt !== null && !isInstalled,
+    isInstalled,
+    triggerInstall,
   };
 }

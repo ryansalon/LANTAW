@@ -11,6 +11,7 @@ import {
   Phone,
   RotateCcw,
   ShieldAlert,
+  Smartphone,
   Square,
   Wifi,
   WifiOff,
@@ -20,6 +21,7 @@ import {
   getOfflineCacheStatus,
   LANTAW_DATA_FILENAMES,
   precacheIslandData,
+  usePwaInstallPrompt,
   type OfflineCacheStatus,
 } from '../../lib/pwa';
 import {
@@ -118,6 +120,7 @@ export function InfoDrawer() {
   const copy = getUiCopy(lang);
   const manifest = datasets?.manifest ?? null;
   const generatedLabel = formatPhtTimestamp(manifest?.generatedAt);
+  const { canInstall, isInstalled, triggerInstall } = usePwaInstallPrompt();
   const [activeTab, setActiveTab] = useState<InfoTabId>('sources');
   const [expandedAlertLevel, setExpandedAlertLevel] = useState<number | null>(0);
   const [checkedGoBagIds, setCheckedGoBagIds] = useState<Set<string>>(() => new Set());
@@ -303,6 +306,27 @@ export function InfoDrawer() {
             {precaching ? copy.info.precachingButton : copy.info.precacheButton}
           </span>
         </button>
+
+        {/* Native PWA Install App button or guidance */}
+        {isInstalled ? (
+          <div className="font-mono-hud flex items-center justify-center gap-1.5 rounded-lg border border-[rgba(0,230,118,0.36)] bg-[rgba(0,230,118,0.1)] px-3 py-1.5 text-[9.5px] font-semibold tracking-[0.12em] text-[#00e676]">
+            <Smartphone className="h-3.5 w-3.5" />
+            <span>{copy.pwaInstall.installedBadge}</span>
+          </div>
+        ) : canInstall ? (
+          <button
+            type="button"
+            onClick={() => void triggerInstall()}
+            className="font-mono-hud inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#00e5ff] bg-[rgba(0,229,255,0.14)] px-3 py-2 text-[10px] font-semibold tracking-[0.12em] text-[#80f2ff] transition-colors hover:bg-[rgba(0,229,255,0.24)]"
+          >
+            <Smartphone className="h-3.5 w-3.5" />
+            <span>{copy.pwaInstall.installButton}</span>
+          </button>
+        ) : (
+          <p className="text-[10px] leading-snug text-[#9b978e]/90">
+            {copy.pwaInstall.manualHint}
+          </p>
+        )}
 
         {precacheNote && (
           <div

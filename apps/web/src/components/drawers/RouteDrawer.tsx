@@ -7,6 +7,7 @@ import {
   Ban,
   Car,
   CheckCircle2,
+  ExternalLink,
   Footprints,
   MapPin,
   Navigation,
@@ -17,7 +18,11 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo } from 'react';
-import { formatRouteDistance } from '../../lib/simulators';
+import {
+  buildGoogleMapsDirectionsUrl,
+  extractRouteRoadSteps,
+  formatRouteDistance,
+} from '../../lib/simulators';
 import { getUiCopy, type UiCopy } from '../../lib/uiCopy';
 import { useTwinStore } from '../../state/useTwinStore';
 
@@ -55,13 +60,40 @@ export function RouteDrawer() {
     clearBlockedEdges,
     preferHazardFree,
     setPreferHazardFree,
+    routeDestinationId,
+    setRouteDestinationId,
     activeRouteResult: routeResult,
+    alternativeRoutes,
+    savedPlaces,
     mapControllerRef,
     setActiveDrawer,
     lang,
   } = useTwinStore();
 
   const copy = getUiCopy(lang);
+
+  const destinationGroups = useMemo(() => {
+    const pois = datasets?.pois.features ?? [];
+    const hospitals = pois.filter((f) => f.properties.category === 'hospital');
+    const ports = pois.filter(
+      (f) => f.properties.category === 'port' || f.properties.category === 'airport',
+    );
+    const refuges = pois.filter(
+      (f) =>
+        f.properties.category === 'evacuation_center' ||
+        f.properties.category === 'school' ||
+        f.properties.category === 'barangay_hall',
+    );
+    return { hospitals, ports, refuges };
+  }, [datasets]);
+
+  const roadSteps = useMemo(
+    () =>
+      routeResult?.status === 'ok'
+        ? extractRouteRoadSteps(routeResult.edgeIds, datasets?.roads ?? null)
+        : [],
+    [datasets?.roads, routeResult],
+  );
 
   const edgeNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -126,6 +158,63 @@ export function RouteDrawer() {
           />
         </span>
       </button>
+
+      {/* Target destination selector (Auto nearest refuge OR specific shelter/hospital/port/saved place) */}
+      <div className="space-y-1 rounded-lg border border-[rgba(212,175,55,0.24)] bg-[rgba(4,4,10,0.52)] p-2.5">
+        <label
+          htmlFor="lantaw-route-destination"
+          className="font-mono-hud block text-[8.5px] font-semibold tracking-[0.14em] text-[#f0d060]"
+        >
+          {copy.routeExtra.destinationLabel}
+        </label>
+        <select
+          id="lantaw-route-destination"
+          value={routeDestinationId ?? ''}
+          onChange={(event) =>
+            setRouteDestinationId(event.target.value ? event.target.value : null)
+          }
+          className="w-full cursor-pointer rounded-md border border-[rgba(245,240,224,0.18)] bg-[#080a14] px-2.5 py-1.5 text-[11px] text-[#f5f0e0] focus:border-[#d4af37] focus:outline-none"
+        >
+          <option value="">{copy.routeExtra.autoNearestOption}</option>
+          {savedPlaces.length > 0 && (
+            <optgroup label={copy.routeExtra.savedPlacesGroup}>
+              {savedPlaces.map((place) => (
+                <option key={place.id} value={`saved:${place.id}`}>
+                  ★ {place.label}
+                  {place.municipality ? ` (${place.municipality})` : ''}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {destinationGroups.hospitals.length > 0 && (
+            <optgroup label={copy.routeExtra.hospitalsGroup}>
+              {destinationGroups.hospitals.map((f) => (
+                <option key={f.properties.id} value={f.properties.id}>
+                  {f.properties.name} · {f.properties.municipality}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {destinationGroups.ports.length > 0 && (
+            <optgroup label={copy.routeExtra.portsGroup}>
+              {destinationGroups.ports.map((f) => (
+                <option key={f.properties.id} value={f.properties.id}>
+                  {f.properties.name} · {f.properties.municipality}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {destinationGroups.refuges.length > 0 && (
+            <optgroup label={copy.routeExtra.refugesGroup}>
+              {destinationGroups.refuges.slice(0, 35).map((f) => (
+                <option key={f.properties.id} value={f.properties.id}>
+                  {f.properties.name} · {f.properties.municipality}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </div>
 
       {/* Road-blocking interaction cue */}
       <div className="rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.45)] px-2.5 py-2 text-[10.5px] leading-snug text-[#e8e6e0]/86">
@@ -239,6 +328,97 @@ export function RouteDrawer() {
               </div>
             </div>
           </div>
+
+          {/* 1-click Google Maps Driving Handoff */}
+          <a
+            href={buildGoogleMapsDirectionsUrl(selectedPin, {
+              lat: routeResult.destination.lat,
+              lng: routeResult.destination.lng,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-mono-hud inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[rgba(0,229,255,0.44)] bg-[rgba(0,229,255,0.1)] px-2.5 py-2 text-[9px] font-semibold tracking-[0.12em] text-[#80f2ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.2)]"
+          >
+            <Navigation className="h-3 w-3 shrink-0" />
+            <span>{copy.routeExtra.googleMapsButton}</span>
+            <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+          </a>
+
+          {/* Step-by-step road corridor breakdown */}
+          {roadSteps.length > 0 && (
+            <div className="space-y-1.5 rounded-lg border border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.48)] p-2.5">
+              <div className="font-mono-hud text-[8.5px] font-semibold tracking-[0.14em] text-[#d4af37]">
+                {copy.routeExtra.roadStepsHeading}
+              </div>
+              <ol className="space-y-1 text-[10.5px]">
+                {roadSteps.slice(0, 6).map((step, idx) => (
+                  <li
+                    key={`${step.roadName}-${idx}`}
+                    className="flex items-center justify-between gap-2 text-[#e8e6e0]/90"
+                  >
+                    <span className="truncate">
+                      <span className="font-mono-hud mr-1.5 text-[9px] text-[#9b978e]">
+                        {idx + 1}.
+                      </span>
+                      {step.roadName}
+                    </span>
+                    <span className="font-mono-hud shrink-0 text-[9.5px] text-[#f0d060]">
+                      {formatRouteDistance(step.distanceMeters)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {/* Alternative nearby refuges comparison */}
+          {alternativeRoutes.length > 1 && (
+            <div className="space-y-1.5 rounded-lg border border-[rgba(212,175,55,0.2)] bg-[rgba(4,4,10,0.48)] p-2.5">
+              <div className="font-mono-hud text-[8.5px] font-semibold tracking-[0.14em] text-[#f0d060]">
+                {copy.routeExtra.alternativesHeading}
+              </div>
+              <div className="space-y-1">
+                {alternativeRoutes.map((alt) => {
+                  if (!alt.destination) return null;
+                  const isCurrent = alt.destination.id === routeResult.destination?.id;
+                  return (
+                    <button
+                      key={alt.destination.id}
+                      type="button"
+                      onClick={() =>
+                        setRouteDestinationId(isCurrent ? null : alt.destination!.id)
+                      }
+                      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded border px-2 py-1.5 text-left transition-colors ${
+                        isCurrent
+                          ? 'border-[#d4af37] bg-[rgba(212,175,55,0.14)]'
+                          : 'border-[rgba(245,240,224,0.1)] bg-[rgba(4,4,10,0.58)] hover:border-[rgba(212,175,55,0.4)]'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-[11px] font-medium text-[#f5f0e0]">
+                          {alt.destination.name}
+                        </div>
+                        <div className="text-[9px] text-[#9b978e]">
+                          {formatCategoryLabel(alt.destination.category)} ·{' '}
+                          {alt.hazardsCrossed.length === 0
+                            ? 'Clear path'
+                            : `${alt.hazardsCrossed.length} hazard zone`}
+                        </div>
+                      </div>
+                      <div className="font-mono-hud shrink-0 text-right text-[9.5px]">
+                        <div className="font-semibold text-[#f0d060]">
+                          {formatRouteDistance(alt.distanceMeters ?? 0)}
+                        </div>
+                        <div className="text-[8.5px] text-[#00e5ff]">
+                          {alt.estimatedDriveMinutes ?? '—'}m
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Honest hazard-free fallback warning */}
           {(routeResult.hazardFreeUnavailable || routeResult.warning) && (

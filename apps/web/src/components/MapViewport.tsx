@@ -1,4 +1,5 @@
 import {
+  buildParBoundaryGeoJson,
   CAMIGUIN_CENTER,
   findBarangayAtPoint,
   HIBOK_HIBOK_CRATER,
@@ -64,6 +65,9 @@ import {
   normalizeNoahVectorFeature,
   pointInHazardGeometry,
 } from '../lib/noahLive';
+import {
+  buildMeasurePathGeoJson,
+} from '../lib/measureTerrain';
 import type { SavedPlace } from '../lib/savedPlaces';
 import {
   buildSurgeWaterGeoJson,
@@ -102,6 +106,7 @@ const INTRO_START_ZOOM = 8.5;
 const INTRO_START_PITCH = 25;
 const ISLAND_MIN_ZOOM = 7.5;
 const REGIONAL_MIN_ZOOM = 6.2;
+const PAR_MIN_ZOOM = 3.5;
 const REGION_MAX_BOUNDS: [[number, number], [number, number]] = [
   [123.7, 8.3],
   [125.7, 10.1],
@@ -109,6 +114,10 @@ const REGION_MAX_BOUNDS: [[number, number], [number, number]] = [
 const SEISMIC_MAX_BOUNDS: [[number, number], [number, number]] = [
   [121.8, 6.2],
   [127.6, 12.1],
+];
+const PAR_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [108, 2],
+  [142, 28],
 ];
 
 function isInsideBounds(
@@ -176,6 +185,9 @@ const SRC_WEATHER_WIND = 'telemetry-weather-wind';
 const SRC_THERMAL = 'telemetry-thermal';
 const SRC_THERMAL_SCAN = 'lantaw-thermal-scan';
 const SRC_RAIN_RADAR = 'lantaw-rain-radar';
+const SRC_PAR_BOUNDARY = 'telemetry-par-boundary';
+const SRC_CYCLONES = 'telemetry-cyclones';
+const SRC_MEASURE_PATH = 'lantaw-measure-path';
 const WIND_ARROW_IMAGE_ID = 'lantaw-wind-arrow';
 const RAIN_RADAR_REFRESH_MS = 10 * 60 * 1000;
 const RAIN_RADAR_STEP_MS = 650;
@@ -258,6 +270,14 @@ const LAYER_IDS = {
   thermalGlow: 'telemetry-thermal-glow',
   thermalCore: 'telemetry-thermal-core',
   thermalLabel: 'telemetry-thermal-label',
+  parLine: 'telemetry-par-line',
+  parLabel: 'telemetry-par-label',
+  cycloneHalo: 'telemetry-cyclone-halo',
+  cycloneCore: 'telemetry-cyclone-core',
+  cycloneLabel: 'telemetry-cyclone-label',
+  measureLine: 'lantaw-measure-line',
+  measurePoints: 'lantaw-measure-points',
+  measureLabels: 'lantaw-measure-labels',
 } as const;
 
 function hazardFillLayerId(category: HazardCategory): string {
@@ -578,6 +598,27 @@ function syncRainRadarLayer(
   }
 }
 
+function buildCyclonesGeoJson(telemetry: TelemetryState): FeatureCollection<Point> {
+  const items =
+    telemetry.cyclones && telemetry.cyclones.status !== 'unavailable'
+      ? telemetry.cyclones.data
+      : [];
+  return {
+    type: 'FeatureCollection',
+    features: items.map((c) => ({
+      type: 'Feature',
+      properties: {
+        id: c.id,
+        name: c.name,
+        label: `${c.name} · ${c.distanceKm} km`,
+        proximity: c.proximity,
+        inPar: c.inPar,
+      },
+      geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
+    })),
+  };
+}
+
 function syncTelemetryOverlayLayers(
   map: MapLibreMap,
   telemetry: TelemetryState,
@@ -589,6 +630,8 @@ function syncTelemetryOverlayLayers(
   upsertGeoJsonSource(map, SRC_THERMAL, buildThermalGeoJson(telemetry, thermalDemoMode));
   upsertGeoJsonSource(map, SRC_THERMAL_SCAN, buildThermalScanBoundsGeoJson());
   upsertGeoJsonSource(map, SRC_QUAKES, buildQuakesGeoJson(telemetry));
+  upsertGeoJsonSource(map, SRC_PAR_BOUNDARY, buildParBoundaryGeoJson());
+  upsertGeoJsonSource(map, SRC_CYCLONES, buildCyclonesGeoJson(telemetry));
   ensureWindArrowImage(map);
 
   const rainVisible = activeLayers.has('weather_rain') ? 'visible' : 'none';
@@ -1059,6 +1102,121 @@ function syncTelemetryOverlayLayers(
     });
   } else {
     map.setLayoutProperty(LAYER_IDS.quakesLabel, 'visibility', quakesVisible);
+  }
+
+  // Regional Philippine Area of Responsibility (PAR) boundary (visible only when zoomed out regionally)
+  if (!map.getLayer(LAYER_IDS.parLine)) {
+    map.addLayer({
+      id: LAYER_IDS.parLine,
+      type: 'line',
+      source: SRC_PAR_BOUNDARY,
+      maxzoom: 8.5,
+      paint: {
+        'line-color': '#f0d060',
+        'line-width': 1.8,
+        'line-opacity': 0.72,
+        'line-dasharray': [5, 4],
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.parLabel)) {
+    map.addLayer({
+      id: LAYER_IDS.parLabel,
+      type: 'symbol',
+      source: SRC_PAR_BOUNDARY,
+      maxzoom: 8.5,
+      layout: {
+        'symbol-placement': 'line',
+        'text-field': ['get', 'label'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': 9.5,
+        'text-letter-spacing': 0.14,
+      },
+      paint: {
+        'text-color': '#f0d060',
+        'text-halo-color': '#04040a',
+        'text-halo-width': 1.5,
+      },
+    });
+  }
+
+  // Active Western Pacific Tropical Cyclone markers (GDACS regional feed)
+  if (!map.getLayer(LAYER_IDS.cycloneHalo)) {
+    map.addLayer({
+      id: LAYER_IDS.cycloneHalo,
+      type: 'circle',
+      source: SRC_CYCLONES,
+      maxzoom: 9.5,
+      paint: {
+        'circle-radius': 24,
+        'circle-color': [
+          'match',
+          ['get', 'proximity'],
+          'direct_watch',
+          '#ff3d3d',
+          'par_watch',
+          '#ff9500',
+          '#00e5ff',
+        ],
+        'circle-opacity': 0.28,
+        'circle-stroke-width': 1.8,
+        'circle-stroke-color': [
+          'match',
+          ['get', 'proximity'],
+          'direct_watch',
+          '#ff3d3d',
+          'par_watch',
+          '#ff9500',
+          '#00e5ff',
+        ],
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.cycloneCore)) {
+    map.addLayer({
+      id: LAYER_IDS.cycloneCore,
+      type: 'circle',
+      source: SRC_CYCLONES,
+      maxzoom: 9.5,
+      paint: {
+        'circle-radius': 7,
+        'circle-color': [
+          'match',
+          ['get', 'proximity'],
+          'direct_watch',
+          '#ff3d3d',
+          'par_watch',
+          '#ff9500',
+          '#00e5ff',
+        ],
+        'circle-stroke-color': '#04040a',
+        'circle-stroke-width': 2,
+      },
+    });
+  }
+
+  if (!map.getLayer(LAYER_IDS.cycloneLabel)) {
+    map.addLayer({
+      id: LAYER_IDS.cycloneLabel,
+      type: 'symbol',
+      source: SRC_CYCLONES,
+      maxzoom: 9.5,
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': ['Open Sans Regular'],
+        'text-size': 10.5,
+        'text-offset': [0, 1.5],
+        'text-anchor': 'top',
+        'text-allow-overlap': true,
+      },
+      paint: {
+        'text-color': '#f5f0e0',
+        'text-halo-color': '#04040a',
+        'text-halo-width': 1.6,
+      },
+    });
   }
 }
 
@@ -1809,6 +1967,14 @@ const OVERLAY_STACK_ORDER: readonly string[] = [
   LAYER_IDS.quakesRing,
   LAYER_IDS.quakesCore,
   LAYER_IDS.quakesLabel,
+  LAYER_IDS.parLine,
+  LAYER_IDS.parLabel,
+  LAYER_IDS.cycloneHalo,
+  LAYER_IDS.cycloneCore,
+  LAYER_IDS.cycloneLabel,
+  LAYER_IDS.measureLine,
+  LAYER_IDS.measurePoints,
+  LAYER_IDS.measureLabels,
 ];
 
 function ensureOverlayStackOrder(map: MapLibreMap): void {
@@ -2353,6 +2519,8 @@ export function MapViewport() {
     introSkipToken,
     telemetry,
     savedPlaces,
+    measurePoints,
+    addMeasurePoint,
   } = useTwinStore();
 
   const currentRadarUrlRef = useRef<string | null>(null);
@@ -2371,6 +2539,7 @@ export function MapViewport() {
   const selectedBoundaryIdRef = useRef(selectedBoundaryId);
   const activeDrawerRef = useRef<DrawerId | null>(activeDrawer);
   const toggleBlockedEdgeRef = useRef(toggleBlockedEdge);
+  const addMeasurePointRef = useRef(addMeasurePoint);
   const terrainEnabledRef = useRef(activeLayers.has('terrain_3d'));
   const exaggerationRef = useRef(terrainExaggeration);
   const initialPinRef = useRef(selectedPin);
@@ -2438,6 +2607,10 @@ export function MapViewport() {
   useEffect(() => {
     toggleBlockedEdgeRef.current = toggleBlockedEdge;
   }, [toggleBlockedEdge]);
+
+  useEffect(() => {
+    addMeasurePointRef.current = addMeasurePoint;
+  }, [addMeasurePoint]);
 
   useEffect(() => {
     exaggerationRef.current = terrainExaggeration;
@@ -2562,7 +2735,7 @@ export function MapViewport() {
       }
     };
 
-    let isBoundsWidened = shouldRunGlobeIntro;
+    let boundsMode: 'island' | 'seismic' | 'par' = shouldRunGlobeIntro ? 'par' : 'island';
 
     const finalizeIntro = (jumpImmediately: boolean) => {
       if (introFinished) return;
@@ -2586,7 +2759,7 @@ export function MapViewport() {
       }
       map.setMaxBounds(REGION_MAX_BOUNDS);
       map.setMinZoom(ISLAND_MIN_ZOOM);
-      isBoundsWidened = false;
+      boundsMode = 'island';
 
       if (jumpImmediately) {
         const is3d = viewModeRef.current === '3d';
@@ -2613,17 +2786,24 @@ export function MapViewport() {
     }
 
     const applyIslandBounds = () => {
-      if (!isBoundsWidened) return;
+      if (boundsMode === 'island') return;
       map.setMaxBounds(REGION_MAX_BOUNDS);
       map.setMinZoom(ISLAND_MIN_ZOOM);
-      isBoundsWidened = false;
+      boundsMode = 'island';
     };
 
     const ensureRegionalBounds = () => {
-      if (isBoundsWidened) return;
+      if (boundsMode === 'seismic') return;
       map.setMaxBounds(SEISMIC_MAX_BOUNDS);
       map.setMinZoom(REGIONAL_MIN_ZOOM);
-      isBoundsWidened = true;
+      boundsMode = 'seismic';
+    };
+
+    const ensureParBounds = () => {
+      if (boundsMode === 'par') return;
+      map.setMaxBounds(PAR_MAX_BOUNDS);
+      map.setMinZoom(PAR_MIN_ZOOM);
+      boundsMode = 'par';
     };
 
     const flyToHome = () => {
@@ -2657,17 +2837,23 @@ export function MapViewport() {
       },
       flyToRegional: (lat, lng, zoom) => {
         const reduced = prefersReducedMotion();
-        const insideIslandRegion = isInsideBounds(lng, lat, REGION_MAX_BOUNDS);
+        const targetZoom = zoom ?? 9.2;
+        const insideIslandRegion =
+          isInsideBounds(lng, lat, REGION_MAX_BOUNDS) && targetZoom >= ISLAND_MIN_ZOOM;
+        const insideSeismicRegion =
+          isInsideBounds(lng, lat, SEISMIC_MAX_BOUNDS) && targetZoom >= REGIONAL_MIN_ZOOM;
         if (insideIslandRegion) {
           applyIslandBounds();
-        } else {
+        } else if (insideSeismicRegion) {
           ensureRegionalBounds();
+        } else {
+          ensureParBounds();
         }
         map.flyTo({
           center: [lng, lat],
-          zoom: zoom ?? 9.2,
+          zoom: targetZoom,
           pitch: viewModeRef.current === '3d' && insideIslandRegion ? 52 : 0,
-          bearing: map.getBearing(),
+          bearing: insideIslandRegion ? map.getBearing() : 0,
           duration: reduced ? 0 : 1100,
           essential: true,
         });
@@ -2968,6 +3154,12 @@ export function MapViewport() {
       lastHoveredPoint = { lat: sample.lat, lng: sample.lng };
       updateCursorAt(lastHoveredPoint);
 
+      if (activeDrawerRef.current === 'measure') {
+        map.getCanvas().style.cursor = 'crosshair';
+        clearHoverTooltip();
+        return;
+      }
+
       const isRouteMode = activeDrawerRef.current === 'route';
       const hoverLayers = isRouteMode
         ? [...getInteractiveRouteRoadLayers(), ...getInteractivePoiLayers()]
@@ -3067,6 +3259,14 @@ export function MapViewport() {
       }
       stopOrbitOnUserInput();
       clearHoverTooltip();
+      // In MEASURE mode, clicking anywhere appends a terrain elevation profile waypoint.
+      if (activeDrawerRef.current === 'measure') {
+        addMeasurePointRef.current({
+          lat: event.lngLat.lat,
+          lng: event.lngLat.lng,
+        });
+        return;
+      }
       // In ROUTE simulator mode, clicking a road segment toggles a roadblock instead of moving the origin pin.
       if (activeDrawerRef.current === 'route') {
         const routeRoadLayers = getInteractiveRouteRoadLayers();
@@ -3519,6 +3719,84 @@ export function MapViewport() {
       ensureOverlayStackOrder(map);
     }
   }, [mapReady, datasets, activeDrawer, blockedEdgeIds, activeRouteResult]);
+
+  // Mount and update 3D terrain measure path & labeled waypoints (A, B, C...).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const isMeasureMode = activeDrawer === 'measure';
+    const data = buildMeasurePathGeoJson(isMeasureMode ? measurePoints : []);
+    upsertGeoJsonSource(map, SRC_MEASURE_PATH, data);
+    const vis = isMeasureMode && measurePoints.length > 0 ? 'visible' : 'none';
+
+    let created = false;
+    if (!map.getLayer(LAYER_IDS.measureLine)) {
+      created = true;
+      map.addLayer({
+        id: LAYER_IDS.measureLine,
+        type: 'line',
+        source: SRC_MEASURE_PATH,
+        filter: ['==', ['get', 'kind'], 'line'],
+        layout: { visibility: vis, 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': '#f0d060',
+          'line-width': 3.2,
+          'line-dasharray': [2.5, 2],
+        },
+      });
+    } else {
+      map.setLayoutProperty(LAYER_IDS.measureLine, 'visibility', vis);
+    }
+
+    if (!map.getLayer(LAYER_IDS.measurePoints)) {
+      created = true;
+      map.addLayer({
+        id: LAYER_IDS.measurePoints,
+        type: 'circle',
+        source: SRC_MEASURE_PATH,
+        filter: ['==', ['get', 'kind'], 'point'],
+        layout: { visibility: vis },
+        paint: {
+          'circle-radius': 6.5,
+          'circle-color': '#00e5ff',
+          'circle-stroke-color': '#04040a',
+          'circle-stroke-width': 2,
+        },
+      });
+    } else {
+      map.setLayoutProperty(LAYER_IDS.measurePoints, 'visibility', vis);
+    }
+
+    if (!map.getLayer(LAYER_IDS.measureLabels)) {
+      created = true;
+      map.addLayer({
+        id: LAYER_IDS.measureLabels,
+        type: 'symbol',
+        source: SRC_MEASURE_PATH,
+        filter: ['==', ['get', 'kind'], 'point'],
+        layout: {
+          visibility: vis,
+          'text-field': ['get', 'label'],
+          'text-font': ['Open Sans Regular'],
+          'text-size': 10.5,
+          'text-offset': [0, -1.45],
+          'text-anchor': 'bottom',
+          'text-allow-overlap': true,
+        },
+        paint: {
+          'text-color': '#f0d060',
+          'text-halo-color': '#04040a',
+          'text-halo-width': 1.6,
+        },
+      });
+    } else {
+      map.setLayoutProperty(LAYER_IDS.measureLabels, 'visibility', vis);
+    }
+
+    if (created) {
+      ensureOverlayStackOrder(map);
+    }
+  }, [mapReady, activeDrawer, measurePoints]);
 
   // Subtle pulsing crimson glow on blocked road segments while in ROUTE simulator mode.
   useEffect(() => {

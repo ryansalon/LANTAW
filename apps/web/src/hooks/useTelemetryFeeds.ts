@@ -5,6 +5,7 @@ import {
   CAMIGUIN_PORTS,
   LIFELINE_LINKS,
   SEISMIC_RADIUS_KM,
+  type CycloneItem,
   type MarinePortStatus,
   type MarineSeaStateData,
   type MarineSeaStateLevel,
@@ -25,6 +26,7 @@ const WEATHER_POLL_MS = 15 * 60 * 1000;
 const THERMAL_POLL_MS = 30 * 60 * 1000;
 const VOLCANO_POLL_MS = 30 * 60 * 1000;
 const MARINE_POLL_MS = 15 * 60 * 1000;
+const CYCLONES_POLL_MS = 30 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8_000;
 
 const MARINE_GUIDANCE_NOTE =
@@ -587,6 +589,18 @@ function makeUnavailableMarine(warning: string): TelemetryEnvelope<MarineSeaStat
   };
 }
 
+function makeUnavailableCyclones(warning: string): TelemetryEnvelope<CycloneItem[]> {
+  return {
+    feed: 'cyclones',
+    status: 'unavailable',
+    fetchedAt: new Date().toISOString(),
+    source: 'GDACS / DOST-PAGASA',
+    sourceUrl: AGENCY_LINKS.PAGASA_TCB,
+    warning,
+    data: [],
+  };
+}
+
 async function fetchOpenMeteoMarineFallback(
   signal: AbortSignal,
 ): Promise<TelemetryEnvelope<MarineSeaStateData>> {
@@ -691,6 +705,7 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
     thermal: 0,
     volcano: 0,
     marine: 0,
+    cyclones: 0,
   });
 
   const startFeedRequest = useCallback((feed: TelemetryFeedName) => {
@@ -867,13 +882,30 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
     }
   }, [isCurrentRequest, setTelemetry, startFeedRequest]);
 
+  const runCyclones = useCallback(async () => {
+    const { seq, signal } = startFeedRequest('cyclones');
+    try {
+      const envelope = await fetchProxyEnvelope<CycloneItem[]>('cyclones', signal);
+      if (isCurrentRequest('cyclones', seq, signal)) {
+        setTelemetry({ cyclones: envelope });
+      }
+    } catch {
+      if (!isCurrentRequest('cyclones', seq, signal)) return;
+      const warning = import.meta.env.DEV
+        ? WORKER_OFFLINE_WARNING
+        : 'Tropical cyclone feed proxy unreachable. Verify bulletins directly on DOST-PAGASA.';
+      setTelemetry({ cyclones: makeUnavailableCyclones(warning) });
+    }
+  }, [isCurrentRequest, setTelemetry, startFeedRequest]);
+
   const refreshAll = useCallback(() => {
     void runQuakes();
     void runWeather();
     void runThermal();
     void runVolcano();
     void runMarine();
-  }, [runMarine, runQuakes, runThermal, runVolcano, runWeather]);
+    void runCyclones();
+  }, [runCyclones, runMarine, runQuakes, runThermal, runVolcano, runWeather]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -894,6 +926,9 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
     const marineTimer = window.setInterval(() => {
       void runMarine();
     }, MARINE_POLL_MS);
+    const cyclonesTimer = window.setInterval(() => {
+      void runCyclones();
+    }, CYCLONES_POLL_MS);
 
     refreshListeners.add(refreshAll);
 
@@ -904,13 +939,21 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
       window.clearInterval(thermalTimer);
       window.clearInterval(volcanoTimer);
       window.clearInterval(marineTimer);
+      window.clearInterval(cyclonesTimer);
       refreshListeners.delete(refreshAll);
-      for (const feed of ['quakes', 'weather', 'thermal', 'volcano', 'marine'] as const) {
+      for (const feed of [
+        'quakes',
+        'weather',
+        'thermal',
+        'volcano',
+        'marine',
+        'cyclones',
+      ] as const) {
         controllersRef.current[feed]?.abort();
         delete controllersRef.current[feed];
       }
     };
-  }, [refreshAll, runMarine, runQuakes, runThermal, runVolcano, runWeather]);
+  }, [refreshAll, runCyclones, runMarine, runQuakes, runThermal, runVolcano, runWeather]);
 
   return { refreshAll };
 }

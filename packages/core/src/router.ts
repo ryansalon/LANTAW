@@ -53,6 +53,8 @@ export interface EvacuationRouteOptions {
   activeHazardCategories?: HazardCategory[];
   preferHazardFree?: boolean;
   hazards?: HazardFeatureCollection;
+  /** Optional explicit destination POI ID (allows routing to a chosen shelter, port, or saved place). */
+  targetDestinationId?: string | null;
 }
 
 interface DijkstraResult {
@@ -526,6 +528,7 @@ export function findEvacuationRoute(
     activeHazardCategories,
     preferHazardFree = false,
     hazards,
+    targetDestinationId = null,
   } = options;
 
   if (!isWithinCamiguinBounds(origin)) {
@@ -545,13 +548,21 @@ export function findEvacuationRoute(
     );
   }
 
-  const eligiblePois = destinations.filter((poi) => {
-    const [lng, lat] = poi.geometry.coordinates;
-    return (
-      REFUGE_CATEGORIES.includes(poi.properties.category) &&
-      isWithinCamiguinBounds({ lat, lng })
-    );
-  });
+  const eligiblePois = targetDestinationId
+    ? destinations.filter((poi) => {
+        const [lng, lat] = poi.geometry.coordinates;
+        return (
+          poi.properties.id === targetDestinationId &&
+          isWithinCamiguinBounds({ lat, lng })
+        );
+      })
+    : destinations.filter((poi) => {
+        const [lng, lat] = poi.geometry.coordinates;
+        return (
+          REFUGE_CATEGORIES.includes(poi.properties.category) &&
+          isWithinCamiguinBounds({ lat, lng })
+        );
+      });
 
   if (eligiblePois.length === 0) {
     return emptyRouteResult(
@@ -673,4 +684,37 @@ export function findEvacuationRoute(
     warning,
     routeGeoJson,
   };
+}
+
+/**
+ * Returns up to `limit` top reachable evacuation routes to distinct refuges
+ * so residents can compare nearby alternatives side-by-side (e.g. nearest
+ * school vs. hospital vs. barangay hall).
+ */
+export function findTopEvacuationRoutes(
+  options: Omit<EvacuationRouteOptions, 'targetDestinationId'>,
+  limit: number = 3,
+): EvacuationRouteResult[] {
+  const maxCount = Math.max(1, Math.min(6, Math.floor(limit)));
+  const results: EvacuationRouteResult[] = [];
+  const excludedIds = new Set<string>();
+
+  for (let i = 0; i < maxCount; i += 1) {
+    const filteredDestinations = options.destinations.filter(
+      (poi) => !excludedIds.has(poi.properties.id),
+    );
+    if (filteredDestinations.length === 0) break;
+
+    const candidate = findEvacuationRoute({
+      ...options,
+      destinations: filteredDestinations,
+    });
+    if (candidate.status !== 'ok' || !candidate.destination) {
+      break;
+    }
+    results.push(candidate);
+    excludedIds.add(candidate.destination.id);
+  }
+
+  return results;
 }

@@ -8,7 +8,7 @@ import type {
   PoiFeatureCollection,
   RoadEdgeFeatureCollection,
 } from '../src/types';
-import { buildRoadGraph, findEvacuationRoute } from '../src/index';
+import { buildRoadGraph, findEvacuationRoute, findTopEvacuationRoutes } from '../src/index';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.resolve(__dirname, './fixtures');
@@ -920,5 +920,37 @@ describe('findEvacuationRoute', () => {
     expect(result.distanceMeters).toBe((rows - 1 + (cols - 1)) * 100);
     expect(result.edgeIds).toHaveLength(rows - 1 + (cols - 1));
     expect(elapsedMs).toBeLessThan(100);
+  });
+
+  it('routes explicitly to a chosen targetDestinationId (e.g., hospital or port) and computes top-3 alternatives', () => {
+    const targetPort = getPoi('poi-benoni-port');
+    const customResult = findEvacuationRoute({
+      origin: { lat: 9.2504, lng: 124.7219 },
+      graph: camiguinGraph,
+      destinations: pois.features,
+      blockedEdgeIds: [],
+      hazards,
+      targetDestinationId: targetPort.properties.id,
+    });
+
+    expect(customResult.status).toBe('ok');
+    expect(customResult.destination?.id).toBe(targetPort.properties.id);
+    expect(customResult.distanceMeters).toBeGreaterThan(0);
+
+    const top3 = findTopEvacuationRoutes(
+      {
+        origin: { lat: 9.2504, lng: 124.7219 },
+        graph: camiguinGraph,
+        destinations: pois.features,
+        blockedEdgeIds: [],
+        hazards,
+      },
+      3,
+    );
+
+    expect(top3.length).toBeGreaterThanOrEqual(2);
+    expect(top3.length).toBeLessThanOrEqual(3);
+    const ids = top3.map((r) => r.destination?.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });

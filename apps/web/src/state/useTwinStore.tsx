@@ -1,6 +1,7 @@
 import {
   buildRoadGraph,
   CAMIGUIN_CENTER,
+  type CycloneItem,
   type EvacuationRouteResult,
   type HazardFeature,
   type MarineSeaStateData,
@@ -43,8 +44,10 @@ import {
 import {
   clampSurgeMeters,
   computeActiveEvacuationRoute,
+  computeAlternativeEvacuationRoutes,
   toggleEdgeIdInList,
 } from '../lib/simulators';
+import type { MeasurePoint } from '../lib/measureTerrain';
 import {
   DEFAULT_ACTIVE_LAYERS,
   parseUrlState,
@@ -102,6 +105,7 @@ export interface TelemetryState {
   thermal: TelemetryEnvelope<ThermalHotspot[]> | null;
   volcano: TelemetryEnvelope<VolcanoStatus> | null;
   marine: TelemetryEnvelope<MarineSeaStateData> | null;
+  cyclones: TelemetryEnvelope<CycloneItem[]> | null;
 }
 
 export type TelemetryUpdater =
@@ -145,7 +149,15 @@ export interface TwinStoreValue {
   preferHazardFree: boolean;
   setPreferHazardFree: (value: boolean) => void;
   roadGraph: RoadGraph | null;
+  routeDestinationId: string | null;
+  setRouteDestinationId: (id: string | null) => void;
   activeRouteResult: EvacuationRouteResult | null;
+  alternativeRoutes: EvacuationRouteResult[];
+  measurePoints: MeasurePoint[];
+  addMeasurePoint: (pt: MeasurePoint) => void;
+  undoMeasurePoint: () => void;
+  clearMeasurePoints: () => void;
+  setMeasurePoints: (pts: MeasurePoint[]) => void;
   surgeMeters: number;
   setSurgeMeters: (meters: number) => void;
   historicalEra: 'present' | '2001' | '1951' | '1871';
@@ -196,6 +208,7 @@ const INITIAL_TELEMETRY: TelemetryState = {
   thermal: null,
   volcano: null,
   marine: null,
+  cyclones: null,
 };
 
 const INITIAL_CURSOR: CursorInfo = {
@@ -283,6 +296,8 @@ export function TwinProvider({ children }: { children: ReactNode }) {
 
   const [blockedEdgeIds, setBlockedEdgeIds] = useState<string[]>([]);
   const [preferHazardFree, setPreferHazardFree] = useState<boolean>(false);
+  const [routeDestinationId, setRouteDestinationId] = useState<string | null>(null);
+  const [measurePoints, setMeasurePointsState] = useState<MeasurePoint[]>([]);
   const [surgeMeters, setSurgeMetersState] = useState<number>(0);
   const [historicalEra, setHistoricalEra] = useState<'present' | '2001' | '1951' | '1871'>('present');
 
@@ -432,6 +447,22 @@ export function TwinProvider({ children }: { children: ReactNode }) {
     setBlockedEdgeIds([]);
   }, []);
 
+  const addMeasurePoint = useCallback((pt: MeasurePoint) => {
+    setMeasurePointsState((prev) => [...prev.slice(-19), pt]);
+  }, []);
+
+  const undoMeasurePoint = useCallback(() => {
+    setMeasurePointsState((prev) => prev.slice(0, -1));
+  }, []);
+
+  const clearMeasurePoints = useCallback(() => {
+    setMeasurePointsState([]);
+  }, []);
+
+  const setMeasurePoints = useCallback((pts: MeasurePoint[]) => {
+    setMeasurePointsState(pts.slice(0, 20));
+  }, []);
+
   const roadGraph = useMemo(
     () => (datasets ? buildRoadGraph(datasets.roads) : null),
     [datasets],
@@ -447,6 +478,34 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       blockedEdgeIds,
       preferHazardFree,
       activeLayers,
+      targetDestinationId: routeDestinationId,
+      savedPlaces,
+    });
+  }, [
+    activeDrawer,
+    selectedPin,
+    roadGraph,
+    datasets,
+    blockedEdgeIds,
+    preferHazardFree,
+    activeLayers,
+    routeDestinationId,
+    savedPlaces,
+  ]);
+
+  const alternativeRoutes = useMemo(() => {
+    if (activeDrawer !== 'route' || !selectedPin || !roadGraph || !datasets) {
+      return [];
+    }
+    return computeAlternativeEvacuationRoutes({
+      origin: selectedPin,
+      graph: roadGraph,
+      pois: datasets.pois,
+      hazards: datasets.hazards,
+      blockedEdgeIds,
+      preferHazardFree,
+      activeLayers,
+      limit: 3,
     });
   }, [
     activeDrawer,
@@ -513,7 +572,15 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       preferHazardFree,
       setPreferHazardFree,
       roadGraph,
+      routeDestinationId,
+      setRouteDestinationId,
       activeRouteResult,
+      alternativeRoutes,
+      measurePoints,
+      addMeasurePoint,
+      undoMeasurePoint,
+      clearMeasurePoints,
+      setMeasurePoints,
       surgeMeters,
       setSurgeMeters,
       historicalEra,
@@ -578,7 +645,14 @@ export function TwinProvider({ children }: { children: ReactNode }) {
       clearBlockedEdges,
       preferHazardFree,
       roadGraph,
+      routeDestinationId,
       activeRouteResult,
+      alternativeRoutes,
+      measurePoints,
+      addMeasurePoint,
+      undoMeasurePoint,
+      clearMeasurePoints,
+      setMeasurePoints,
       surgeMeters,
       setSurgeMeters,
       historicalEra,

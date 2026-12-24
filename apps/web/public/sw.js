@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const STATIC_CACHE = `lantaw-static-${CACHE_VERSION}`;
 const DATA_CACHE = `lantaw-data-${CACHE_VERSION}`;
 const API_CACHE = `lantaw-api-${CACHE_VERSION}`;
@@ -18,6 +18,7 @@ const DATA_ASSETS = [
   '/data/camiguin-poi.geojson',
   '/data/camiguin-roads.geojson',
   '/data/camiguin-history.geojson',
+  '/data/camiguin-places.geojson',
 ];
 
 async function precacheList(cacheName, urls) {

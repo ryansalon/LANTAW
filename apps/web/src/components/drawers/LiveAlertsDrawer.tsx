@@ -1,4 +1,5 @@
 import {
+  AGENCY_LINKS,
   CAMIGUIN_PORTS,
   DEFAULT_DISCLAIMER,
   LIFELINE_LINKS,
@@ -10,12 +11,14 @@ import {
   Anchor,
   CheckCircle2,
   CloudRain,
+  Compass,
   ExternalLink,
   Flame,
   Plane,
   RefreshCw,
   ShieldAlert,
   Waves,
+  Wind,
   Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -119,10 +122,11 @@ export function LiveAlertsDrawer() {
       { id: 'all', label: 'ALL' },
       { id: 'quake', label: 'QUAKE' },
       { id: 'weather', label: 'WEATHER' },
+      { id: 'typhoon', label: copy.cyclones.tabLabel },
       { id: 'fire', label: 'FIRE' },
       { id: 'lifelines', label: copy.lifelines.tabLabel },
     ],
-    [copy.lifelines.tabLabel],
+    [copy.cyclones.tabLabel, copy.lifelines.tabLabel],
   );
 
   const volcanoBadge = useMemo(
@@ -348,7 +352,9 @@ export function LiveAlertsDrawer() {
                 ? allItems.length
                 : tab.id === 'lifelines'
                   ? CAMIGUIN_PORTS.length
-                  : allItems.filter((item) => item.category === tab.id).length;
+                  : tab.id === 'typhoon'
+                    ? (telemetry.cyclones?.data.length ?? 0)
+                    : allItems.filter((item) => item.category === tab.id).length;
             return (
               <button
                 key={tab.id}
@@ -379,8 +385,108 @@ export function LiveAlertsDrawer() {
         </button>
       </div>
 
-      {/* Lifelines & Sea-State panel or standard feed list */}
-      {activeTab === 'lifelines' ? (
+      {/* Typhoon / PAR Watch, Lifelines & Sea-State, or standard feed list */}
+      {activeTab === 'typhoon' ? (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[rgba(212,175,55,0.26)] bg-[rgba(4,4,10,0.55)] px-2.5 py-2">
+            <div className="flex items-center gap-1.5">
+              <Wind className="h-3.5 w-3.5 text-[#00e5ff]" />
+              <span className="font-mono-hud text-[9px] font-semibold tracking-[0.12em] text-[#f0d060]">
+                {copy.cyclones.heading}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => mapControllerRef.current?.flyToRegional(14.5, 124.5, 4.4)}
+              className="font-mono-hud inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border border-[rgba(0,229,255,0.38)] bg-[rgba(0,229,255,0.1)] px-1.5 py-0.5 text-[8px] font-semibold text-[#80f2ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.2)]"
+            >
+              <Compass className="h-2.5 w-2.5" />
+              <span>{copy.cyclones.viewParButton}</span>
+            </button>
+          </div>
+
+          {!telemetry.cyclones || telemetry.cyclones.status === 'unavailable' ? (
+            <div className="rounded-lg border border-[rgba(255,149,0,0.38)] bg-[rgba(255,149,0,0.08)] p-3 text-[11px] leading-relaxed text-[#ffc978]">
+              {copy.cyclones.unavailableBody}
+            </div>
+          ) : telemetry.cyclones.data.length === 0 ? (
+            <div className="space-y-1.5 rounded-lg border border-[rgba(0,230,118,0.34)] bg-[rgba(0,230,118,0.07)] p-3">
+              <div className="flex items-center gap-1.5 text-[#00e676]">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span className="font-mono-hud text-[9.5px] font-semibold tracking-[0.12em]">
+                  {copy.cyclones.clearTitle}
+                </span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-[#e8e6e0]/86">
+                {copy.cyclones.clearBody}
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {telemetry.cyclones.data.map((storm) => {
+                const isDirect = storm.proximity === 'direct_watch';
+                const cardBorder = isDirect
+                  ? 'border-[rgba(255,61,61,0.55)] bg-[rgba(255,61,61,0.1)]'
+                  : storm.inPar
+                    ? 'border-[rgba(255,149,0,0.5)] bg-[rgba(255,149,0,0.09)]'
+                    : 'border-[rgba(0,229,255,0.34)] bg-[rgba(4,4,10,0.56)]';
+                return (
+                  <div
+                    key={storm.id}
+                    className={`space-y-2 rounded-lg border p-3 ${cardBorder}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-semibold text-[#f5f0e0]">
+                          {storm.name}
+                        </div>
+                        <div className="font-mono-hud mt-0.5 text-[9px] text-[#9b978e]">
+                          {storm.category}
+                          {storm.maxWindKmh !== null ? ` · ${storm.maxWindKmh} km/h` : ''}
+                        </div>
+                      </div>
+                      <span
+                        className={`font-mono-hud shrink-0 rounded border px-1.5 py-0.5 text-[8px] font-semibold tracking-[0.08em] ${
+                          storm.inPar
+                            ? 'border-[rgba(255,149,0,0.5)] bg-[rgba(255,149,0,0.16)] text-[#ffb347]'
+                            : 'border-[rgba(0,229,255,0.36)] bg-[rgba(0,229,255,0.1)] text-[#80f2ff]'
+                        }`}
+                      >
+                        {storm.inPar ? copy.cyclones.inParBadge : copy.cyclones.outsideParBadge}
+                      </span>
+                    </div>
+
+                    <div className="font-mono-hud flex items-center justify-between gap-2 text-[10px] text-[#e8e6e0]">
+                      <span>
+                        {storm.distanceKm.toLocaleString()} km {storm.bearingCompass} of Camiguin
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          mapControllerRef.current?.flyToRegional(storm.lat, storm.lng, 5.2)
+                        }
+                        className="cursor-pointer rounded border border-[rgba(212,175,55,0.4)] bg-[rgba(212,175,55,0.12)] px-1.5 py-0.5 text-[8px] font-semibold text-[#f0d060] hover:bg-[rgba(212,175,55,0.24)]"
+                      >
+                        {copy.cyclones.flyToStorm}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <a
+            href={AGENCY_LINKS.PAGASA_TCB}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-between gap-2 rounded-lg border border-[rgba(212,175,55,0.3)] bg-[rgba(4,4,10,0.55)] px-3 py-2 text-[11px] text-[#f5f0e0] transition-colors hover:border-[#f0d060] hover:text-[#f0d060]"
+          >
+            <span className="truncate">{copy.cyclones.pagasaBulletinLabel}</span>
+            <ExternalLink className="h-3 w-3 shrink-0 text-[#d4af37]" />
+          </a>
+        </div>
+      ) : activeTab === 'lifelines' ? (
         <div className="space-y-2.5">
           <div className="flex items-start gap-2 rounded-lg border border-[rgba(255,149,0,0.42)] bg-[rgba(255,149,0,0.09)] p-2.5 text-[10.5px] leading-relaxed text-[#ffc978]">
             <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ff9500]" />

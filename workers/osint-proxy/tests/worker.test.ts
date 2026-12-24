@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type {
+  CycloneItem,
   MarineSeaStateData,
   QuakeItem,
   TelemetryEnvelope,
@@ -1173,5 +1174,72 @@ describe('osint-proxy worker', () => {
     expect(expiredBody.status).toBe('fallback');
     expect(expiredBody.data).toHaveLength(2);
     expect(expiredBody.data.every((q) => q.source === 'USGS')).toBe(true);
+  });
+
+  it('parses GDACS Western Pacific tropical cyclones, flags PAR proximity, and filters out distant Atlantic storms', async () => {
+    const nowIso = new Date().toISOString();
+    const gdacsGeoJson = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [129.5, 11.2] },
+          properties: {
+            eventid: 1001,
+            eventname: 'TYPHOON KRISTINE',
+            alertlevel: 'Orange',
+            todate: nowIso,
+            severitydata: { severity: 75, severityunit: 'kt' },
+            url: { report: 'https://www.gdacs.org/report.aspx?eventid=1001' },
+          },
+        },
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [-65.0, 22.0] },
+          properties: {
+            eventid: 2002,
+            eventname: 'HURRICANE ATLANTIC',
+            alertlevel: 'Red',
+            todate: nowIso,
+            severitydata: { severity: 110, severityunit: 'kt' },
+          },
+        },
+      ],
+    };
+
+    const res = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/cyclones'),
+      makeEnv(),
+      vi.fn<typeof fetch>(async () =>
+        new Response(JSON.stringify(gdacsGeoJson), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as TelemetryEnvelope<CycloneItem[]>;
+    expect(body.feed).toBe('cyclones');
+    expect(body.status).toBe('live');
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0].name).toBe('TYPHOON KRISTINE');
+    expect(body.data[0].inPar).toBe(true);
+    expect(body.data[0].maxWindKmh).toBe(Math.round(75 * 1.852));
+    expect(body.data[0].category).toBe('Typhoon');
+
+    // Empty GDACS basin -> live status with 0 active systems
+    const clearRes = await handleRequest(
+      new Request('https://proxy.lantaw.local/api/v1/cyclones'),
+      makeEnv(),
+      vi.fn<typeof fetch>(async () =>
+        new Response(JSON.stringify({ type: 'FeatureCollection', features: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    const clearBody = (await clearRes.json()) as TelemetryEnvelope<CycloneItem[]>;
+    expect(clearBody.status).toBe('live');
+    expect(clearBody.data).toEqual([]);
   });
 });

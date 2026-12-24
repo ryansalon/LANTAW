@@ -131,7 +131,8 @@ export type TelemetryFeedName =
   | 'weather'
   | 'thermal'
   | 'volcano'
-  | 'marine';
+  | 'marine'
+  | 'cyclones';
 
 export type MarineSeaStateLevel = 'calm' | 'moderate' | 'rough' | 'very_rough';
 
@@ -265,6 +266,26 @@ export interface ThermalHotspot {
   acqDateTime: string;
   satellite: string;
   frp: number;
+}
+
+export type CycloneProximityLevel = 'direct_watch' | 'par_watch' | 'regional';
+
+export interface CycloneItem {
+  id: string;
+  name: string;
+  category: string;
+  alertLevel: 'green' | 'orange' | 'red';
+  maxWindKmh: number | null;
+  lat: number;
+  lng: number;
+  distanceKm: number;
+  bearingDeg: number;
+  bearingCompass: string;
+  inPar: boolean;
+  proximity: CycloneProximityLevel;
+  updatedAt: string;
+  source: string;
+  url: string;
 }
 
 export interface VolcanoStatus {

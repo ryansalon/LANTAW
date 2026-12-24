@@ -1,6 +1,7 @@
 import {
   CAMIGUIN_BBOX,
   findEvacuationRoute,
+  findTopEvacuationRoutes,
   HAZARD_CATEGORIES,
   type BoundaryFeatureCollection,
   type EvacuationRouteResult,
@@ -8,10 +9,13 @@ import {
   type HazardFeatureCollection,
   type HistoricalZoneFeature,
   type HistoricalZoneFeatureCollection,
+  type PoiFeature,
   type PoiFeatureCollection,
+  type RoadEdgeFeatureCollection,
   type RoadGraph,
 } from '@lantaw/core';
 import type { Feature, FeatureCollection, Polygon, Position } from 'geojson';
+import type { SavedPlace } from './savedPlaces';
 import type { LayerId } from './urlState';
 
 export const SURGE_MIN_METERS = 0;
@@ -130,6 +134,83 @@ export function getActiveHazardCategories(
   return HAZARD_CATEGORIES.filter((category) => activeLayers.has(category));
 }
 
+export interface RouteRoadStep {
+  roadName: string;
+  distanceMeters: number;
+  hazards: HazardCategory[];
+}
+
+export function extractRouteRoadSteps(
+  edgeIds: readonly string[],
+  roads: RoadEdgeFeatureCollection | null,
+): RouteRoadStep[] {
+  if (!roads || edgeIds.length === 0) return [];
+  const edgeMap = new Map(
+    roads.features.map((f) => [f.properties.edge_id, f.properties]),
+  );
+
+  const steps: RouteRoadStep[] = [];
+  for (const id of edgeIds) {
+    const props = edgeMap.get(id);
+    if (!props) continue;
+    const rawName = props.name?.trim() || 'Island Road';
+    const cleanName = rawName.replace(/^Camiguin Road \(([^)]+)\)$/i, 'Local $1 road');
+    const len = Number.isFinite(props.length_m) ? props.length_m : 0;
+    const prev = steps[steps.length - 1];
+
+    if (prev && prev.roadName.toLowerCase() === cleanName.toLowerCase()) {
+      prev.distanceMeters += len;
+      for (const h of props.hazards) {
+        if (!prev.hazards.includes(h)) prev.hazards.push(h);
+      }
+    } else {
+      steps.push({
+        roadName: cleanName,
+        distanceMeters: len,
+        hazards: [...props.hazards],
+      });
+    }
+  }
+  return steps;
+}
+
+export function buildGoogleMapsDirectionsUrl(
+  origin: { lat: number; lng: number },
+  destination: { lat: number; lng: number },
+  travelMode: 'driving' | 'walking' = 'driving',
+): string {
+  const params = new URLSearchParams({
+    api: '1',
+    origin: `${origin.lat.toFixed(6)},${origin.lng.toFixed(6)}`,
+    destination: `${destination.lat.toFixed(6)},${destination.lng.toFixed(6)}`,
+    travelmode: travelMode,
+  });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+function buildCombinedDestinations(
+  pois: PoiFeatureCollection,
+  savedPlaces?: readonly SavedPlace[],
+): PoiFeature[] {
+  if (!savedPlaces || savedPlaces.length === 0) return pois.features;
+  const syntheticSaved: PoiFeature[] = savedPlaces.map((place) => ({
+    type: 'Feature',
+    properties: {
+      id: `saved:${place.id}`,
+      name: `${place.label} (Saved)`,
+      category: 'evacuation_center',
+      municipality: place.municipality ?? 'Camiguin',
+      barangay: place.barangay ?? 'Saved Place',
+      verification_status: 'osm_unverified',
+    },
+    geometry: {
+      type: 'Point',
+      coordinates: [place.lng, place.lat],
+    },
+  }));
+  return [...pois.features, ...syntheticSaved];
+}
+
 export function computeActiveEvacuationRoute(params: {
   origin: { lat: number; lng: number } | null;
   graph: RoadGraph | null;
@@ -138,18 +219,66 @@ export function computeActiveEvacuationRoute(params: {
   blockedEdgeIds: string[];
   preferHazardFree: boolean;
   activeLayers: ReadonlySet<LayerId>;
+  targetDestinationId?: string | null;
+  savedPlaces?: readonly SavedPlace[];
 }): EvacuationRouteResult | null {
-  const { origin, graph, pois, hazards, blockedEdgeIds, preferHazardFree, activeLayers } = params;
+  const {
+    origin,
+    graph,
+    pois,
+    hazards,
+    blockedEdgeIds,
+    preferHazardFree,
+    activeLayers,
+    targetDestinationId = null,
+    savedPlaces,
+  } = params;
   if (!origin || !graph || !pois) return null;
   return findEvacuationRoute({
     origin,
     graph,
-    destinations: pois.features,
+    destinations: buildCombinedDestinations(pois, savedPlaces),
     blockedEdgeIds,
     activeHazardCategories: getActiveHazardCategories(activeLayers),
     preferHazardFree,
     hazards: hazards ?? undefined,
+    targetDestinationId,
   });
+}
+
+export function computeAlternativeEvacuationRoutes(params: {
+  origin: { lat: number; lng: number } | null;
+  graph: RoadGraph | null;
+  pois: PoiFeatureCollection | null;
+  hazards: HazardFeatureCollection | null;
+  blockedEdgeIds: string[];
+  preferHazardFree: boolean;
+  activeLayers: ReadonlySet<LayerId>;
+  limit?: number;
+}): EvacuationRouteResult[] {
+  const {
+    origin,
+    graph,
+    pois,
+    hazards,
+    blockedEdgeIds,
+    preferHazardFree,
+    activeLayers,
+    limit = 3,
+  } = params;
+  if (!origin || !graph || !pois) return [];
+  return findTopEvacuationRoutes(
+    {
+      origin,
+      graph,
+      destinations: pois.features,
+      blockedEdgeIds,
+      activeHazardCategories: getActiveHazardCategories(activeLayers),
+      preferHazardFree,
+      hazards: hazards ?? undefined,
+    },
+    limit,
+  );
 }
 
 export function getHistoricalEraZones(

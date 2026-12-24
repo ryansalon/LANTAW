@@ -13,6 +13,7 @@ import {
   writeCache,
 } from './cache';
 import type { WorkerEnv } from './env';
+import { fetchCyclones } from './feeds/cyclones';
 import { fetchMarine } from './feeds/marine';
 import { fetchQuakes, mergeQuakes } from './feeds/quakes';
 import { fetchThermal } from './feeds/thermal';
@@ -27,6 +28,7 @@ const FEED_NAMES: readonly TelemetryFeedName[] = [
   'thermal',
   'volcano',
   'marine',
+  'cyclones',
 ] as const;
 
 const FEED_TTLS: Record<TelemetryFeedName, number> = {
@@ -35,6 +37,7 @@ const FEED_TTLS: Record<TelemetryFeedName, number> = {
   thermal: 1800,
   volcano: 1800,
   marine: 900,
+  cyclones: 1800,
 };
 
 const ROUTE_TO_FEED: Record<string, TelemetryFeedName> = {
@@ -43,6 +46,7 @@ const ROUTE_TO_FEED: Record<string, TelemetryFeedName> = {
   '/api/v1/thermal': 'thermal',
   '/api/v1/volcano': 'volcano',
   '/api/v1/marine': 'marine',
+  '/api/v1/cyclones': 'cyclones',
 };
 
 const PHIVOLCS_BACKUP_MAX_AGE_MS = 2 * 60 * 60 * 1000;
@@ -149,6 +153,8 @@ async function fetchUpstream(
       return fetchVolcano(fetcher, nowMs);
     case 'marine':
       return fetchMarine(fetcher, nowMs);
+    case 'cyclones':
+      return fetchCyclones(fetcher, nowMs);
   }
 }
 

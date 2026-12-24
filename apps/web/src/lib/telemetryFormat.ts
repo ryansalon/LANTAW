@@ -3,6 +3,7 @@ import {
   CAMIGUIN_CENTER,
   HIBOK_HIBOK_CRATER,
   SEISMIC_RADIUS_KM,
+  type CycloneItem,
   type MarineSeaStateData,
   type MarineSeaStateLevel,
   type QuakeItem,
@@ -19,6 +20,7 @@ export interface TwinTelemetryState {
   thermal: TelemetryEnvelope<ThermalHotspot[]> | null;
   volcano: TelemetryEnvelope<VolcanoStatus> | null;
   marine: TelemetryEnvelope<MarineSeaStateData> | null;
+  cyclones?: TelemetryEnvelope<CycloneItem[]> | null;
 }
 
 export type VolcanoBadgeTone = 'nominal' | 'advisory' | 'alert' | 'unavailable';
@@ -73,7 +75,7 @@ export interface FeedConnectivity {
   tone: 'live' | 'degraded' | 'fallback' | 'stale' | 'offline' | 'syncing';
 }
 
-export type AlertFilterTab = 'all' | 'quake' | 'weather' | 'fire' | 'lifelines';
+export type AlertFilterTab = 'all' | 'quake' | 'weather' | 'typhoon' | 'fire' | 'lifelines';
 
 export interface EmptyTabStatus {
   tone: 'clear' | 'unavailable' | 'info';

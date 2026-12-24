@@ -8,6 +8,7 @@ import {
   Info,
   MapPin,
   Route,
+  Ruler,
   Search,
   Waves,
   X,
@@ -19,6 +20,7 @@ import { useTwinStore } from '../state/useTwinStore';
 import { HistoryDrawer } from './drawers/HistoryDrawer';
 import { InfoDrawer } from './drawers/InfoDrawer';
 import { LiveAlertsDrawer } from './drawers/LiveAlertsDrawer';
+import { MeasureDrawer } from './drawers/MeasureDrawer';
 import { RainMonitorDrawer } from './drawers/RainMonitorDrawer';
 import { RiskInspectorDrawer } from './drawers/RiskInspectorDrawer';
 import { RouteDrawer } from './drawers/RouteDrawer';
@@ -79,6 +81,12 @@ const DOCK_TOOLS: readonly DockToolDef[] = [
     summary: 'Interactive coastal storm surge scenario explorer for low-lying shorelines.',
   },
   {
+    id: 'measure',
+    label: 'MEASURE',
+    icon: Ruler,
+    summary: 'Measure ground distance and inspect live 3D terrain elevation and slope profiles.',
+  },
+  {
     id: 'history',
     label: 'HISTORY',
     icon: History,
@@ -99,6 +107,7 @@ const DRAWER_TITLES: Partial<Record<DrawerId, string>> = {
   rain: 'RAIN MONITOR',
   route: 'EVACUATION ROUTE',
   surge: 'SURGE SCENARIO',
+  measure: 'TERRAIN MEASURE',
   history: 'ISLAND HISTORY',
   info: 'SOURCES & INFO',
 };
@@ -202,6 +211,8 @@ function DrawerShell({
             <RouteDrawer />
           ) : drawerId === 'surge' ? (
             <SurgeDrawer />
+          ) : drawerId === 'measure' ? (
+            <MeasureDrawer />
           ) : drawerId === 'history' ? (
             <HistoryDrawer />
           ) : drawerId === 'info' ? (

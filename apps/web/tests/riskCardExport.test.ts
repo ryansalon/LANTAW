@@ -400,8 +400,8 @@ describe('precacheIslandData (offline cold-boot resilience)', () => {
       expect(result.failedUrls).toEqual([]);
       expect(result.cachedCount).toBe(LANTAW_DATA_FILENAMES.length);
       expect(result.totalCount).toBe(LANTAW_DATA_FILENAMES.length);
-      expect(LANTAW_DATA_CACHE_NAME).toBe('lantaw-data-v1');
-      expect(LANTAW_STATIC_CACHE_NAME).toBe('lantaw-static-v1');
+      expect(LANTAW_DATA_CACHE_NAME).toBe('lantaw-data-v2');
+      expect(LANTAW_STATIC_CACHE_NAME).toBe('lantaw-static-v2');
 
       expect([...staticStore.keys()].sort()).toEqual([
         '/',

@@ -398,6 +398,52 @@ export interface UiCopy {
     noExactPhotoLabel: string;
     openStreetViewShort: string;
   };
+  routeExtra: {
+    destinationLabel: string;
+    autoNearestOption: string;
+    savedPlacesGroup: string;
+    hospitalsGroup: string;
+    portsGroup: string;
+    refugesGroup: string;
+    alternativesHeading: string;
+    roadStepsHeading: string;
+    googleMapsButton: string;
+  };
+  cyclones: {
+    tabLabel: string;
+    heading: string;
+    clearTitle: string;
+    clearBody: string;
+    inParBadge: string;
+    outsideParBadge: string;
+    directWatchBadge: string;
+    parWatchBadge: string;
+    regionalBadge: string;
+    flyToStorm: string;
+    viewParButton: string;
+    pagasaBulletinLabel: string;
+    unavailableBody: string;
+  };
+  measure: {
+    hint: string;
+    distanceLabel: string;
+    bearingLabel: string;
+    maxElevLabel: string;
+    ascentLabel: string;
+    descentLabel: string;
+    maxSlopeLabel: string;
+    profileHeading: string;
+    presetsHeading: string;
+    undoLabel: string;
+    clearLabel: string;
+    emptyTitle: string;
+    emptyBody: string;
+  };
+  pwaInstall: {
+    installButton: string;
+    installedBadge: string;
+    manualHint: string;
+  };
 }
 
 export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
@@ -840,6 +886,55 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       noExactPhotoLabel: 'No verified photo at this exact spot',
       openStreetViewShort: '360° VIEW',
     },
+    routeExtra: {
+      destinationLabel: 'TARGET DESTINATION',
+      autoNearestOption: 'Auto — Nearest Safe Refuge',
+      savedPlacesGroup: 'Saved Places',
+      hospitalsGroup: 'Hospitals & Health',
+      portsGroup: 'Ports & Airport',
+      refugesGroup: 'Schools & Barangay Halls',
+      alternativesHeading: 'ALTERNATIVE NEARBY REFUGES',
+      roadStepsHeading: 'ROAD CORRIDOR STEPS',
+      googleMapsButton: 'NAVIGATE IN GOOGLE MAPS',
+    },
+    cyclones: {
+      tabLabel: 'TYPHOON',
+      heading: 'WESTERN PACIFIC & PAR CYCLONE WATCH',
+      clearTitle: 'NO ACTIVE TROPICAL CYCLONE NEAR CAMIGUIN',
+      clearBody:
+        'No active tropical cyclone is currently tracked inside the Philippine Area of Responsibility (PAR) or within 2,500 km of Camiguin Island.',
+      inParBadge: 'INSIDE PAR',
+      outsideParBadge: 'OUTSIDE PAR',
+      directWatchBadge: 'DIRECT WATCH',
+      parWatchBadge: 'PAR WATCH',
+      regionalBadge: 'REGIONAL',
+      flyToStorm: 'FRAME STORM',
+      viewParButton: 'VIEW PAR BOUNDARY',
+      pagasaBulletinLabel: 'DOST-PAGASA Tropical Cyclone Bulletins',
+      unavailableBody:
+        'Live tropical cyclone feed is currently unreachable. Verify active storm bulletins directly on DOST-PAGASA.',
+    },
+    measure: {
+      hint: 'Click 2 or more points on the 3D island to measure ground distance and inspect the terrain elevation profile.',
+      distanceLabel: 'DISTANCE',
+      bearingLabel: 'BEARING',
+      maxElevLabel: 'MAX ELEV',
+      ascentLabel: 'ASCENT',
+      descentLabel: 'DESCENT',
+      maxSlopeLabel: 'MAX SLOPE',
+      profileHeading: 'TERRAIN ELEVATION PROFILE',
+      presetsHeading: 'CAMIGUIN PROFILE PRESETS',
+      undoLabel: 'UNDO',
+      clearLabel: 'CLEAR',
+      emptyTitle: 'CLICK MAP TO START MEASURING',
+      emptyBody:
+        'Drop point A and point B on Camiguin Island—or load a preset valley/volcano slope below.',
+    },
+    pwaInstall: {
+      installButton: 'INSTALL LANTAW APP',
+      installedBadge: 'APP INSTALLED',
+      manualHint: 'Tip: Use your browser menu ("Add to Home Screen" / "Install App") to save LANTAW offline.',
+    },
   },
   ceb: {
     hud: {
@@ -1280,6 +1375,55 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       openSourceLabel: 'TAN-AWA SA WIKIMEDIA',
       noExactPhotoLabel: 'Walay beripikado nga litrato dinhi',
       openStreetViewShort: '360° TAN-AW',
+    },
+    routeExtra: {
+      destinationLabel: 'DESTINASYON SA PAGBAKWIT',
+      autoNearestOption: 'Auto — Pinakaduol nga Bakwitanan',
+      savedPlacesGroup: 'Gi-save nga Lugar',
+      hospitalsGroup: 'Ospital ug Health Center',
+      portsGroup: 'Pantalan ug Airport',
+      refugesGroup: 'Eskwelahan ug Barangay Hall',
+      alternativesHeading: 'UBAN PANG DUOL NGA BAKWITANAN',
+      roadStepsHeading: 'MGA DALAN NGA AGIAN',
+      googleMapsButton: 'ABLIHI SA GOOGLE MAPS',
+    },
+    cyclones: {
+      tabLabel: 'BAGYO',
+      heading: 'BANTAY SA BAGYO UG PAR (WESTERN PACIFIC)',
+      clearTitle: 'WALAY AKTIBO NGA BAGYO DUOL SA CAMIGUIN',
+      clearBody:
+        'Walay nakita nga aktibong bagyo sulod sa Philippine Area of Responsibility (PAR) o sulod sa 2,500 km gikan sa Isla sa Camiguin karon.',
+      inParBadge: 'SULOD SA PAR',
+      outsideParBadge: 'GAWAS SA PAR',
+      directWatchBadge: 'DIREKTA NGA BANTAY',
+      parWatchBadge: 'PAR WATCH',
+      regionalBadge: 'REHIYONAL',
+      flyToStorm: 'TAN-AWA ANG BAGYO',
+      viewParButton: 'TAN-AWA ANG PAR',
+      pagasaBulletinLabel: 'Opisyal nga DOST-PAGASA Bulletin sa Bagyo',
+      unavailableBody:
+        'Wala makuha ang live nga datos sa bagyo karon. Palihug susiha direkta ang opisyal nga DOST-PAGASA.',
+    },
+    measure: {
+      hint: 'Pindota ang 2 o labaw pa ka punto sa 3D isla aron sukdon ang gilay-on ug makita ang taas sa yuta (elevation profile).',
+      distanceLabel: 'GILAY-ON',
+      bearingLabel: 'DIREKSYON',
+      maxElevLabel: 'TAAS',
+      ascentLabel: 'SAKA',
+      descentLabel: 'LUGSONG',
+      maxSlopeLabel: 'BAKILID',
+      profileHeading: 'ELEVATION PROFILE SA YUTA',
+      presetsHeading: 'ANDAM NGA PROFILE SA CAMIGUIN',
+      undoLabel: 'IBALIK',
+      clearLabel: 'LIMPYOHI',
+      emptyTitle: 'PINDOTA ANG MAPA ARON MAGSUKOD',
+      emptyBody:
+        'Ibutang ang punto A ug punto B sa Camiguin—o pilia ang usa ka preset sa ubos.',
+    },
+    pwaInstall: {
+      installButton: 'I-INSTALL ANG LANTAW APP',
+      installedBadge: 'NA-INSTALL NA',
+      manualHint: 'Tip: Gamita ang menu sa browser ("Add to Home Screen" / "Install App") aron ma-save ang LANTAW.',
     },
   },
 };

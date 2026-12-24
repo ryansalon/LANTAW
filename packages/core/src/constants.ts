@@ -47,6 +47,7 @@ export const AGENCY_LINKS = {
   PAGASA_WEATHER: 'https://bagong.pagasa.dost.gov.ph/',
   PAGASA_RAINFALL: 'https://bagong.pagasa.dost.gov.ph/weather#heavy-rainfall-warning',
   PAGASA_MINDANAO_PRSD: 'https://bagong.pagasa.dost.gov.ph/regional-forecast/minprsd',
+  PAGASA_TCB: 'https://bagong.pagasa.dost.gov.ph/tropical-cyclone/severe-weather-bulletin',
   UP_NOAH: 'https://noah.up.edu.ph/',
   MGB: 'https://mgb.gov.ph/',
   USGS: 'https://earthquake.usgs.gov/',
