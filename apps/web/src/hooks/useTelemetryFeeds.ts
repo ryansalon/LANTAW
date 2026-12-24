@@ -39,8 +39,9 @@ const SEA_STATE_RANK: Record<MarineSeaStateLevel, number> = {
   very_rough: 3,
 };
 
-const WORKER_OFFLINE_WARNING =
-  'Local Worker offline — start npm run dev:worker for PHIVOLCS & NASA FIRMS';
+const WORKER_OFFLINE_WARNING = import.meta.env.DEV
+  ? 'Local Worker offline — start npm run dev:worker for PHIVOLCS & NASA FIRMS'
+  : 'Live telemetry proxy temporarily unreachable — verify directly with DOST-PHIVOLCS & DOST-PAGASA';
 
 const GRID_MIN_LAT = 9.09;
 const GRID_MAX_LAT = 9.26;
