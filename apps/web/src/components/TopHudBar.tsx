@@ -203,7 +203,7 @@ export const TopHudBar = memo(function TopHudBar() {
               LANTAW
             </h1>
             <span className="font-mono-hud hidden text-[8.5px] font-medium tracking-[0.18em] text-[#d4af37] xl:inline">
-              CAMIGUIN AWARENESS TWIN
+              CAMIGUIN 3D HAZARD MAP
             </span>
           </div>
           <div className="font-mono-hud mt-1 hidden items-center gap-1 text-[8px] tracking-[0.13em] text-[#9b978e] 2xl:flex">

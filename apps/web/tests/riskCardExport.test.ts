@@ -77,7 +77,7 @@ describe('buildRiskCardSummaryModel (Point Mode)', () => {
       'en',
     );
 
-    expect(model.brandTitle).toBe('LANTAW · CAMIGUIN ISLAND AWARENESS TWIN');
+    expect(model.brandTitle).toBe('LANTAW · CAMIGUIN 3D HAZARD MAP');
     expect(model.mode).toBe('point');
     expect(model.lang).toBe('en');
     expect(model.timestampPht).toContain('PHT');
@@ -438,7 +438,7 @@ describe('manifest.webmanifest PWA configuration', () => {
       icons?: Array<{ src?: string; sizes?: string; type?: string; purpose?: string }>;
     };
 
-    expect(manifest.name).toBe('LANTAW — Camiguin Island Awareness Twin');
+    expect(manifest.name).toBe('LANTAW — Camiguin 3D Hazard & Awareness Map');
     expect(manifest.short_name).toBe('LANTAW');
     expect(manifest.start_url).toBe('/');
     expect(manifest.display).toBe('standalone');

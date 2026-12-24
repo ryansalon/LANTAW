@@ -358,7 +358,7 @@ export const BottomHud = memo(function BottomHud() {
           <div className="lantaw-marquee-track">
             <span className="inline-flex items-center pr-10">
               <span className="text-[#9b978e]">
-                CAMIGUIN ISLAND AWARENESS TWIN · {datasetTag}
+                CAMIGUIN 3D HAZARD MAP · {datasetTag}
               </span>
               {tickerItems.map((item) => (
                 <span key={item.id} className="inline-flex items-center">
@@ -377,7 +377,7 @@ export const BottomHud = memo(function BottomHud() {
             </span>
             <span className="inline-flex items-center pr-10" aria-hidden="true">
               <span className="text-[#9b978e]">
-                CAMIGUIN ISLAND AWARENESS TWIN · {datasetTag}
+                CAMIGUIN 3D HAZARD MAP · {datasetTag}
               </span>
               {tickerItems.map((item) => (
                 <span key={`${item.id}-dup`} className="inline-flex items-center">

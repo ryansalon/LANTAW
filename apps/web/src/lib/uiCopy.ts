@@ -617,9 +617,9 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       overlay1871Label: '1871 Old Vulcan',
     },
     info: {
-      missionTitle: 'LANTAW · CAMIGUIN AWARENESS TWIN',
+      missionTitle: 'LANTAW · CAMIGUIN 3D HAZARD MAP',
       missionBody:
-        'LANTAW brings public Philippine hazard references, live seismic and weather feeds, and interactive evacuation routing together on a calm 3D digital twin of Camiguin Island so residents and responders can explore local exposure quickly.',
+        'LANTAW brings public Philippine hazard references, live seismic and weather feeds, and interactive evacuation routing together on a calm 3D hazard map of Camiguin Island so residents and responders can explore local exposure quickly.',
       translationNote:
         'English is the primary reference language. Switch to CEB for community-assisted Cebuano / Bisaya guidance open to local Camiguin MDRRMO and resident review.',
       manifestTitle: 'DATASET MANIFEST',
@@ -1107,7 +1107,7 @@ export const UI_COPY: Record<SupportedLanguage, UiCopy> = {
       overlay1871Label: '1871 Old Vulcan',
     },
     info: {
-      missionTitle: 'LANTAW · CAMIGUIN AWARENESS TWIN',
+      missionTitle: 'LANTAW · 3D MAPA SA PELIGRO SA CAMIGUIN',
       missionBody:
         'Gihiusa sa LANTAW ang publikong mapa sa hazard sa Pilipinas, live nga balita sa linog ug panahon, ug ruta sa pagbakwit sa usa ka kalmado nga 3D mapa sa Isla sa Camiguin aron sayon nga masusi sa mga residente ug responder ang kahimtang sa ilang lugar.',
       translationNote:

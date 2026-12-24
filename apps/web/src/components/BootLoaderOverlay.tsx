@@ -16,7 +16,7 @@ const BOOT_STEPS: readonly BootStep[] = [
   },
   {
     id: 'gis',
-    label: 'CAMIGUIN ISLAND DIGITAL TWIN',
+    label: 'CAMIGUIN 3D HAZARD MAP',
     detail: '58 PSA Barangays · 13,864 OSM Structures',
   },
   {
@@ -179,7 +179,7 @@ export function BootLoaderOverlay() {
         <div
           role="status"
           aria-live="polite"
-          aria-label="Initializing LANTAW Camiguin Awareness Twin"
+          aria-label="Initializing LANTAW Camiguin 3D Hazard Map"
           className={`lantaw-boot-grid fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#04040a] px-6 transition-opacity duration-500 ${
             isBooting ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
@@ -191,7 +191,7 @@ export function BootLoaderOverlay() {
               LANTAW
             </h1>
             <p className="font-mono-hud mt-1.5 text-[10px] font-medium tracking-[0.26em] text-[#d4af37]">
-              CAMIGUIN ISLAND AWARENESS TWIN
+              CAMIGUIN 3D HAZARD MAP
             </p>
 
             {/* Progress bar */}

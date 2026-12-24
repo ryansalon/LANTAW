@@ -1,7 +1,7 @@
 import type { FlyToPreset, HazardCategory, PoiCategory } from './types';
 
 export const BRAND_NAME = 'LANTAW';
-export const BRAND_TAGLINE = 'LANTAW · CAMIGUIN ISLAND AWARENESS TWIN';
+export const BRAND_TAGLINE = 'LANTAW · CAMIGUIN 3D HAZARD MAP';
 
 /** Bounding box in [minLng, minLat, maxLng, maxLat] order. */
 export const CAMIGUIN_BBOX: [number, number, number, number] = [
