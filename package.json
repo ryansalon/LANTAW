@@ -13,6 +13,7 @@
     "dev:worker": "npm run dev --workspace=@lantaw/osint-proxy",
     "test": "npm test --workspaces",
     "build": "npm run build --workspaces --if-present",
+    "build:api": "node scripts/build-vercel-api.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "verify:assets": "node scripts/gis-pipeline/verify-assets.mjs"
   },

@@ -3,6 +3,10 @@ import {
   buildRainMonitorFromOpenMeteo,
   CAMIGUIN_CENTER,
   CAMIGUIN_PORTS,
+  classifyCycloneProximity,
+  computeDistanceAndBearingFromCamiguin,
+  CYCLONE_MONITOR_RADIUS_KM,
+  isInsidePar,
   LIFELINE_LINKS,
   SEISMIC_RADIUS_KM,
   type CycloneItem,
@@ -27,7 +31,7 @@ const THERMAL_POLL_MS = 30 * 60 * 1000;
 const VOLCANO_POLL_MS = 30 * 60 * 1000;
 const MARINE_POLL_MS = 15 * 60 * 1000;
 const CYCLONES_POLL_MS = 30 * 60 * 1000;
-const FETCH_TIMEOUT_MS = 8_000;
+const FETCH_TIMEOUT_MS = 12_000;
 
 const MARINE_GUIDANCE_NOTE =
   'Model wave guidance only — not an official ferry cancellation status. Verify advisories directly with PCG Northern Mindanao.';
@@ -502,11 +506,11 @@ async function fetchOpenMeteoFallback(
 
     return {
       feed: 'weather',
-      status: 'fallback',
+      status: import.meta.env.DEV ? 'fallback' : 'live',
       fetchedAt,
       source: 'Open-Meteo',
       sourceUrl: AGENCY_LINKS.OPEN_METEO,
-      warning: WORKER_OFFLINE_WARNING,
+      warning: import.meta.env.DEV ? WORKER_OFFLINE_WARNING : null,
       data: {
         islandSummary: {
           rainMmH: roundOne(maxRain),
@@ -679,11 +683,11 @@ async function fetchOpenMeteoMarineFallback(
 
     return {
       feed: 'marine',
-      status: 'fallback',
+      status: import.meta.env.DEV ? 'fallback' : 'live',
       fetchedAt,
       source: 'Open-Meteo Marine',
       sourceUrl: LIFELINE_LINKS.OPEN_METEO_MARINE,
-      warning: WORKER_OFFLINE_WARNING,
+      warning: import.meta.env.DEV ? WORKER_OFFLINE_WARNING : null,
       data: {
         ports,
         maxWaveHeightM,
@@ -693,6 +697,148 @@ async function fetchOpenMeteoMarineFallback(
     };
   } catch {
     return makeUnavailableMarine(WORKER_OFFLINE_WARNING);
+  }
+}
+
+async function fetchGdacsCyclonesFallback(
+  signal: AbortSignal,
+): Promise<TelemetryEnvelope<CycloneItem[]>> {
+  const nowMs = Date.now();
+  const fetchedAt = new Date(nowMs).toISOString();
+  const activeWindowMs = 7 * 24 * 60 * 60 * 1000;
+  try {
+    const raw = await fetchJsonWithTimeout(
+      'https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC&alertlevel=Green;Orange;Red&limit=20',
+      signal,
+    );
+    const features = Array.isArray((raw as { features?: unknown })?.features)
+      ? ((raw as { features: unknown[] }).features as Array<{
+          geometry?: { type?: string; coordinates?: unknown };
+          properties?: {
+            eventid?: unknown;
+            name?: unknown;
+            eventname?: unknown;
+            alertlevel?: unknown;
+            fromdate?: unknown;
+            todate?: unknown;
+            datemodified?: unknown;
+            severitydata?: { severity?: unknown; severityunit?: unknown; severitytext?: unknown };
+            url?: { report?: unknown };
+          };
+        }>)
+      : [];
+
+    const items: CycloneItem[] = [];
+    const seen = new Set<string>();
+    for (const feat of features) {
+      if (feat?.geometry?.type !== 'Point' || !Array.isArray(feat.geometry.coordinates)) {
+        continue;
+      }
+      const [lng, lat] = feat.geometry.coordinates as [unknown, unknown];
+      if (
+        typeof lng !== 'number' ||
+        typeof lat !== 'number' ||
+        !Number.isFinite(lng) ||
+        !Number.isFinite(lat)
+      ) {
+        continue;
+      }
+      const props = feat.properties ?? {};
+      const dateStr =
+        typeof props.todate === 'string'
+          ? props.todate
+          : typeof props.datemodified === 'string'
+            ? props.datemodified
+            : typeof props.fromdate === 'string'
+              ? props.fromdate
+              : null;
+      const dateMs = dateStr ? Date.parse(dateStr) : Number.NaN;
+      if (Number.isFinite(dateMs) && nowMs - dateMs > activeWindowMs) continue;
+
+      const { distanceKm, bearingDeg, bearingCompass } =
+        computeDistanceAndBearingFromCamiguin(lat, lng);
+      const inPar = isInsidePar(lat, lng);
+      if (!inPar && distanceKm > CYCLONE_MONITOR_RADIUS_KM) continue;
+
+      const name =
+        typeof props.eventname === 'string' && props.eventname.trim()
+          ? props.eventname.trim()
+          : typeof props.name === 'string' && props.name.trim()
+            ? props.name.trim()
+            : 'Unnamed Cyclone';
+      const id = `gdacs-tc-${String(props.eventid ?? name).replace(/\s+/g, '-')}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+
+      const rawSev = props.severitydata?.severity;
+      const unit =
+        typeof props.severitydata?.severityunit === 'string'
+          ? props.severitydata.severityunit.toLowerCase()
+          : '';
+      const maxWindKmh =
+        typeof rawSev === 'number' && Number.isFinite(rawSev) && rawSev > 0
+          ? unit.includes('kt') || unit.includes('knot')
+            ? Math.round(rawSev * 1.852)
+            : unit.includes('m/s')
+              ? Math.round(rawSev * 3.6)
+              : Math.round(rawSev)
+          : null;
+      const category =
+        maxWindKmh !== null
+          ? maxWindKmh >= 185
+            ? 'Super Typhoon'
+            : maxWindKmh >= 118
+              ? 'Typhoon'
+              : maxWindKmh >= 89
+                ? 'Severe Tropical Storm'
+                : maxWindKmh >= 62
+                  ? 'Tropical Storm'
+                  : 'Tropical Depression'
+          : 'Tropical Cyclone';
+      const alertStr =
+        typeof props.alertlevel === 'string' ? props.alertlevel.trim().toLowerCase() : '';
+      const alertLevel: CycloneItem['alertLevel'] =
+        alertStr === 'red' ? 'red' : alertStr === 'orange' ? 'orange' : 'green';
+      const reportUrl =
+        typeof props.url?.report === 'string' && /^https?:\/\//i.test(props.url.report)
+          ? props.url.report
+          : AGENCY_LINKS.PAGASA_TCB;
+
+      items.push({
+        id,
+        name,
+        category,
+        alertLevel,
+        maxWindKmh,
+        lat,
+        lng,
+        distanceKm,
+        bearingDeg,
+        bearingCompass,
+        inPar,
+        proximity: classifyCycloneProximity(distanceKm, inPar),
+        updatedAt: Number.isFinite(dateMs) ? new Date(dateMs).toISOString() : fetchedAt,
+        source: 'GDACS · Verify DOST-PAGASA',
+        url: reportUrl,
+      });
+    }
+
+    items.sort((a, b) => a.distanceKm - b.distanceKm);
+    return {
+      feed: 'cyclones',
+      status: import.meta.env.DEV ? 'fallback' : 'live',
+      fetchedAt,
+      source: 'GDACS · Verify DOST-PAGASA',
+      sourceUrl: AGENCY_LINKS.PAGASA_TCB,
+      warning: null,
+      data: items,
+    };
+  } catch {
+    return makeUnavailableCyclones(
+      import.meta.env.DEV
+        ? WORKER_OFFLINE_WARNING
+        : 'Tropical cyclone feed unreachable. Verify bulletins directly on DOST-PAGASA.',
+    );
   }
 }
 
@@ -733,17 +879,7 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
       }
     } catch {
       if (!isCurrentRequest('quakes', seq, signal)) return;
-      const envelope = import.meta.env.DEV
-        ? await fetchUsgsQuakesFallback(signal)
-        : {
-            feed: 'quakes' as const,
-            status: 'unavailable' as const,
-            fetchedAt: new Date().toISOString(),
-            source: 'DOST-PHIVOLCS + USGS',
-            sourceUrl: AGENCY_LINKS.PHIVOLCS,
-            warning: 'Seismic telemetry proxy unreachable. Verify directly on PHIVOLCS.',
-            data: [],
-          };
+      const envelope = await fetchUsgsQuakesFallback(signal);
       if (!isCurrentRequest('quakes', seq, signal)) return;
       setTelemetry((prev) => {
         if (
@@ -774,27 +910,7 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
       }
     } catch {
       if (!isCurrentRequest('weather', seq, signal)) return;
-      const envelope = import.meta.env.DEV
-        ? await fetchOpenMeteoFallback(signal)
-        : {
-            feed: 'weather' as const,
-            status: 'unavailable' as const,
-            fetchedAt: new Date().toISOString(),
-            source: 'Open-Meteo',
-            sourceUrl: AGENCY_LINKS.OPEN_METEO,
-            warning: 'Weather telemetry proxy unreachable.',
-            data: {
-              islandSummary: {
-                rainMmH: 0,
-                windSpeedKmh: 0,
-                windDirDeg: 0,
-                temperatureC: 0,
-                pressureHpa: 0,
-                condition: 'Weather data unavailable',
-              },
-              points: [],
-            },
-          };
+      const envelope = await fetchOpenMeteoFallback(signal);
       if (!isCurrentRequest('weather', seq, signal)) return;
       setTelemetry((prev) => {
         if (
@@ -857,11 +973,7 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
       }
     } catch {
       if (!isCurrentRequest('marine', seq, signal)) return;
-      const envelope = import.meta.env.DEV
-        ? await fetchOpenMeteoMarineFallback(signal)
-        : makeUnavailableMarine(
-            'Marine sea-state telemetry proxy unreachable. Verify ferry advisories directly with PCG Northern Mindanao.',
-          );
+      const envelope = await fetchOpenMeteoMarineFallback(signal);
       if (!isCurrentRequest('marine', seq, signal)) return;
       setTelemetry((prev) => {
         if (
@@ -892,10 +1004,9 @@ export function useTelemetryFeeds(): { refreshAll: () => void } {
       }
     } catch {
       if (!isCurrentRequest('cyclones', seq, signal)) return;
-      const warning = import.meta.env.DEV
-        ? WORKER_OFFLINE_WARNING
-        : 'Tropical cyclone feed proxy unreachable. Verify bulletins directly on DOST-PAGASA.';
-      setTelemetry({ cyclones: makeUnavailableCyclones(warning) });
+      const envelope = await fetchGdacsCyclonesFallback(signal);
+      if (!isCurrentRequest('cyclones', seq, signal)) return;
+      setTelemetry({ cyclones: envelope });
     }
   }, [isCurrentRequest, setTelemetry, startFeedRequest]);
 
