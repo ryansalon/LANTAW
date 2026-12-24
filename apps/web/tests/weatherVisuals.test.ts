@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import {
   bearingToCompass,
   buildThermalScanBoundsGeoJson,
+  classifyPagasaRainVisual,
+  classifyPagasaWind,
   DEMO_THERMAL_HOTSPOTS,
+  detectPhilippineWindRegime,
   formatRadarTimePht,
   interpolateWindAt,
   parseRainViewerResponse,
@@ -247,6 +250,27 @@ describe('wind and radar formatting helpers', () => {
     expect(windSpeedColor(15)).toBe('#00e5ff');
     expect(windSpeedColor(35)).toBe('#f0d060');
     expect(windSpeedColor(55)).toBe('#ff9500');
+  });
+
+  it('classifies wind velocity, Philippine synoptic regimes, and rainfall against DOST-PAGASA scales', () => {
+    expect(classifyPagasaWind(14).tier).toBe('light');
+    expect(classifyPagasaWind(28).tier).toBe('moderate');
+    expect(classifyPagasaWind(45)).toMatchObject({ tier: 'strong', tcwsHint: 'TCWS #1' });
+    expect(classifyPagasaWind(72)).toMatchObject({ tier: 'gale', tcwsHint: 'TCWS #2' });
+    expect(classifyPagasaWind(100)).toMatchObject({ tier: 'storm', tcwsHint: 'TCWS #3' });
+    expect(classifyPagasaWind(130)).toMatchObject({ tier: 'typhoon', tcwsHint: 'TCWS #4–5' });
+
+    expect(detectPhilippineWindRegime(45, 22).code).toBe('AMIHAN');
+    expect(detectPhilippineWindRegime(95, 18).code).toBe('EASTERLIES');
+    expect(detectPhilippineWindRegime(230, 26).code).toBe('HABAGAT');
+    expect(detectPhilippineWindRegime(90, 2).code).toBe('CALM');
+
+    expect(classifyPagasaRainVisual(0).label).toBe('DRY');
+    expect(classifyPagasaRainVisual(1.2).label).toBe('LIGHT');
+    expect(classifyPagasaRainVisual(5.0).label).toBe('MODERATE');
+    expect(classifyPagasaRainVisual(10.0).label).toBe('YELLOW · HEAVY');
+    expect(classifyPagasaRainVisual(20.0).label).toBe('ORANGE · INTENSE');
+    expect(classifyPagasaRainVisual(35.0).label).toBe('RED · TORRENTIAL');
   });
 
   it('formats unix radar timestamps in PHT', () => {

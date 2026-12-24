@@ -241,6 +241,95 @@ export function windSpeedColor(speedKmh: number): string {
   return '#66f5d6';
 }
 
+export type PagasaWindTier =
+  | 'light'
+  | 'moderate'
+  | 'strong'
+  | 'gale'
+  | 'storm'
+  | 'typhoon';
+
+export interface PagasaWindClassification {
+  tier: PagasaWindTier;
+  label: string;
+  tcwsHint: string | null;
+  color: string;
+}
+
+/**
+ * Classifies surface wind speed (km/h) against official DOST-PAGASA wind and
+ * Tropical Cyclone Wind Signal (TCWS #1–#5) velocity reference bands.
+ * Model-derived guidance only — verify official TCWS bulletins with DOST-PAGASA.
+ */
+export function classifyPagasaWind(speedKmh: number): PagasaWindClassification {
+  const s = Number.isFinite(speedKmh) && speedKmh > 0 ? speedKmh : 0;
+  if (s >= 118) {
+    return { tier: 'typhoon', label: 'TYPHOON', tcwsHint: 'TCWS #4–5', color: '#e040fb' };
+  }
+  if (s >= 89) {
+    return { tier: 'storm', label: 'STORM', tcwsHint: 'TCWS #3', color: '#ff3d3d' };
+  }
+  if (s >= 62) {
+    return { tier: 'gale', label: 'GALE', tcwsHint: 'TCWS #2', color: '#ff9500' };
+  }
+  if (s >= 39) {
+    return { tier: 'strong', label: 'STRONG', tcwsHint: 'TCWS #1', color: '#facc15' };
+  }
+  if (s >= 20) {
+    return { tier: 'moderate', label: 'MODERATE', tcwsHint: null, color: '#00e5ff' };
+  }
+  return { tier: 'light', label: 'LIGHT', tcwsHint: null, color: '#00e676' };
+}
+
+export interface PhilippineWindRegime {
+  code: string;
+  label: string;
+}
+
+/**
+ * Identifies the prevailing Philippine synoptic wind system (Amihan, Habagat,
+ * Easterlies) from meteorological wind origin bearing and speed.
+ */
+export function detectPhilippineWindRegime(
+  dirDeg: number,
+  speedKmh: number,
+): PhilippineWindRegime {
+  if (!Number.isFinite(speedKmh) || speedKmh < 4) {
+    return { code: 'CALM', label: 'Calm Air' };
+  }
+  const norm = Number.isFinite(dirDeg) ? ((dirDeg % 360) + 360) % 360 : 0;
+  if (norm >= 20 && norm < 70) {
+    return { code: 'AMIHAN', label: 'NE Monsoon (Amihan)' };
+  }
+  if (norm >= 70 && norm <= 135) {
+    return { code: 'EASTERLIES', label: 'Easterlies' };
+  }
+  if (norm >= 200 && norm <= 260) {
+    return { code: 'HABAGAT', label: 'SW Monsoon (Habagat)' };
+  }
+  const compass = bearingToCompass(norm);
+  return { code: `${compass} FLOW`, label: `${compass} Wind Flow` };
+}
+
+export interface PagasaRainVisualTier {
+  label: string;
+  color: string;
+}
+
+/**
+ * Maps hourly rainfall rate (mm/h) to the DOST-PAGASA Doppler & Heavy Rainfall
+ * Warning System color scale (Light -> Moderate -> Yellow -> Orange -> Red).
+ */
+export function classifyPagasaRainVisual(rainMmH: number): PagasaRainVisualTier {
+  const r = Number.isFinite(rainMmH) && rainMmH > 0 ? rainMmH : 0;
+  if (r >= 30) return { label: 'RED · TORRENTIAL', color: '#ff3d3d' };
+  if (r >= 15) return { label: 'ORANGE · INTENSE', color: '#ff9500' };
+  if (r >= 7.5) return { label: 'YELLOW · HEAVY', color: '#facc15' };
+  if (r >= 2.5) return { label: 'MODERATE', color: '#22c55e' };
+  if (r >= 0.5) return { label: 'LIGHT', color: '#38bdf8' };
+  return { label: 'DRY', color: '#00e676' };
+}
+
 export function bearingToCompass(dirDeg: number): string {
   if (!Number.isFinite(dirDeg)) return 'N';
   const normalized = ((dirDeg % 360) + 360) % 360;

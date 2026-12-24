@@ -1,7 +1,8 @@
-import { CAMIGUIN_CENTER } from '@lantaw/core';
+import { AGENCY_LINKS, CAMIGUIN_CENTER } from '@lantaw/core';
 import {
   ChevronDown,
   ChevronUp,
+  CloudRain,
   ExternalLink,
   Flame,
   Pause,
@@ -13,6 +14,9 @@ import { useMemo, useState } from 'react';
 import { getUiCopy } from '../lib/uiCopy';
 import {
   bearingToCompass,
+  classifyPagasaRainVisual,
+  classifyPagasaWind,
+  detectPhilippineWindRegime,
   formatRadarTimePht,
   interpolateWindAt,
   NASA_FIRMS_CAMIGUIN_URL,
@@ -41,6 +45,7 @@ export function LiveWeatherHudControls() {
     rainRadarStatus,
     thermalDemoMode,
     setThermalDemoMode,
+    setActiveDrawer,
   } = useTwinStore();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -197,107 +202,203 @@ export function LiveWeatherHudControls() {
         </div>
       )}
 
-      {/* Wind Field Legend Pill */}
-      {!collapsed && windOn && (
-        <div className="lantaw-glass font-mono-hud pointer-events-auto flex w-full max-w-[520px] flex-wrap items-center justify-between gap-x-2.5 gap-y-0.5 rounded-lg px-2 py-1 text-[8.5px] tracking-[0.09em]">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="inline-flex items-center gap-1 font-semibold text-[#66f5d6]">
-              <Wind className="h-3 w-3" />
-              {copy.windFieldLabel}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[#e8e6e0]/85">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#66f5d6]" aria-hidden="true" />
-              {copy.windCalm}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[#e8e6e0]/85">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#00e5ff]" aria-hidden="true" />
-              {copy.windBreeze}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[#e8e6e0]/85">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#f0d060]" aria-hidden="true" />
-              {copy.windStrong}
-            </span>
-            <span className="inline-flex items-center gap-1 text-[#e8e6e0]/85">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#ff9500]" aria-hidden="true" />
-              {copy.windGale}
-            </span>
+      {/* PAGASA-Scale Wind Field Legend Pill */}
+      {!collapsed && windOn && (() => {
+        const windClass = meanWind ? classifyPagasaWind(meanWind.speedKmh) : null;
+        const windRegime = meanWind
+          ? detectPhilippineWindRegime(meanWind.dirDeg, meanWind.speedKmh)
+          : null;
+        return (
+          <div className="lantaw-glass font-mono-hud pointer-events-auto flex w-full max-w-[540px] flex-col gap-1 rounded-lg px-2.5 py-1.5 text-[8.5px] tracking-[0.08em]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 font-semibold text-[#00e676]">
+                  <Wind className="h-3 w-3" />
+                  {copy.windFieldLabel}
+                </span>
+                {windRegime && (
+                  <span className="rounded border border-[rgba(0,229,255,0.38)] bg-[rgba(0,229,255,0.12)] px-1.5 py-px text-[8px] font-semibold text-[#80f2ff]">
+                    {windRegime.code}
+                  </span>
+                )}
+                {windClass?.tcwsHint && (
+                  <span
+                    className="rounded border px-1.5 py-px text-[8px] font-bold"
+                    style={{
+                      color: windClass.color,
+                      borderColor: windClass.color,
+                      backgroundColor: 'rgba(255,149,0,0.14)',
+                    }}
+                  >
+                    {windClass.tcwsHint}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span
+                  className="shrink-0 font-semibold"
+                  style={{ color: windClass?.color ?? '#00e5ff' }}
+                >
+                  {meanWind && windClass
+                    ? `${Math.round(meanWind.speedKmh)} km/h ${bearingToCompass(meanWind.dirDeg)} · ${windClass.label}`
+                    : copy.windUnavailable}
+                </span>
+                <a
+                  href={AGENCY_LINKS.PAGASA_WEATHER}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 rounded border border-[rgba(212,175,55,0.34)] px-1.5 py-px text-[8px] font-semibold text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.14)]"
+                  title="Verify official DOST-PAGASA Wind & TCWS Advisories"
+                >
+                  <span>PAGASA</span>
+                  <ExternalLink className="h-2 w-2" />
+                </a>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-[rgba(245,240,224,0.08)] pt-1 text-[8px] text-[#e8e6e0]/80">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#00e676]" aria-hidden="true" />
+                  {copy.windCalm}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#00e5ff]" aria-hidden="true" />
+                  {copy.windBreeze}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#facc15]" aria-hidden="true" />
+                  {copy.windStrong}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#ff9500]" aria-hidden="true" />
+                  {copy.windGale}
+                </span>
+              </div>
+              <span className="text-[7.5px] text-[#9b978e]">MODEL · PAGASA SCALE</span>
+            </div>
           </div>
+        );
+      })()}
 
-          <span className="shrink-0 font-semibold text-[#00e5ff]">
-            {meanWind
-              ? `${Math.round(meanWind.speedKmh)} km/h ${bearingToCompass(meanWind.dirDeg)}`
-              : copy.windUnavailable}
-          </span>
-        </div>
-      )}
-
-      {/* RainViewer Radar Timeline Pill */}
-      {!collapsed && rainOn && (
-        <div className="lantaw-glass font-mono-hud pointer-events-auto flex w-full max-w-[520px] items-center gap-1.5 rounded-lg px-2 py-1 text-[8.5px] tracking-[0.09em]">
-          <button
-            type="button"
-            disabled={rainRadarFrames.length <= 1}
-            onClick={() => setRainRadarPlaying(!rainRadarPlaying)}
-            aria-label={rainRadarPlaying ? copy.pauseRadar : copy.playRadar}
-            aria-pressed={rainRadarPlaying}
-            className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border border-[rgba(0,229,255,0.42)] bg-[rgba(0,229,255,0.14)] text-[#00e5ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.24)] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            {rainRadarPlaying ? (
-              <Pause className="h-2.5 w-2.5" />
-            ) : (
-              <Play className="h-2.5 w-2.5 translate-x-px" />
-            )}
-          </button>
-
-          <span className="shrink-0 font-semibold text-[#00e5ff] max-sm:hidden">
-            {copy.rainRadarLabel}
-          </span>
-
-          {rainRadarFrames.length > 0 && activeFrame && latestFrame ? (
-            <>
-              <input
-                type="range"
-                min={0}
-                max={rainRadarFrames.length - 1}
-                step={1}
-                value={clampedRadarIndex}
-                aria-label={copy.radarScrubberAria}
-                onChange={(event) => {
-                  setRainRadarPlaying(false);
-                  setRainRadarIndex(Number(event.target.value));
-                }}
-                className="lantaw-slider min-w-[70px] flex-1"
-              />
-              <span className="shrink-0 whitespace-nowrap text-[#f5f0e0]">
-                {formatRadarTimePht(activeFrame.time)}
-              </span>
-              <span
-                className={`shrink-0 rounded border px-1 py-px text-[8px] font-semibold ${
-                  clampedRadarIndex === rainRadarFrames.length - 1
-                    ? 'border-[rgba(0,229,255,0.42)] bg-[rgba(0,229,255,0.14)] text-[#00e5ff]'
-                    : 'border-[rgba(245,240,224,0.18)] text-[#9b978e]'
-                }`}
+      {/* PAGASA-Scale Doppler Rainfall Radar & Heavy Rainfall Warning Strip */}
+      {!collapsed && rainOn && (() => {
+        const rainVisual = rainMmH !== null ? classifyPagasaRainVisual(rainMmH) : null;
+        return (
+          <div className="lantaw-glass font-mono-hud pointer-events-auto flex w-full max-w-[540px] flex-col gap-1 rounded-lg px-2.5 py-1.5 text-[8.5px] tracking-[0.08em]">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={rainRadarFrames.length <= 1}
+                onClick={() => setRainRadarPlaying(!rainRadarPlaying)}
+                aria-label={rainRadarPlaying ? copy.pauseRadar : copy.playRadar}
+                aria-pressed={rainRadarPlaying}
+                className="flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded border border-[rgba(0,229,255,0.42)] bg-[rgba(0,229,255,0.14)] text-[#00e5ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.24)] disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {formatRelativeRadarOffset(activeFrame.time, latestFrame.time, copy.radarNow)}
-              </span>
-            </>
-          ) : (
-            <span className="flex-1 truncate text-[#9b978e]">
-              {rainRadarStatus === 'offline' ? copy.radarOffline : copy.radarLoading}
-            </span>
-          )}
+                {rainRadarPlaying ? (
+                  <Pause className="h-2.5 w-2.5" />
+                ) : (
+                  <Play className="h-2.5 w-2.5 translate-x-px" />
+                )}
+              </button>
 
-          <span
-            className={`shrink-0 whitespace-nowrap border-l border-[rgba(212,175,55,0.2)] pl-2 font-semibold ${
-              rainMmH !== null && rainMmH >= 0.1 ? 'text-[#00e5ff]' : 'text-[#00e676]'
-            }`}
-          >
-            {rainMmH !== null
-              ? `${rainMmH.toFixed(1)} mm/h · ${rainMmH >= 0.1 ? copy.rainingLabel : copy.dryLabel}`
-              : '— mm/h'}
-          </span>
-        </div>
-      )}
+              <span className="inline-flex shrink-0 items-center gap-1 font-semibold text-[#38bdf8] max-sm:hidden">
+                <CloudRain className="h-3 w-3" />
+                {copy.rainRadarLabel}
+              </span>
+
+              {rainRadarFrames.length > 0 && activeFrame && latestFrame ? (
+                <>
+                  <input
+                    type="range"
+                    min={0}
+                    max={rainRadarFrames.length - 1}
+                    step={1}
+                    value={clampedRadarIndex}
+                    aria-label={copy.radarScrubberAria}
+                    onChange={(event) => {
+                      setRainRadarPlaying(false);
+                      setRainRadarIndex(Number(event.target.value));
+                    }}
+                    className="lantaw-slider min-w-[60px] flex-1"
+                  />
+                  <span className="shrink-0 whitespace-nowrap text-[#f5f0e0]">
+                    {formatRadarTimePht(activeFrame.time)}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded border px-1 py-px text-[8px] font-semibold ${
+                      clampedRadarIndex === rainRadarFrames.length - 1
+                        ? 'border-[rgba(0,229,255,0.42)] bg-[rgba(0,229,255,0.14)] text-[#00e5ff]'
+                        : 'border-[rgba(245,240,224,0.18)] text-[#9b978e]'
+                    }`}
+                  >
+                    {formatRelativeRadarOffset(activeFrame.time, latestFrame.time, copy.radarNow)}
+                  </span>
+                </>
+              ) : (
+                <span className="flex-1 truncate text-[#9b978e]">
+                  {rainRadarStatus === 'offline' ? copy.radarOffline : copy.radarLoading}
+                </span>
+              )}
+
+              <span
+                className="shrink-0 whitespace-nowrap border-l border-[rgba(212,175,55,0.2)] pl-2 font-semibold"
+                style={{ color: rainVisual?.color ?? '#9b978e' }}
+              >
+                {rainMmH !== null && rainVisual
+                  ? `${rainMmH.toFixed(1)} mm/h · ${rainVisual.label}`
+                  : '— mm/h'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-[rgba(245,240,224,0.08)] pt-1 text-[8px] text-[#e8e6e0]/80">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#38bdf8]" aria-hidden="true" />
+                  LIGHT 0.5+
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" aria-hidden="true" />
+                  MOD 2.5+
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#fde047]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#facc15]" aria-hidden="true" />
+                  YELLOW 7.5+
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#ffb347]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#ff9500]" aria-hidden="true" />
+                  ORANGE 15+
+                </span>
+                <span className="inline-flex items-center gap-1 text-[#ff8a80]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#ff3d3d]" aria-hidden="true" />
+                  RED 30+
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveDrawer('rain')}
+                  className="cursor-pointer rounded border border-[rgba(0,229,255,0.38)] bg-[rgba(0,229,255,0.1)] px-1.5 py-px text-[8px] font-semibold text-[#80f2ff] transition-colors hover:border-[#00e5ff] hover:bg-[rgba(0,229,255,0.2)]"
+                >
+                  48H RAIN
+                </button>
+                <a
+                  href={AGENCY_LINKS.PAGASA_RAINFALL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 rounded border border-[rgba(212,175,55,0.34)] px-1.5 py-px text-[8px] font-semibold text-[#f0d060] transition-colors hover:border-[#f0d060] hover:bg-[rgba(212,175,55,0.14)]"
+                  title="Verify official DOST-PAGASA Heavy Rainfall Warning"
+                >
+                  <span>PAGASA</span>
+                  <ExternalLink className="h-2 w-2" />
+                </a>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }

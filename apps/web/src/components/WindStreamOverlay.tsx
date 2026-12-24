@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
 import { detectDevicePerfProfile } from '../lib/devicePerf';
-import { interpolateWindAt, windSpeedColor } from '../lib/weatherVisuals';
+import { classifyPagasaWind, interpolateWindAt } from '../lib/weatherVisuals';
 import { useTwinStore } from '../state/useTwinStore';
 
 interface WindParticle {
@@ -127,22 +127,31 @@ export const WindStreamOverlay = memo(function WindStreamOverlay() {
           const segLen = Math.hypot(dx, dy);
           if (segLen < 2) continue;
 
-          const color = windSpeedColor(wind.speedKmh);
+          const color = classifyPagasaWind(wind.speedKmh).color;
           ctx.strokeStyle = color;
-          ctx.globalAlpha = 0.72;
-          ctx.lineWidth = wind.speedKmh > 25 ? 2 : 1.5;
+          ctx.globalAlpha = 0.78;
+          ctx.lineWidth = wind.speedKmh >= 39 ? 2.2 : 1.6;
           ctx.beginPath();
           ctx.moveTo(sx, sy);
           ctx.lineTo(tip.x, tip.y);
           ctx.stroke();
 
+          // Meteorological wind-barb feathers at tail for stronger winds (PAGASA synoptic style)
           const nx = dx / segLen;
           const ny = dy / segLen;
-          const head = 5;
+          if (wind.speedKmh >= 20) {
+            const featherLen = wind.speedKmh >= 39 ? 6.5 : 4.5;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx - ny * featherLen - nx * 2, sy + nx * featherLen - ny * 2);
+            ctx.stroke();
+          }
+
+          const head = 5.5;
           ctx.beginPath();
-          ctx.moveTo(tip.x - nx * head - ny * 3, tip.y - ny * head + nx * 3);
+          ctx.moveTo(tip.x - nx * head - ny * 3.2, tip.y - ny * head + nx * 3.2);
           ctx.lineTo(tip.x, tip.y);
-          ctx.lineTo(tip.x - nx * head + ny * 3, tip.y - ny * head - nx * 3);
+          ctx.lineTo(tip.x - nx * head + ny * 3.2, tip.y - ny * head - nx * 3.2);
           ctx.stroke();
         }
       }
@@ -171,7 +180,7 @@ export const WindStreamOverlay = memo(function WindStreamOverlay() {
 
       ctx.save();
       ctx.globalCompositeOperation = 'destination-in';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.87)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.90)';
       ctx.fillRect(0, 0, width, height);
       ctx.restore();
 
@@ -213,13 +222,13 @@ export const WindStreamOverlay = memo(function WindStreamOverlay() {
           const segLen = Math.hypot(p1.x - p0.x, p1.y - p0.y);
           if (segLen > 0.2 && segLen < 56) {
             const life = p.age / p.maxAge;
-            const alpha = Math.sin(life * Math.PI) * 0.85;
-            const color = windSpeedColor(wind.speedKmh);
+            const alpha = Math.sin(life * Math.PI) * 0.9;
+            const color = classifyPagasaWind(wind.speedKmh).color;
 
             ctx.strokeStyle = color;
             if (drawHalo) {
-              ctx.globalAlpha = alpha * 0.22;
-              ctx.lineWidth = wind.speedKmh >= 25 ? 4.0 : 3.0;
+              ctx.globalAlpha = alpha * 0.26;
+              ctx.lineWidth = wind.speedKmh >= 39 ? 4.8 : wind.speedKmh >= 20 ? 3.8 : 3.0;
               ctx.beginPath();
               ctx.moveTo(p0.x, p0.y);
               ctx.lineTo(p1.x, p1.y);
@@ -227,7 +236,7 @@ export const WindStreamOverlay = memo(function WindStreamOverlay() {
             }
 
             ctx.globalAlpha = alpha;
-            ctx.lineWidth = wind.speedKmh >= 25 ? 1.9 : 1.4;
+            ctx.lineWidth = wind.speedKmh >= 39 ? 2.3 : wind.speedKmh >= 20 ? 1.8 : 1.5;
             ctx.beginPath();
             ctx.moveTo(p0.x, p0.y);
             ctx.lineTo(p1.x, p1.y);
