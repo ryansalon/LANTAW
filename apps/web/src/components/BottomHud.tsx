@@ -3,18 +3,24 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Info,
   Minus,
   Orbit,
+  Pause,
+  Play,
   Plus,
   RotateCcw,
 } from 'lucide-react';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { setFocusedQuakeId } from '../hooks/useTelemetryFeeds';
 import {
-  buildTickerItems,
+  buildInformationalTickerItems,
+  type InformationalTickerItem,
+  type InformationalTickerTone,
+} from '../lib/informationalTicker';
+import {
   deriveFeedConnectivity,
   type FeedConnectivity,
-  type TickerItem,
 } from '../lib/telemetryFormat';
 import type { BasemapMode, ViewMode } from '../lib/urlState';
 import { useCursorInfo, useTwinStore } from '../state/useTwinStore';
@@ -30,12 +36,12 @@ const VIEW_OPTIONS: readonly { id: ViewMode; label: string }[] = [
   { id: '2d', label: '2D' },
 ];
 
-const TICKER_TONE_CLASS: Record<TickerItem['tone'], string> = {
-  nominal: 'text-[#00e676]',
-  info: 'text-[#e8e6e0]',
-  advisory: 'text-[#f0d060]',
-  alert: 'text-[#ff6b6b]',
-  unavailable: 'text-[#ffb347]',
+const INFO_BADGE_CLASS: Record<InformationalTickerTone, string> = {
+  gold: 'border-[rgba(212,175,55,0.45)] bg-[rgba(212,175,55,0.14)] text-[#f0d060]',
+  cyan: 'border-[rgba(0,229,255,0.4)] bg-[rgba(0,229,255,0.12)] text-[#00e5ff]',
+  nominal: 'border-[rgba(0,230,118,0.42)] bg-[rgba(0,230,118,0.12)] text-[#00e676]',
+  advisory: 'border-[rgba(255,149,0,0.45)] bg-[rgba(255,149,0,0.14)] text-[#ffb347]',
+  alert: 'border-[rgba(255,61,61,0.5)] bg-[rgba(255,61,61,0.16)] text-[#ff6b6b]',
 };
 
 const CONNECTIVITY_PILL_CLASS: Record<FeedConnectivity['tone'], { text: string; dot: string }> = {
@@ -98,40 +104,24 @@ export const BottomHud = memo(function BottomHud() {
     mapControllerRef,
     setActiveDrawer,
     setShortcutsOpen,
-    datasets,
     datasetsLoading,
     datasetsError,
-    liveNoahEnabled,
-    liveNoahStatus,
     orbitActive,
     setOrbitActive,
     telemetry,
+    lang,
   } = useTwinStore();
 
-  const tickerItems = useMemo(() => buildTickerItems(telemetry), [telemetry]);
+  const [tickerPaused, setTickerPaused] = useState(false);
+  const infoTickerItems = useMemo(
+    () => buildInformationalTickerItems(telemetry, lang),
+    [telemetry, lang],
+  );
   const connectivity = deriveFeedConnectivity(telemetry, datasetsError, datasetsLoading);
   const pillStyle = CONNECTIVITY_PILL_CLASS[connectivity.tone];
-  const barangayCount = useMemo(
-    () =>
-      datasets
-        ? datasets.boundaries.features.filter((f) => f.properties?.level === 'barangay')
-            .length
-        : 0,
-    [datasets],
-  );
-  const barangaySuffix = barangayCount > 0 ? ` · ${barangayCount} PSA BARANGAYS` : '';
-  const datasetTag = datasetsError
-    ? 'DATASET LOAD ERROR'
-    : !datasets
-      ? 'LOADING DATASETS'
-      : liveNoahEnabled && liveNoahStatus === 'live'
-        ? `LIVE UP NOAH${barangaySuffix}`
-        : datasets.manifest.datasetMode === 'official_extract'
-          ? 'OFFICIAL EXTRACT'
-          : `LOCAL HAZARDS${barangaySuffix}`;
 
-  const handleTickerClick = (item: TickerItem) => {
-    if (item.action === 'fly_quake' && item.quake) {
+  const handleInfoTickerClick = (item: InformationalTickerItem) => {
+    if (item.quake) {
       setFocusedQuakeId(item.quake.id);
       mapControllerRef.current?.flyToRegional(
         item.quake.lat,
@@ -139,7 +129,7 @@ export const BottomHud = memo(function BottomHud() {
         10.6,
       );
     }
-    setActiveDrawer('alerts');
+    setActiveDrawer(item.targetDrawer);
   };
 
   return (
@@ -334,60 +324,92 @@ export const BottomHud = memo(function BottomHud() {
         </div>
       </div>
 
-      {/* Bottom-most slim ticker (28px) */}
-      <footer className="font-mono-hud fixed bottom-0 left-0 right-0 z-30 flex h-[28px] items-center border-t border-[rgba(212,175,55,0.22)] bg-[rgba(4,4,10,0.94)] text-[9.5px] tracking-[0.12em]">
+      {/* Bottom-most informational awareness & briefing strip (28px) */}
+      <footer className="font-mono-hud fixed bottom-0 left-0 right-0 z-30 flex h-[28px] items-center border-t border-[rgba(212,175,55,0.22)] bg-[rgba(4,4,10,0.94)] text-[9.5px] tracking-[0.09em]">
         <div className="flex h-full shrink-0 items-center border-r border-[rgba(212,175,55,0.2)]">
           <button
             type="button"
             onClick={() => setActiveDrawer('info')}
-            className="h-full cursor-pointer px-3 text-[#d4af37] transition-colors hover:bg-[rgba(212,175,55,0.12)] hover:text-[#f0d060] max-md:px-2 max-md:text-[8.5px]"
+            className="flex h-full cursor-pointer items-center gap-1.5 px-3 text-[#d4af37] transition-colors hover:bg-[rgba(212,175,55,0.12)] hover:text-[#f0d060] max-md:px-2 max-md:text-[8.5px]"
+            title="Sources, hazard guide & official disclaimers"
           >
-            SOURCES
+            <Info className="h-3 w-3 shrink-0" />
+            <span>{lang === 'ceb' ? 'GIYA' : 'BRIEFING'}</span>
           </button>
           <span className="h-3.5 w-px bg-[rgba(212,175,55,0.18)]" aria-hidden="true" />
           <button
             type="button"
-            onClick={() => setActiveDrawer('info')}
-            className="h-full cursor-pointer px-3 text-[#e8e6e0]/80 transition-colors hover:bg-[rgba(212,175,55,0.12)] hover:text-[#f5f0e0] max-md:px-2 max-md:text-[8.5px]"
+            onClick={() => setTickerPaused((prev) => !prev)}
+            aria-label={tickerPaused ? 'Resume briefing ticker' : 'Pause briefing ticker'}
+            aria-pressed={tickerPaused}
+            title={tickerPaused ? 'Resume briefing ticker' : 'Pause briefing ticker'}
+            className="flex h-full cursor-pointer items-center px-2 text-[#9b978e] transition-colors hover:bg-[rgba(212,175,55,0.12)] hover:text-[#f0d060]"
           >
-            DISCLAIMER
+            {tickerPaused ? (
+              <Play className="h-2.5 w-2.5" />
+            ) : (
+              <Pause className="h-2.5 w-2.5" />
+            )}
           </button>
         </div>
 
-        <div className="lantaw-marquee-viewport relative flex-1 overflow-hidden px-4 text-[#9b978e]">
-          <div className="lantaw-marquee-track">
+        <div className="lantaw-marquee-viewport relative flex-1 overflow-hidden px-4 text-[#e8e6e0]">
+          <div
+            className={`lantaw-marquee-track ${tickerPaused ? 'lantaw-marquee-paused' : ''}`}
+          >
             <span className="inline-flex items-center pr-10">
-              <span className="text-[#9b978e]">
-                CAMIGUIN 3D HAZARD MAP · {datasetTag}
-              </span>
-              {tickerItems.map((item) => (
+              {infoTickerItems.map((item, idx) => (
                 <span key={item.id} className="inline-flex items-center">
-                  <span className="px-4 text-[#d4af37]/60" aria-hidden="true">
-                    ◆
-                  </span>
+                  {idx > 0 && (
+                    <span className="px-4 text-[#d4af37]/50" aria-hidden="true">
+                      ◆
+                    </span>
+                  )}
                   <button
                     type="button"
-                    onClick={() => handleTickerClick(item)}
-                    className={`cursor-pointer whitespace-nowrap bg-transparent p-0 transition-opacity hover:underline hover:opacity-100 ${TICKER_TONE_CLASS[item.tone]}`}
+                    onClick={() => handleInfoTickerClick(item)}
+                    className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap bg-transparent p-0 text-left transition-opacity hover:opacity-100"
                   >
-                    {item.label}
+                    <span
+                      className={`rounded border px-1.5 py-[1px] text-[8.5px] font-semibold tracking-[0.12em] ${INFO_BADGE_CLASS[item.tone]}`}
+                    >
+                      {item.badge}
+                    </span>
+                    <span className="font-sans text-[11px] tracking-[0.01em] text-[#e8e6e0]/92 hover:text-[#f5f0e0] hover:underline">
+                      {item.text}
+                    </span>
                   </button>
                 </span>
               ))}
             </span>
             <span className="inline-flex items-center pr-10" aria-hidden="true">
-              <span className="text-[#9b978e]">
-                CAMIGUIN 3D HAZARD MAP · {datasetTag}
-              </span>
-              {tickerItems.map((item) => (
+              {infoTickerItems.map((item, idx) => (
                 <span key={`${item.id}-dup`} className="inline-flex items-center">
-                  <span className="px-4 text-[#d4af37]/60">◆</span>
-                  <span className={TICKER_TONE_CLASS[item.tone]}>{item.label}</span>
+                  {idx > 0 && <span className="px-4 text-[#d4af37]/50">◆</span>}
+                  <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                    <span
+                      className={`rounded border px-1.5 py-[1px] text-[8.5px] font-semibold tracking-[0.12em] ${INFO_BADGE_CLASS[item.tone]}`}
+                    >
+                      {item.badge}
+                    </span>
+                    <span className="font-sans text-[11px] tracking-[0.01em] text-[#e8e6e0]/92">
+                      {item.text}
+                    </span>
+                  </span>
                 </span>
               ))}
             </span>
           </div>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setActiveDrawer('info')}
+          className="hidden h-full shrink-0 cursor-pointer items-center border-l border-[rgba(212,175,55,0.2)] px-2.5 text-[9px] text-[#9b978e] transition-colors hover:bg-[rgba(212,175,55,0.08)] hover:text-[#f0d060] sm:flex"
+          title="Sources & Disclaimers"
+        >
+          SOURCES
+        </button>
 
         <button
           type="button"

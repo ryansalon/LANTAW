@@ -309,9 +309,10 @@ select:focus-visible {
   align-items: center;
   white-space: nowrap;
   will-change: transform;
-  animation: lantaw-marquee 42s linear infinite;
+  animation: lantaw-marquee 78s linear infinite;
 }
 
+.lantaw-marquee-paused,
 .lantaw-marquee-viewport:hover .lantaw-marquee-track {
   animation-play-state: paused;
 }
